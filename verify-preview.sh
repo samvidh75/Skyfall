@@ -53,4 +53,4 @@ async def check_pair():
 asyncio.run(check_pair())
 print('Bundled components, background launch routing and demo OK')
 PY
-mv "$out/Skyfall.zip" "$w/Skyfall-0.27.51-local.zip"
+mv "$out/Skyfall.zip" "$w/Skyfall-1.0.0-local.zip"

@@ -1,4 +1,4 @@
-# Skyfall 0.14.0 voice tests
+# Historical voice tests for Skyfall 0.14.0
 
 The microphone remains push-to-talk. This release keeps the selected Parakeet v3 engine and uses the installed Canary model to check some noisy English commands. It downloads nothing during recognition. The selected planner can still receive task text and its usual context. Apple on-device fallback has a short vocabulary hint. No new audio service or account was connected.
 
