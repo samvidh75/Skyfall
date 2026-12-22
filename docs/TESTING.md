@@ -21,6 +21,8 @@ After [building](SETUP.md), run the scripted smoke test. The temporary directory
 
 Look for `"ok" : true`. This checks startup and client communication with a demo provider. It cannot establish microphone accuracy or live device control.
 
+On each pull request, the [Mac build workflow](../.github/workflows/mac.yml) runs the Swift tests, builds the combined app and runs this smoke test. It does not run the Python tests or tests that need Accessibility permission.
+
 ## Manual acceptance checks
 
 Use disposable documents and a screen without private information. Repeat each request first by typing and then by speaking. Record the app version, actual transcript, provider, mode, output and time to verified completion. If the typed test works but the spoken test fails, inspect recognition before changing the planner.
@@ -39,4 +41,4 @@ Turn off Live and wake listening after testing. A toast alone cannot prove a cha
 
 ## Coverage limits
 
-The [benchmark report](../BENCHMARKS.md) summarizes historical fixture data. [Voice measurements](../VOICE-TESTS.md) and [speed measurements](../FAST-TESTS.md) concern earlier builds. None demonstrates current end-to-end performance. The full upstream suite also expects CI workflows, Make targets and Windows packaging files absent from this source snapshot.
+The [benchmark report](../BENCHMARKS.md) summarizes historical fixture data. [Voice measurements](../VOICE-TESTS.md) and [speed measurements](../FAST-TESTS.md) concern earlier builds. None demonstrates current end-to-end performance. The full upstream suite also expects the upstream CI and release workflows, Make targets and Windows packaging files absent from this source snapshot.
