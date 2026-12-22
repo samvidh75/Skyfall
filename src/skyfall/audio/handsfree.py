@@ -23,6 +23,26 @@ PLAY = re.compile(r"^(?:please )?open you\s*tube[,.!]?\s+(?:and )?(?:then )?play
 COMMAND = re.compile(r"^(?:please |skyfall[, ]+)?(?:in (?:adobe photoshop|photoshop|canva|gmail|outlook|keynote|excel|powerpoint|google sheets)|brainstorm|outline|evaluate|rank|prioritize|recommend|reconcile|summarise|rewrite|estimate|propose|organize|organise|plan|code|generate|build|implement|debug|fix|review|refactor|optimize|optimise|program|convert|translate|autofill|enter|draft|compose|write|prepare|create|design|edit|resize|remove the background|post|publish|schedule|make|export|format|reply|use|start|set|remind|open|play|search|google|run a google search|do a google search|next tab|previous tab|last tab|focus|bring up|find|show|launch|switch|calculate|stop|actually|instead|cancel|scroll|check|audit|analyze|analyse|what|how|define|differentiate|teach me|elaborate|simplify|give me an example|tell me more|read|summarize|tell|look|list|close|dismiss|shut|quit|exit|pause|describe|where|when|why|which|who|is there|do you see|can you see|see|explain|compare|watch|go to|navigate|switch|type|press|click|select|copy|paste|resume|inspect|validate|zoom|crop|rotate|align|duplicate|group|ungroup|undo|redo|drag|move|draw|insert|highlight|sort|filter|format|arrange|center|fit|rename|change|adjust|increase|decrease|hide|reveal|bring|switch|expand|collapse|describe|outline|break down|walk me through|read back|rephrase|continue|clarify|go back|go forward|refresh|reload|pin|unpin|mute|unmute)\b", re.I)
 
 
+# Speech meant for Skyfall that starts with no command word. The reasoning
+# step works out what to do with it (reason.py).
+ADDRESSED = re.compile(
+    r"^(?:(?:hey[, ]+)?skyfall\b|please\b|(?:can|could|would|will) you\b|i (?:want|need|would like|wish)\b|i['’]d like\b|"
+    r"(?:let['’]?s|let us|help me|give me|get me|take me|bring me|remind me|put|turn|add|remove|delete|send|call|book|order|buy|"
+    r"message|text|email|download|upload|install|save|pick|choose|skip|mark|sign|log|join|start|answer|solve|finish|"
+    r"complete|fill|connect|disconnect|share|record|capture|take|empty|clean|maximi[sz]e|minimi[sz]e|pull up|"
+    r"is|are|does|do|did|should|has|have)\b)", re.I)
+# "Close the current tap": recognizers hear tab as these.
+_HEARD_TAB = re.compile(r"\b(?:tap|tub|table|tack|tabs|tablet|cab)(?=[ .!?]*$)", re.I)
+
+
+def heard_tab(text):
+    """Repair only a sentence that then closes the current tab and nothing else."""
+    fixed = _HEARD_TAB.sub("tab", text)
+    if fixed != text and re.search(r"\b(?:this|current|active|selected)\b", text, re.I) and workflows.foreground_close(fixed) == "frontTab":
+        return fixed
+    return text
+
+
 def focus_math(text):
     """Only a named tab selection plus independently validated local arithmetic."""
     if len(text) > 260 or NEGATIVE.search(text) or LITERAL.search(text):
@@ -126,6 +146,7 @@ class HandsFree:
 
     def __init__(self, s, *, waiting=False):
         self.waiting = waiting
+        self.unsure_t = -1e9
         self.s = s
         self.reply_active = False
         self.buffer = bytearray()
@@ -501,6 +522,7 @@ class HandsFree:
                 text = spoken_request(text)
                 if not text:
                     continue
+                text = heard_tab(text)
                 # A trailing correction belongs to the command, never the app name.
                 if re.fullmatch(r"(?:close|shut|dismiss) .+ (?:table|tap|tub)[.!?]?",text,re.I):
                     self.notice("I heard “"+text[:100]+"”. To close a browser tab, say ‘Close the tab named’ followed by its title.")
@@ -537,9 +559,17 @@ class HandsFree:
                 ):
                     text = re.sub("^(and |then )?", "", text, flags=re.I) + " on YouTube and verify playback"
                 elif not self_settings.request(text) and not is_stop(text) and not replacement(text) and not COMMAND.match(text) and not workflows.length_followup(text) and not workflows.FOLLOWUP.match(text) and not workflows.tab_operation(text) and not workflows.foreground_close(text) and not workflows.fresh_request(text) and not workflows.learn_tools(text) and not adaptive.corrected_tab(text) and not adaptive.command(workflows.clean(text)) and not workflows.observe_only(text) and not adaptive.correction(text) and not getattr(s, "visual_followup", lambda _: None)(text):
-                    if re.match(r"^(?:skyfall|hey skyfall|please|could you|would you|can you)\b", clean_transcript(raw), re.I):
+                    # "Don't ..." is never handed on: guessing could do the opposite.
+                    if NEGATIVE.search(text) or not (ADDRESSED.match(clean_transcript(raw)) or ADDRESSED.match(text)):
+                        # Overheard speech stays on this computer, but never
+                        # looks like Skyfall broke: say what was heard.
+                        if len(text.split()) >= 3 and time.monotonic() - self.unsure_t > 30:
+                            self.unsure_t = time.monotonic()
+                            self.notice("I heard “" + text[:100] + "”. If that was for me, start with “Skyfall”.")
+                        continue
+                    if len(text.split()) < 2:
                         self.notice("I missed the action. Try “Draft an email about Thursday” or hold Control + Option + K.")
-                    continue
+                        continue
                 await s.emit("live.transcript", role="user", text=text[:240], final=True)
                 text = re.sub(r"^skyfall[, ]+", "", text, flags=re.I)
                 if replacement(text) or is_stop(text):
