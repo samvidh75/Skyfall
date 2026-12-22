@@ -14,6 +14,7 @@
 - “Close the current tab” works in Safari, Edge and other browsers, with a confirmation, and when “tab” is misheard as “tap”.
 - Live accepts requests that do not start with a command word, and says what it heard when it does nothing.
 - With a Google model, Live watches the screen as a continuous feed and can answer about videos and tabs. **Settings → Privacy → Watch the screen during Live** turns it off.
+- “Done” is sent back once when a task asked for an action and nothing was done, if no online checker is set up.
 - Each pull request is built and tested on a Mac.
 - [Audit of 1.0](docs/AUDIT.md) with open problems.
 

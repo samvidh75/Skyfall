@@ -488,6 +488,8 @@ class Brain:
         self.on_extend: Callable[[float], None] | None = None  # called with the seconds left after an extension
         self._extended = False  # said once that the run goes past max_turns
         self._turn_ran = False  # an action line of this turn ran without an error
+        self._acted = False  # an action line of this run ran without an error
+        self._doubted = False  # this run's "done" was already sent back for doing nothing
         self.pending_control = None
         # Hints that go to the model but stay out of run logs (the user's memory).
         self.private_hints: list[str] = []
@@ -1527,7 +1529,7 @@ class Brain:
             status += ", would ask user" if self.cfg.dry_run else ""
         self.confirmed.append(f"{cmd.as_written} ({status})")
         if res.error is None and cmd.verb in MUTATING:
-            self._turn_ran = True
+            self._turn_ran = self._acted = True
             if self.trail is not None:
                 at = cmd.args if cmd.verb in ("click", "double") and "x" in cmd.args else None
                 self.trail.add(cmd, self._hit(at["x"], at["y"]) if at else None)
@@ -2344,6 +2346,19 @@ class Brain:
             return None
         return f'"{self._opened}" is not in front (the frontmost app is "{front}")'
 
+    def _nothing_done(self) -> bool:
+        """A first "done" for a task that asks for an action, before any action
+        ran or anything was said. Only where the offline checker judges: it
+        cannot look at the screen, so it would believe the claim."""
+        from ..workflows import acts_on_computer
+
+        return (
+            self.cfg.verify_done
+            and getattr(self.decider, "name", "") == "local"
+            and not (self.cfg.dry_run or self.cfg.guide or self._acted or self._doubted or self.said)
+            and acts_on_computer(self.task)
+        )
+
     async def _early_done(self) -> float | None:
         """step_done about the whole task on the settled frame."""
         if self._frames_held_now():
@@ -2514,6 +2529,7 @@ class Brain:
         self.task = task
         self._limited, self._limit_waited = 0, 0.0
         self._chosen, self._no_stand_in = None, set()
+        self._acted = self._doubted = False
         self.budget = RunBudget(
             self.cfg.max_turns,
             self.cfg.max_seconds,
@@ -2731,6 +2747,17 @@ class Brain:
                     result.status, result.summary = "unverified", summary
                     result.error = "model said done but its last action changed nothing on screen (no turns left)"
                     break
+                if self._nothing_done() and self._turns_left(turn, changes0):
+                    self._doubted = True
+                    self.print("done refused once: the task asks for an action and nothing was done")
+                    self._log("done_check", ok=False, reason="nothing was done")
+                    self.feedback.append(
+                        "You wrote done, but you have not done anything yet. If the screen already shows the "
+                        "finished result, use say to tell the user what shows it, then done. If you cannot do it, "
+                        "use say to tell the user what is missing. Otherwise do the task now."
+                    )
+                    self._done_summary = None
+                    continue
                 p = await self._verify_done(summary) if self.cfg.verify_done else None
                 result.verified_p = p
                 if self.cfg.verify_done and not self.cfg.dry_run and p is None:

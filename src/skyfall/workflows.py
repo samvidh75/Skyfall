@@ -490,7 +490,13 @@ def canvas_size(text):
         return dict(app=match[1],width=match[2],height=match[3])
 
 
-_REFUSED = re.compile(r"\b(?:can(?:no|['’])t|do(?: not|n['’]t) have|unable to|no access)\b", re.I)
+_REFUSED = re.compile(r"\b(?:can(?:no|['’])t|do(?: not|n['’]t) (?:have|know)|unable to|no access|not sure|unsure)\b", re.I)
+# An ANSWER that opens by saying the model cannot look: the computer can.
+_CANNOT_LOOK = re.compile(
+    r"^(?:(?:i['’]?m |i am )?(?:sorry|afraid)[,. ]+|unfortunately[, ]+|as an ai[^,.]*[,.] *)*(?:but )?(?:"
+    r"i(?:['’]m| am) not sure\b|i (?:do not|don['’]t) know\b|i (?:do not|don['’]t) have (?:[\w-]+ ){0,2}access\b|"
+    r"i(?:['’]m| am)? ?(?:can['’]t|cannot|can not|not able to|unable to) (?:\w+ly )?(?:access|see|view|open|check|find|read|look)\b)",
+    re.I)
 
 
 async def interpret(provider, text, facts=""):
@@ -537,6 +543,8 @@ async def interpret(provider, text, facts=""):
     parts = raw.split(None,1)
     if parts[0] in {"ANSWER","ASK"}:
         raw = parts[1] if len(parts) == 2 else ""
+        if parts[0] == "ANSWER" and _CANNOT_LOOK.match(raw):
+            return None
     elif _REFUSED.search(raw):
         return None  # "I can't see your files" is not an answer: look at the computer
     if not raw or len(raw) > 512:

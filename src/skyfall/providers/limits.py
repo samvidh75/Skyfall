@@ -136,8 +136,9 @@ class Limits:
         m.resume = max(m.resume, now + rest)
         if quota.per_minute:
             m.per_minute, m.guess_until = quota.per_minute, math.inf
-        elif m.per_minute is None:
-            # Not named: what got through in the last minute is the best guess.
+        elif m.per_minute is None and quota.retry_after is None:
+            # Nothing named at all: what got through in the last minute is the
+            # best guess. A named wait is exact, and may be for a token limit.
             passed = sum(now - t < MINUTE for t in m.sent) - 1
             if passed >= 2:
                 m.per_minute, m.guess_until = passed, now + GUESS_S

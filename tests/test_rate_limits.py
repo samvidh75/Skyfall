@@ -138,6 +138,19 @@ def test_an_unnamed_limit_is_guessed_and_forgotten():
     assert limits.ready_in("m") == 0
 
 
+def test_a_named_wait_is_not_stretched_by_a_guess():
+    clock = Clock()
+    limits = Limits(clock)
+    for _ in range(6):
+        limits.sent("m")
+        clock.t += 2
+    limits.refused("m", Quota(1.5))  # perhaps a token limit: requests are not the problem
+    assert limits.ready_in("m") == 1.5
+    clock.t += 1.5
+    limits.sent("m")
+    assert limits.ready_in("m") == 0
+
+
 def test_a_model_that_names_no_wait_rests_longer_each_time():
     clock = Clock()
     limits = Limits(clock)
