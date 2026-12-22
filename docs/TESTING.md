@@ -9,7 +9,7 @@ python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
 swift test --package-path app
-python -m pytest -o addopts= -q tests/test_adaptive.py tests/test_receipts.py tests/test_stream_repeats.py
+python -m pytest -o addopts= -q tests/test_adaptive.py tests/test_experience.py tests/test_run_budget.py tests/test_receipts.py tests/test_stream_repeats.py
 python -m pytest -o addopts= -q tests/test_bench_report.py
 ```
 

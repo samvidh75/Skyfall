@@ -44,6 +44,7 @@ Anyone near the microphone can issue commands. Local speech recognition keeps au
 | [Setup](docs/SETUP.md) | Building, signing, first launch, upgrades and removal |
 | [User guide](docs/GUIDE.md) | Modes, voice controls, editing a queue and teaching preferences |
 | [Workflow examples](WORKFLOWS.md) | Drafts, Gmail, scheduling and supported actions |
+| [Audit](docs/AUDIT.md) | What works, what is weak and what to fix next |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Speech errors, incorrect windows, browser actions and provider failures |
 | [Architecture](docs/ARCHITECTURE.md) · [Protocol](protocol/README.md) | How requests, screen context and action results travel through the app |
 | [Contributing](CONTRIBUTING.md) · [Testing](docs/TESTING.md) | Development, automated checks and manual acceptance tests |

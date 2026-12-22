@@ -516,16 +516,16 @@ struct SettingsView: View {
 
     var learningSection: some View {
         Section(header: FormHeader("Learning")) {
-            Toggle("Learn from corrections and verified controls", isOn:$learningEnabled)
+            Toggle("Learn from finished tasks and corrections", isOn:$learningEnabled)
                 .disabled(!state.companion.memoryEnabled)
                 .onChange(of:learningEnabled) { _ in state.updateLearning() }
-            Text("Requires Memory. Skyfall keeps answer length signals and tab aliases on this Mac. Verified control hints expire after 30 days. It can send relevant hints to your model. No images or audio are saved as lessons.")
+            Text("Requires Memory. Skyfall keeps answer length signals and tab aliases on this Mac. Verified control hints expire after 30 days. After a task you start, it also keeps the request, without quoted text, addresses or numbers, and an outline of the steps with how often they worked, for up to 90 days. It can send relevant hints to your model. No images or audio are saved as lessons.")
                 .font(T.callout).foregroundStyle(P.ink2)
-            Text("Try “Remember tab name photo shop means photoshop”, “Show learned preferences” or “Forget tab name photo shop”.")
+            Text("Try “Remember tab name photo shop means photoshop”, “Show learned preferences”, “That didn’t work” after a task, or “Forget tab name photo shop”.")
                 .font(T.callout).foregroundStyle(P.ink2)
             Button("Reset learning…") { resetLearning = true }
                 .disabled(state.status != .connected)
-                .confirmationDialog("Clear learned controls, tab names and answer style?",isPresented:$resetLearning) {
+                .confirmationDialog("Clear learned tasks, controls, tab names and answer style?",isPresented:$resetLearning) {
                     Button("Reset learning",role:.destructive) { state.updateLearning(reset:true) }
                     Button("Cancel",role:.cancel) {}
                 }

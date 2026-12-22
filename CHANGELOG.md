@@ -1,5 +1,13 @@
 # Release history
 
+## Unreleased
+
+- Background and Drive tasks continue past their first turns while they make progress, up to 40 turns and 15 minutes (`long_tasks`).
+- Learning remembers which routes finished or failed a task and suggests them for similar requests. “That worked” and “That didn’t work” correct it. New command: `skyfall learned`.
+- An app name that is not found, or a disabled control, no longer ends a Drive task.
+- More action requests go straight to the desktop planner.
+- [Audit of 1.0](docs/AUDIT.md) with open problems.
+
 ## [Skyfall 1.0](https://github.com/samvidh75/Skyfall/releases/tag/v1.0.0) · 2026-12-23
 
 First numbered 1.0 source release for Apple silicon Macs running macOS 14 or later. The combined app, Swift client and Python planner now share version 1.0.0. The wire protocol remains v1.

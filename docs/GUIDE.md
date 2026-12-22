@@ -47,6 +47,18 @@ Enable Memory and Learning in Settings. After a misheard tab switch, say “I me
 
 Use the learning reset in Settings to clear saved adaptations. Turning learning off stops their use. These preferences affect inference without training model weights.
 
+## Learn from finished tasks
+
+With Memory and Learning on, Skyfall remembers how a task you started went. If it finished and the screen confirmed it, the route is suggested for similar requests. If it got stuck, the planner is told to try another way. Routes that work more often are preferred, and unused ones expire after 90 days.
+
+Within five minutes of a task you can correct the result: say “That worked” or “That didn’t work”. “Show learned preferences” includes the number of learned routes, and “Reset learning” removes them. From a terminal, `skyfall learned` lists them and `skyfall learned forget 3` removes one. `skyfall run --live` learns only with `learning = true` in your config file.
+
+A learned route is a suggestion. The current screen decides, and safety checks and confirmations still apply.
+
+## Long tasks
+
+A Background or Drive task can go on past its first 6 or 10 turns while it makes progress, up to 40 turns and 15 minutes. It stops soon after progress ends. Longer tasks use more of your provider’s quota. Set `long_tasks = false` to turn this off, or `max_turns` and `max_seconds` to set limits that are never exceeded.
+
 ## Editor tasks
 
 For Canva, open the custom size form in Chrome. For Photoshop on the web, open New and select pixel units. “Set the size” prepares fields. “Create a blank 960 by 540 design in Canva” also requests submission. Check the editor, dimensions and save state before relying on the result. Account access, site changes or inaccessible controls can prevent completion.

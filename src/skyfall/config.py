@@ -120,6 +120,8 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # Per-app notes go into the planner prompt: a user who turned them off
         # keeps them off whatever a cloned repo says.
         "app_notes",
+        # Keeps a record of the user's tasks and sends parts of it to the model.
+        "learning",
         # Sent as-is to OpenAI-compatible servers: on a paid endpoint a higher
         # effort bills more reasoning tokens, so a cloned repo may not raise it.
         "reasoning_effort",
@@ -181,6 +183,10 @@ def check_base_url(vendor: str, url: str) -> None:
 # The repeat detector and Esc twice still stop a run that goes nowhere.
 DEFAULT_MAX_TURNS = 6
 DRIVE_MAX_TURNS = 10
+# A Background or Drive run that keeps making progress may go on past those,
+# up to these (brain/budget.py). A run that goes nowhere still stops there.
+LONG_TASK_TURNS = 40
+LONG_TASK_SECONDS = 900.0
 
 
 @dataclass
@@ -205,6 +211,10 @@ class Config:
     # file, SKYFALL_MAX_TURNS or --max-turns, is used in every mode.
     max_turns: int = 0
     max_seconds: float = 120.0
+    # Let a run that makes progress go past the two limits above, up to
+    # LONG_TASK_TURNS and LONG_TASK_SECONDS. A max_turns or max_seconds the
+    # user chose is never exceeded.
+    long_tasks: bool = True
     max_tokens: int = 600
     frames_per_turn: int = 1
     app_response_timeout_s: float = 1.5
@@ -293,6 +303,10 @@ class Config:
     # model only for the app they are written for. False: never sent. A
     # client can turn them off per session (session.create `app_notes: false`).
     app_notes: bool = True
+    # `skyfall run --live`: remember which routes finished a task and show them
+    # to the planner for similar ones (experience.py). The app has its own
+    # setting (Settings > Learning) and ignores this one.
+    learning: bool = False
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
@@ -358,6 +372,14 @@ class Config:
         if self.max_turns > 0:
             return self.max_turns
         return DRIVE_MAX_TURNS if mode == "drive" else DEFAULT_MAX_TURNS
+
+    def long_task_limits(self, mode: str) -> tuple[int, float]:
+        """(turn_limit, second_limit) for BrainConfig: how far a run in
+        `mode` may go while it makes progress. 0: not past its own limit."""
+        if not self.long_tasks or mode not in ("background", "drive"):
+            return 0, 0.0
+        chosen = "max_seconds" in self.named or self.max_seconds != Config.max_seconds
+        return (0 if self.max_turns > 0 else LONG_TASK_TURNS), (0.0 if chosen else LONG_TASK_SECONDS)
 
     def public_dict(self) -> dict[str, Any]:
         """Config for logs. Contains env var names only, never values."""

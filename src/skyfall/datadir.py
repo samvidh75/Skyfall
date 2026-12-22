@@ -21,8 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .app_notes import FILE_NAME as NOTES_FILE
+from .experience import FILE_NAME as EXPERIENCE_FILE
 
 TASKS_FILE = "tasks.sqlite"
+NAVIGATION_FILE = "tool-navigation.sqlite"
 CATALOG_DIR = "catalog"
 RUNS_DIR = "runs"
 # What telemetry names a session log: YYYYMMDD-HHMMSS-xxxxxx.jsonl.
@@ -113,7 +115,7 @@ def _notes_problem(path: Path) -> str:
     return ""
 
 
-def _tasks_problem(path: Path) -> str:
+def _tasks_problem(path: Path, table: str = "tasks") -> str:
     if not path.exists():
         return ""
     try:
@@ -121,7 +123,7 @@ def _tasks_problem(path: Path) -> str:
     except sqlite3.Error as exc:
         return f"cannot be opened ({exc})"
     try:
-        db.execute("SELECT count(*) FROM tasks").fetchone()
+        db.execute(f"SELECT count(*) FROM {table}").fetchone()
     except sqlite3.Error as exc:
         return f"cannot be read ({exc})"
     finally:
@@ -153,6 +155,13 @@ def stores(data_dir: str | Path) -> list[Store]:
     tasks = folder / TASKS_FILE
     if tasks.exists():
         out.append(Store(TASKS_FILE, "tasks, notes and history", _tree_size(tasks), _tasks_problem(tasks)))
+    for name, holds, table in (
+        (EXPERIENCE_FILE, "routes learned from finished tasks (skyfall learned)", "routes"),
+        (NAVIGATION_FILE, "learned controls, tab names and answer style", "sqlite_master"),
+    ):
+        path = folder / name
+        if path.exists():
+            out.append(Store(name, holds, _tree_size(path), _tasks_problem(path, table)))
     catalog = folder / CATALOG_DIR
     if catalog.is_dir():
         lists = len(list(catalog.glob("*.json")))
