@@ -193,6 +193,13 @@ final class AppState: ObservableObject {
     @Published var followCursor: Bool { didSet { defaults.set(followCursor, forKey: "followCursor"); overlay.model.followPointer = followCursor } }
     @Published var speed: Double { didSet { defaults.set(speed, forKey: "speed") } }
     @Published var letModelSeeSkyfall: Bool { didSet { defaults.set(letModelSeeSkyfall, forKey: "seeSkyfall") } }
+    /// Live streams the screen to the planner's company (Google models only),
+    /// so questions are answered from a feed. Takes effect when Live starts.
+    @Published var liveVision: Bool {
+        didSet { defaults.set(liveVision, forKey: "liveVision") }
+    }
+    /// The screen is streaming to the realtime model right now.
+    @Published private(set) var liveWatching = false
     /// Whole-screen Background mode: the model gets the names and places of
     /// the controls on show in the app in use, so it can press them exactly.
     @Published var readsControls: Bool {
@@ -538,6 +545,7 @@ final class AppState: ObservableObject {
         speed = d.object(forKey: "speed") as? Double ?? 0.5
         letModelSeeSkyfall = d.bool(forKey: "seeSkyfall")
         readsControls = d.object(forKey: "readsControls") as? Bool ?? true
+        liveVision = d.object(forKey: "liveVision") as? Bool ?? true
         drawingOn = d.object(forKey: "drawingOn") as? Bool ?? true
         drawingsVisible = d.object(forKey: "drawingsVisible") as? Bool ?? true
         cursorSpeed = Theme.Buddy.Speed(rawValue: d.string(forKey: "cursorSpeed") ?? "") ?? .normal
@@ -1157,6 +1165,10 @@ final class AppState: ObservableObject {
             guard let self, self.session === s, self.localLive, t.role == "user" else { return }
             self.liveHeard = String(t.text.prefix(120)) + (t.final == false ? "…" : "")
         }
+        s.events.liveVision = { [weak self, weak s] v in
+            guard let self, let s, self.session === s else { return }
+            self.liveWatching = v.watching && self.live
+        }
         s.events.liveState = { [weak self, weak s] l in
             guard let self, let s, self.session === s else { return }
             self.liveDetail = l.error ?? l.provider.map { "\($0.split(separator: ":").last ?? "") · \(Int((l.fps ?? 1).rounded())) fps" }
@@ -1509,7 +1521,7 @@ final class AppState: ObservableObject {
     func liveHealth(now: Date) -> String {
         guard let session, session.live?.provider == "local:stream" else { return "Starting Live…" }
         let screen = InputReadiness.framesSeen(lastFrame: session.lastScreenFrameAt, now: now)
-            ? "Screen updating" : "Waiting for screen"
+            ? (liveWatching ? "Watching your screen" : "Screen updating") : "Waiting for screen"
         let mic = session.speaker?.suppressMic == true ? (session.echoCancelledLive ? "Speaking · Speak to interrupt" : "Speaking · Press the talk shortcut to interrupt") : "Listening"
         let voice = !voiceOn ? "Replies muted" : session.speaker == nil ? "Voice unavailable" : ""
         return [mic, screen, voice].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -1543,7 +1555,7 @@ final class AppState: ObservableObject {
         localLive = true
         live = true
         liveDetail = "Local speech"
-        session.startLive(provider: waitForWake ? "local:wake" : "local:stream")
+        session.startLive(provider: waitForWake ? "local:wake" : "local:stream", vision: liveVision)
         overlay.model.set(state: .listening)
     }
 
@@ -1589,6 +1601,7 @@ final class AppState: ObservableObject {
         liveQueue = nil
         liveQueueError = nil
         live = false
+        liveWatching = false
         waitingForWake = false
         localLive = false
         liveHeard = ""

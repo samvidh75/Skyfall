@@ -9,6 +9,11 @@
 - In Background mode, the check before Space or Return reads the app the keys go to, not the app in front.
 - More action requests go straight to the desktop planner.
 - A rate limit pauses a task instead of ending it. Skyfall reads how long Google asks it to wait, keeps under the limit, and uses the other small Gemini model meanwhile. A used-up daily quota is reported at once.
+- Requests Skyfall does not recognize are first sorted by where the answer comes from: the model’s own knowledge, the web, the screen, a website or your apps. An unusable decision goes to the planner instead of ending in an error.
+- A service that is not an installed app opens as a website, for example “Open Hulu”.
+- “Close the current tab” works in Safari, Edge and other browsers, with a confirmation, and when “tab” is misheard as “tap”.
+- Live accepts requests that do not start with a command word, and says what it heard when it does nothing.
+- With a Google model, Live watches the screen as a continuous feed and can answer about videos and tabs. **Settings → Privacy → Watch the screen during Live** turns it off.
 - Each pull request is built and tested on a Mac.
 - [Audit of 1.0](docs/AUDIT.md) with open problems.
 

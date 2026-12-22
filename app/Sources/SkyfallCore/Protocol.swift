@@ -51,6 +51,7 @@ public enum EventType {
     public static let liveState = "live.state"
     public static let liveTranscript = "live.transcript"
     public static let liveActivity = "live.activity"
+    public static let liveVision = "live.vision"
     public static let axQuery = "ax.query"
     public static let sessionCreated = "session.created"
     public static let labelUpdated = "computer.label.updated"
@@ -239,9 +240,13 @@ public struct LiveStart: Codable, Equatable, Sendable {
     /// Play the live model's voice. Spoken replies are opt-in: the brain sends
     /// no voice unless this is true.
     public var speak: Bool?
-    public init(provider: String? = nil, speak: Bool? = nil) {
+    /// Hands-free Live: stream the screen to the planner's own company while
+    /// Live is on. Absent: the screen is looked at only when a task needs it.
+    public var vision: Bool?
+    public init(provider: String? = nil, speak: Bool? = nil, vision: Bool? = nil) {
         self.provider = provider
         self.speak = speak
+        self.vision = vision
     }
 }
 
@@ -262,6 +267,11 @@ public struct LiveTranscript: Codable, Equatable, Sendable {
     public var role: String  // user | agent
     public var text: String
     public var final: Bool?
+}
+
+/// Hands-free Live: whether the screen is streaming to the realtime model.
+public struct LiveVision: Codable, Equatable, Sendable {
+    public var watching: Bool
 }
 
 public struct LiveActivity: Codable, Equatable, Sendable {

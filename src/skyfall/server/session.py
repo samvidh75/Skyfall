@@ -365,6 +365,8 @@ class Session:
         self.warming = None  # the chosen provider getting ready (warm_provider)
         self.display = 0
         self.live = None
+        self.eyes = None  # live/eyes.py: the screen as a feed while hands-free Live is on
+        self.wants_eyes = False
         # Live start attempts so far: a late stop of an older Live reports its
         # end only when no newer attempt came since (live_stop, public #1374).
         self.live_starts = 0
@@ -1085,7 +1087,7 @@ class Session:
                 # The client already has a live.state with the reason; keep the
                 # session open so it can retry. Direct callers (bench) still get it.
                 with suppress(LiveStartError):
-                    await self.live_start(d.get("provider"), speak=d.get("speak") is True)
+                    await self.live_start(d.get("provider"), speak=d.get("speak") is True, vision=d.get("vision") is True)
             case "live.reply":
                 if self.owner and isinstance(self.live, handsfree.HandsFree):
                     self.live.reply_active = d.get("active") is True
@@ -1521,7 +1523,7 @@ class Session:
         return False
 
     async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, _routed=False,
-                    _observe=False, _approach=""):
+                    _observe=False, _approach="", _look=False):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
@@ -1639,6 +1641,11 @@ class Session:
                 return
         visual_context = self.visual_followup(text) if user else None
         screen_read = user and (_observe or bool(visual_context) or workflows.observe_only(text)) and not routines.match(self.routines,text)
+        if (screen_read and not _look and self.eyes is not None and self.eyes.ready and not workflows.learn_tools(text)
+                and key is None and provider is None and decider is None and self.mode == (mode or self.mode) == "background"
+                and len(self.read_jobs) < 24):
+            self.queue_read(self.eyes_answer, text, visual_context, cloud=True)
+            return
         movie_title = None
         # Read-only skills never share the desktop executor, its frame wait or task owner.
         if (user and not screen_read and key is None and provider is None and decider is None
@@ -1690,7 +1697,9 @@ class Session:
                     if action == "list":
                         await self.emit("browser.inspect", action="tabs", field="0")
                     else:
-                        await self.native_action("apps.close", action=action, names=label)
+                        job = await self.native_action("apps.close", action=action, names=label)
+                        if job is not None and self.eyes is not None and self.eyes.ready and handsfree.panel_reads.get() is None:
+                            self.queue_read(self.tab_by_look, job, action, label, cloud=True)
                     return
             if self.owner and not self.local and not _routed and not routines.match(self.routines,text):
                 from .. import public_lookup
@@ -2762,7 +2771,89 @@ class Session:
             return False
         return self.owner or getattr(self.cfg, "drive_allowed", False) is True
 
-    async def live_start(self, provider=None, speak=False):
+    def open_eyes(self):
+        """Stream the screen to the planner's own company while hands-free
+        Live is on, when the user's Live choice (`vision`) asks for it. Never
+        another company, and never audio. Before the wake word nothing runs."""
+        from ..live import DEFAULT_LIVE, LIVE_VENDORS, fallbacks, make_backend
+        from ..live.eyes import Eyes
+        from ..providers import VENDORS
+
+        cfg = self.cfg
+
+        def google():  # the planner can be switched while Live is on
+            return VENDORS.get(split_spec(self.cfg.provider)[0]) == "gemini"
+
+        if (self.eyes is not None or not self.wants_eyes or not handsfree.allowed(self) or self.local
+                or not google() or cfg.api_key("gemini") is None):
+            return
+        spec = cfg.live_provider if LIVE_VENDORS.get(split_spec(cfg.live_provider)[0]) == "gemini" else DEFAULT_LIVE
+
+        def backends():
+            # Text on a screen is small: low resolution cannot be read.
+            return [lambda one=one: make_backend(one, cfg, media_resolution="MEDIA_RESOLUTION_MEDIUM")
+                    for one in (spec, *fallbacks(spec))]
+
+        async def told(state):
+            if state == "connecting":
+                return
+            if state == "off" and self.eyes is not None and self.eyes.error:
+                log("Live vision: " + " ".join(redact(self.eyes.error).split())[:200])
+            await self.emit("live.vision", watching=state == "watching")
+
+        self.eyes = Eyes(self.ring, backends, on_state=told, held=lambda f: (
+            self.frame_hold(f) is not None or self.stopping or not handsfree.allowed(self) or not google()))
+        self.eyes.start()
+
+    async def close_eyes(self):
+        eyes, self.eyes = self.eyes, None
+        if eyes is not None:
+            await eyes.close()
+
+    async def eyes_answer(self, text, before=None, **again):
+        """Answer a question about the screen from the live feed. When the
+        feed cannot, the planner looks at a full-size picture instead."""
+        eyes, owner, epoch, bundle = self.eyes, self.owner, self.memory_epoch, self.state.get("frontmost_bundle")
+        prior = self.previous_reply() if before else None
+        question = self.reason_facts() + " The user asks: " + json.dumps(text, ensure_ascii=False)
+        if before:
+            question += ". This follows their question " + json.dumps(before, ensure_ascii=False)
+            if prior:
+                question += ", answered with " + json.dumps(prior[1][:600], ensure_ascii=False)
+        answer = await eyes.ask(question) if eyes else None
+        if (self.stopping or self.guard_tripped() or self.owner != owner or self.memory_epoch != epoch
+                or self.mode != "background" or self.target_app):
+            return False
+        if answer and not workflows.PRIVATE.search(answer):
+            if not (workflows.SENSITIVE.search(answer) or workflows.SENSITIVE.search(text)):
+                self.remember_reply(text, answer)
+                if self.last_reply and self.recall_enabled:
+                    self.visual_turn = (self.last_reply, bundle, (before or text)[:400])
+            await self.emit("answer.preview", text=answer[:512])
+            return True
+        try:
+            return await self.start(text, user=True, _routed=True, _observe=True, _look=True, **again)
+        except Exception:
+            await self.emit("answer.preview", text="I couldn’t look at the screen while another task is running. Ask again when it is done.")
+            return False
+
+    async def tab_by_look(self, job, action, label):
+        """No tab has the words the user used: find the one they mean on the
+        screen. A tab found this way is only brought up, never closed."""
+        began = time.monotonic()
+        if (await job) is not False or time.monotonic() - began > 3 or not (eyes := self.eyes):
+            return False
+        title = await eyes.ask("The user means one of the open browser tabs and calls it " + json.dumps(label, ensure_ascii=False) +
+                               ". Reply with only the exact title text shown on that tab, or LOOK if you are not sure.")
+        found = title and workflows.named_tab_close("close the tab named " + title.strip(' ."“”…'))
+        if not found or found == label or self.native_lock.locked():
+            return False
+        await self.native_action("apps.close", action="focusTab", names=found)
+        if action != "focusTab":
+            await self.emit("answer.preview", text="I think you mean this tab. Say “close this tab” to close it.")
+        return True
+
+    async def live_start(self, provider=None, speak=False, vision=False):
         from ..live import LiveAgent, ProviderGrounder, Resolver, fallbacks, make_backend
 
         if self.live is not None or self.guard_tripped():
@@ -2781,6 +2872,9 @@ class Session:
             self.audio_overflow = False
             self.live = handsfree.HandsFree(self, waiting=provider == "local:wake")
             await self.emit("live.state", on=True, provider=provider, fps=1, audio_rate=24000)
+            self.wants_eyes = vision
+            if not self.live.waiting:
+                self.open_eyes()
             return
         spec = provider or cfg.live_provider
         # The app that started the brain sends the user's Live choice; any
@@ -2868,6 +2962,7 @@ class Session:
             return
         starts = self.live_starts
         try:
+            await self.close_eyes()
             await agent.close()
         finally:
             # A replacement may have started while the old backend was closing,

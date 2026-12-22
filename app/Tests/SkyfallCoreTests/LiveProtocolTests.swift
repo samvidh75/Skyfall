@@ -97,4 +97,13 @@ import Testing
         #expect(try wire(LiveStart(provider: "gemini-live", speak: true)).contains(#""speak":true"#))
         #expect(try wire(LiveStart(speak: false)).contains(#""speak":false"#))
     }
+
+    /// The screen streams during Live only when the client asks for it.
+    @Test func liveStartAsksForVisionOnlyWhenTold() throws {
+        func wire(_ s: LiveStart) throws -> String {
+            try Envelope(type: EventType.liveStart, ts: 1, data: try JSONValue.from(s)).encoded()
+        }
+        #expect(try !wire(LiveStart(speak: true)).contains("vision"))
+        #expect(try wire(LiveStart(provider: "local:stream", vision: true)).contains(#""vision":true"#))
+    }
 }

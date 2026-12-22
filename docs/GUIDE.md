@@ -11,6 +11,22 @@
 
 Use the menu bar icon or the default **Shift + Command + Space** shortcut to open the panel. Check Settings if another app uses that shortcut.
 
+## Where an answer comes from
+
+Commands Skyfall knows, such as closing a tab, run at once. For anything else, one short model call first decides where the answer or action comes from:
+
+| Source | Example |
+| --- | --- |
+| What the model knows | “Write a haiku about rain” |
+| The web | “Who won the match last night?” |
+| Your screen | “Is this spelled right?” |
+| A website | “Put on Netflix” |
+| Your apps and files | “Add milk to my shopping list” |
+
+If no installed app has the name you say, Skyfall opens the service’s website and tells you so. It only opens an address that matches the name you said. It asks a question when a missing choice would change the result.
+
+During Live, a request can start with ordinary words such as “I need…” or “Is this…”. If Skyfall is not sure you were talking to it, it shows what it heard and does nothing. Start with “Skyfall” to be sure.
+
 ## Speak or type
 
 - **One request** — hold **Control + Option + K**, speak, then release. You can also type in the panel.
@@ -33,6 +49,18 @@ Start with Canva’s Custom size dialog open in pixels. A missing confirmation, 
 ## Ask about the screen
 
 Bring the target window forward. Ask “Which option is selected in this panel?” Change one selection and ask “What changed?” Recent visual context is short-lived and tied to the app. Name the target again after switching windows or tabs. A question about the app behind Skyfall can be answered locally from window order.
+
+### While Live is on
+
+With a Google model, Live streams the screen to Google for as long as it is on, up to one picture a second when something changes. Skyfall can then answer about what is on screen and what just happened, including in a video: “What did they just show?” It knows the selected tab and the other tabs you can see. The status line under Live says “Watching your screen” while the stream runs.
+
+- Your voice is not part of the stream. Nothing is streamed before “Hey Skyfall” is heard or after Live is turned off. Password fields are covered in the pictures, and when one cannot be covered the stream pauses.
+- Text that is too small for the stream is read from a full-size picture instead.
+- The stream can only describe. Actions still go through the usual checks.
+- If you describe a tab in other words, Skyfall can find it and bring it up. It does not close a tab it found this way until you say “Close this tab”.
+- Turn it off in **Settings → Privacy → Watch the screen during Live**. With that off, or with another company’s model, Skyfall looks at the screen only when you ask.
+
+The stream uses your Gemini key and counts toward its limits.
 
 ## Teach a correction
 

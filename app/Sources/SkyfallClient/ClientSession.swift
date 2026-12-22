@@ -116,6 +116,7 @@ public struct SessionEvents {
     public var liveQueue: (LiveQueueState) -> Void = { _ in }
     public var liveTranscript: (LiveTranscript) -> Void = { _ in }
     public var liveActivity: (LiveActivity) -> Void = { _ in }
+    public var liveVision: (LiveVision) -> Void = { _ in }
     public var axQuery: (AXQuery, Int, Double) -> Void = { _, _, _ in }  // (query, elements, ms)
     /// A point or ink line was shown on the overlay.
     public var guide: (GuideMark) -> Void = { _ in }
@@ -738,11 +739,11 @@ public final class ClientSession {
         send(EventType.liveEnqueue, ["op": "stop"])
     }
 
-    public func startLive(provider: String? = nil) {
+    public func startLive(provider: String? = nil, vision: Bool = false) {
         stopped = false
         tap?.resetKillSwitch()
         reportingReply = false
-        send(EventType.liveStart, LiveStart(provider: provider, speak: speakLive))
+        send(EventType.liveStart, LiveStart(provider: provider, speak: speakLive, vision: vision ? true : nil))
     }
 
     public func stopLive() {
@@ -1283,6 +1284,8 @@ public final class ClientSession {
                 if t.role == "user" { overlay?.model.transcript(t.text) } else { overlay?.model.say(t.text) }
                 events.liveTranscript(t)
             }
+        case EventType.liveVision:
+            if let v = try? env.payload(LiveVision.self) { events.liveVision(v) }
         case EventType.liveActivity:
             if let a = try? env.payload(LiveActivity.self) {
                 if a.interrupted == true { voice.flush() }
