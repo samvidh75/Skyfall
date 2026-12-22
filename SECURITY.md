@@ -16,6 +16,10 @@ Local recognition processes voice on the Mac. The selected planner may receive t
 
 Setup and **Settings → Safety** have independent preferences for quitting one app, closing one identified window and quitting two to five named apps. Leaving a preference off retains confirmation. Enabling it also allows anyone heard during Live to request that action. macOS permissions and app save dialogs remain in effect.
 
+## What learning stores
+
+With Memory and Learning on, `experience.sqlite` in the data folder (`skyfall doctor` prints its path) keeps the requests you start and an outline of the steps. It is readable only by your account. Quoted text, dictated messages, addresses, file paths and numbers are removed, and typed text and coordinates are never written. A request that mentions a password, code or sign-in is not stored. Names in the rest of a request, such as “message Priya on Slack”, are kept. Similar past requests and their outlines are sent to your selected model with a new task. Turn Learning off to stop this, or reset it to delete the records.
+
 ## Credential handling
 
 The default local build enables a Gemini credential file at `~/Library/Application Support/Skyfall/Credentials/gemini`. It is owner-only and unencrypted. Processes running as your account can read it. Exclude it from shared backups and support bundles. Other provider paths can use Keychain. Avoid pasting keys into chat or putting them in source files.

@@ -44,6 +44,7 @@ from ..commands import (
 )
 from ..decide import base as dq
 from ..decide.base import Decider
+from ..experience import Trail
 from ..open_links import SCHEME
 from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply
 from ..redact import error_text
@@ -62,6 +63,7 @@ from ..tasks import TaskStore
 from ..telemetry import Telemetry
 from ..types import Frame
 from ..platforms import resolve_platform
+from .budget import RunBudget
 from .prompt import build_context, system_prompt
 from .stream_guard import StreamGuard
 
@@ -177,6 +179,10 @@ def sends_keys(cmd: Command) -> bool:
 class BrainConfig:
     max_turns: int = 6
     max_seconds: float = 120.0
+    # A run that makes progress may go on past max_turns and max_seconds up to
+    # these (brain/budget.py). 0: never.
+    turn_limit: int = 0
+    second_limit: float = 0.0
     max_tokens: int = 600
     frames_per_turn: int = 1
     app_response_timeout_s: float = 1.5
@@ -475,6 +481,12 @@ class Brain:
         self.design_routes = None
         self.learned_navigation = {}
         self.navigation_scope = None
+        # The route this run takes, for experience.py. None: not recorded.
+        self.trail: Trail | None = None
+        self.budget = RunBudget(self.cfg.max_turns, self.cfg.max_seconds)
+        self.on_extend: Callable[[float], None] | None = None  # called with the seconds left after an extension
+        self._extended = False  # said once that the run goes past max_turns
+        self._turn_ran = False  # an action line of this turn ran without an error
         self.pending_control = None
         # Hints that go to the model but stay out of run logs (the user's memory).
         self.private_hints: list[str] = []
@@ -1506,6 +1518,11 @@ class Brain:
         if verdict.action == "confirm":
             status += ", would ask user" if self.cfg.dry_run else ""
         self.confirmed.append(f"{cmd.as_written} ({status})")
+        if res.error is None and cmd.verb in MUTATING:
+            self._turn_ran = True
+            if self.trail is not None:
+                at = cmd.args if cmd.verb in ("click", "double") and "x" in cmd.args else None
+                self.trail.add(cmd, self._hit(at["x"], at["y"]) if at else None)
         if self.design_routes is not None and cmd.verb in MUTATING:
             self.pending_control = None
             if status == "ok" and cmd.verb == "el_press" and self.table:
@@ -1784,7 +1801,7 @@ class Brain:
             task=self.task,
             frame=frame,
             turn=turn,
-            max_turns=self.cfg.max_turns,
+            max_turns=self.budget.shown_limit(turn),
             held=self.executor.held.describe(),
             confirmed=self.confirmed,
             feedback=self.feedback,
@@ -2396,9 +2413,33 @@ class Brain:
         Guide); AgentActing when another run holds it."""
         return acting() if not self.cfg.dry_run and not self.cfg.guide else nullcontext()
 
+    def _turns_left(self, turn: int, changes0: int | None) -> bool:
+        """May another turn follow this one? Judges the turn's progress first
+        (once), and moves the time limit with it."""
+        now = self.clock.now()
+        moved = changes0 is not None and getattr(self.ring, "changes", changes0) > changes0
+        before = self.budget.deadline
+        self.budget.note(turn, now, self._turn_actions, ran=self._turn_ran, moved=moved)
+        if self.budget.deadline > before and self.on_extend is not None:
+            self.on_extend(self.budget.deadline - now)
+        left = self.budget.turns_left(turn)
+        if left and turn == self.cfg.max_turns and not self._extended:
+            self._extended = True
+            self.print(f"still making progress after {turn} turns: going on, up to {self.budget.turn_limit}")
+            self._log("run_extended", turn=turn, turn_limit=self.budget.turn_limit)
+        return left
+
     async def _run(self, task: str) -> RunResult:
         self.task = task
-        start = self.clock.now()
+        self.budget = RunBudget(
+            self.cfg.max_turns,
+            self.cfg.max_seconds,
+            turn_limit=self.cfg.turn_limit,
+            second_limit=self.cfg.second_limit,
+            start=self.clock.now(),
+        )
+        self._extended = False
+        changes0: int | None = None
         if self.tasks.active() is None:
             if self.note_task_id is None:
                 self.tasks.add(task, activate=True)
@@ -2417,12 +2458,12 @@ class Brain:
         turn = 0
         reread = False  # this turn was already planned again after an unreadable reply (#1060)
         blip_retried = False  # this turn was already planned again after a model blip
-        while turn < self.cfg.max_turns:
+        while self._turns_left(turn, changes0):
             if self.killswitch.stopped:
                 result.status = "stopped"
                 result.summary = self.killswitch.reason or "stopped"
                 break
-            if self.clock.now() - start > self.cfg.max_seconds:
+            if self.clock.now() > self.budget.deadline:
                 result.status = "timeout"
                 break
             if self.interrupted.is_set():
@@ -2453,7 +2494,7 @@ class Brain:
                 # judges it; the planner's commands wait for the answer.
                 self._hold = asyncio.Event()
                 early = asyncio.create_task(self._early_done())
-            self._turn_mutated = False
+            self._turn_mutated = self._turn_ran = False
             self._inspected = self._showed = self._refused_turn = False
             self._turn_strokes = self._stroke_points = 0
             self._stroke_capped = False
@@ -2576,7 +2617,7 @@ class Brain:
                     )
                     if self._after_repeat(changes0, result):
                         break
-                    if turn < self.cfg.max_turns:
+                    if self._turns_left(turn, changes0):
                         self._done_summary = None
                         continue
                     result.status, result.summary = "unverified", summary
@@ -2599,7 +2640,7 @@ class Brain:
                     # attempt before a retry, including a skipped last turn.
                     if not self.cfg.dry_run and self._after_repeat(changes0, result):
                         break
-                    if not self.cfg.dry_run and turn < self.cfg.max_turns:
+                    if not self.cfg.dry_run and self._turns_left(turn, changes0):
                         self.print(f"not done yet: step_done p={p:.2f} < {self.cfg.done_threshold}, continuing")
                         self.feedback.append(
                             f"Verifier thinks the task is not done yet (p={p:.2f}). "

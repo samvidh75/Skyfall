@@ -63,6 +63,24 @@ def clean(text):
     return re.sub(r"^(?:(?:please|can you|could you|would you|i want you to|i need you to|skyfall)[, ]+)+", "", text.strip(), flags=re.I)
 
 
+# Requests that only the desktop can carry out, by their first words. Many of
+# these verbs also start a plain question ("resume tips", "email marketing",
+# "order the planets by size"), so those need the object that settles it.
+_ACTS = re.compile(
+    r"(?:(?:rename|unmute|mute|unpause|minimi[sz]e|maximi[sz]e|uninstall|unsubscribe|log (?:in|out)|sign (?:in|out))|"
+    r"(?:reply|forward|copy|paste|drag|attach|pause|resume|install|bookmark|archive) (?:to|it|all|the|my|this|that|these|those)|"
+    r"book (?:a|an|the|me|us) (?:table|room|flight|ticket|cab|taxi|ride|hotel|appointment|meeting|call|slot)|"
+    r"(?:message|email|text) (?:my |the )?(?!me\b)\w+ (?:that|saying|about)|"
+    r"(?:organi[sz]e|clean up|empty|sort) (?:my|the) (?:\w+ )?(?:desktop|downloads?|documents|files?|folders?|trash|inbox|photos)"
+    r")\b",
+    re.I,
+)
+
+
+def acts_on_computer(text):
+    return bool(_ACTS.match(clean(text)))
+
+
 def mail_search(text):
     text = clean(text)
     if MORE.search(text) or SENSITIVE.search(text) or not text.isprintable() or len(text) > 240:

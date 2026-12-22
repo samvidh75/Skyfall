@@ -383,8 +383,8 @@ class WireSink(Executor):
 
 # Client refusals the planner can work around. Nothing was posted for any of
 # them, so another turn is safe. A safety denial, a failed post or anything
-# unknown still stops the task, and so does every refusal in Drive mode, where
-# the real pointer and keyboard are in play.
+# unknown still stops the task. In Drive mode, where the real pointer and
+# keyboard are in play, only DRIVE_RECOVERABLE refusals do not.
 # What a client's `observed.open` may say an `open` opened (docs/PROTOCOL.md).
 OPEN_KINDS = frozenset({"app", "folder", "url", "draft"})
 
@@ -401,6 +401,9 @@ RECOVERY_HINTS = {
     "does. Click it by its position, or type into it with type #N; if it really needs focus, say so with say "
     "and ask the user to switch to Drive mode.",
 }
+# The client looks the name or the element up before it touches any input, and
+# the rest of the turn is skipped, so nothing can land in the wrong app.
+DRIVE_RECOVERABLE = frozenset({"open_not_found", "element_disabled"})
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it
 
@@ -414,9 +417,12 @@ def _cmd_serial(cmd_id) -> int:
 
 def recoverable(error, mode):
     """The planner hint for a client refusal it may recover from, else None."""
-    if not isinstance(error, str) or mode not in ("background", "dry-run"):
+    if not isinstance(error, str):
         return None
-    return RECOVERY_HINTS.get(error.split(":")[0].strip())
+    code = error.split(":")[0].strip()
+    if mode not in ("background", "dry-run") and not (mode == "drive" and code in DRIVE_RECOVERABLE):
+        return None
+    return RECOVERY_HINTS.get(code)
 
 
 def client_to_session(at, frame):

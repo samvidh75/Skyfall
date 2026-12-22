@@ -1,0 +1,32 @@
+# Skyfall 1.0 audit
+
+Scope: the Python planner (`src/skyfall`, about 35,000 lines) by reading and running it, and the parts of the Swift client that talk to it by reading only. Nothing here was run on a Mac.
+
+## Verdict
+
+The base is stronger than its behaviour suggests. The safety gate, credential scrubbing, stop handling and recovery from model errors are careful and well tested. The assistant felt weak for four reasons that sat above that base: it stopped long tasks early, it learned almost nothing, it gave up on harmless refusals, and it aims by pixels in its default mode.
+
+## Findings
+
+| # | Finding | Where | State |
+| --- | --- | --- | --- |
+| 1 | Every task ended after 6 turns (10 in Drive) or 120 seconds, even while it was going well. | `config.py`, `brain/loop.py` | Fixed: a run continues while it makes progress, up to 40 turns and 15 minutes. |
+| 2 | The repeat guard only saw the same turn twice in a row, not a loop between two screens. | `brain/loop.py` | Fixed for the extended part of a run. |
+| 3 | A long run forgot its own plan: 12 commands and 5 notes were shown. | `brain/prompt.py` | Improved: the planner is asked to note a plan, 10 notes are shown, and dropped commands are counted. |
+| 4 | Learning covered a fixed list of control names and, in browsers, only Canva and Photoshop. Nothing was learned from failures. | `tool_learning.py` | Added: `experience.py` learns routes from any app's tasks, good and bad. |
+| 5 | In Drive, a misheard app name ended the whole task. | `server/dispatch.py` | Fixed for the two refusals that happen before any input is sent. |
+| 6 | "Rename…", "reply to…" and similar requests first went to a text-only model call that could answer instead of act. | `workflows.py` | Fixed for common action phrases. |
+| 7 | **Accessibility elements reach the planner only when one app is shared (Private mode).** In the default whole-screen Background mode it clicks by coordinates. This is probably the largest remaining cause of missed clicks. | `ClientSession.refreshElements`, `Session.brain` | Open. Needs a Swift change, a privacy decision and a Mac to test on. |
+| 8 | No CI in this repository, so nothing compiles the Swift code or runs the tests on a change. | `.github` is absent | Open |
+| 9 | 27 tests fail and 22 error in a clean Linux container. Most look for files this snapshot leaves out: workflows, Linux and Windows packaging, website pages. 8 expect `skyfall update`, which the command line no longer has. Two depend on the container (running as root, network proxy). | `tests/` | Open |
+| 10 | Update checks point at `disabled/unpublished`, so the app cannot find a new version. | `update.py` | Open |
+| 11 | The Gemini key is stored unencrypted in the default build. | `LocalGemini.swift` | Open; disclosed in [SECURITY.md](../SECURITY.md) |
+| 12 | `Session.start` is about 530 lines of ordered pattern matching. A new phrase can change what an older one does. | `server/session.py` | Open. Split it into a table of routes before adding many more phrases. |
+| 13 | mypy reports 148 type errors (report-only by design). | `pyproject.toml` | Open |
+
+## Suggested order
+
+1. Add CI with a macOS build (8), so Swift changes can be checked.
+2. Send the front app's elements in Background mode (7), behind its own privacy setting.
+3. Remove or restore the tests for missing files (9), so a red result means something.
+4. Split `Session.start` (12).

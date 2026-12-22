@@ -1,4 +1,4 @@
-"""skyfall run | doctor | replay | bench | serve | mcp | update"""
+"""skyfall run | doctor | replay | bench | serve | mcp | notes | learned"""
 
 from __future__ import annotations
 
@@ -908,6 +908,7 @@ async def _run_async(args, cfg: Config) -> int:
     from .providers import get_provider
     from .providers._http import aclose_all
     from .safety import KillSwitch, SafetyGate, terminal_confirm
+    from .experience import Experience, Trail, outcome
     from .tasks import TaskStore
     from .telemetry import Telemetry
 
@@ -987,6 +988,7 @@ async def _run_async(args, cfg: Config) -> int:
     from .act.ax import element_chain
     from .act.focus import make_front_app
 
+    turn_limit, second_limit = cfg.long_task_limits("drive" if live else "dry-run")
     brain = Brain(
         provider=provider,
         decider=decider,
@@ -1006,6 +1008,8 @@ async def _run_async(args, cfg: Config) -> int:
         config=BrainConfig(
             max_turns=cfg.turns_for("drive" if live else "dry-run"),
             max_seconds=cfg.max_seconds,
+            turn_limit=turn_limit,
+            second_limit=second_limit,
             max_tokens=cfg.max_tokens,
             frames_per_turn=cfg.frames_per_turn,
             app_response_timeout_s=cfg.app_response_timeout_s,
@@ -1078,7 +1082,15 @@ async def _run_async(args, cfg: Config) -> int:
         request = tasks.add(task_text, activate=True)
         brain.note_task_id = request.id
         out(f"task: {task_text}")
+        lessons, trail = (Experience(cfg.data_dir) if live and cfg.learning else None), Trail()
+        if lessons:
+            brain.trail = trail
+            if hint := lessons.hint(task_text):
+                brain.hints.append(hint)
+                brain.private_hints.append(hint)
         result = await brain.run(task_text)
+        if lessons and (worked := outcome(result)) is not None:
+            lessons.record(task_text, trail, worked)
     except KeyboardInterrupt:
         killswitch.trigger("Ctrl+C")
         raise
@@ -1591,6 +1603,15 @@ def build_parser() -> argparse.ArgumentParser:
     nr.add_argument("app")
     nsub.add_parser("clear", help="forget all notes for all apps")
     notes.set_defaults(func=cmd_notes)
+
+    learned = sub.add_parser("learned", help="what finished tasks taught Skyfall: list, forget one, or clear")
+    learned.add_argument("--config", help="TOML config path")
+    lsub = learned.add_subparsers(dest="learned_cmd")
+    lsub.add_parser("list", help="show every remembered route and how often it worked (the default)")
+    lf = lsub.add_parser("forget", help="forget one route by its number")
+    lf.add_argument("id", type=int)
+    lsub.add_parser("clear", help="forget all routes")
+    learned.set_defaults(func=cmd_learned)
     return p
 
 
@@ -1663,6 +1684,29 @@ def cmd_notes(args) -> int:
     except AppNotesError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    return 0
+
+
+def cmd_learned(args) -> int:
+    from .experience import Experience
+
+    store = Experience(_config_from_args(args).data_dir)
+    match args.learned_cmd or "list":
+        case "forget":
+            if not store.forget(args.id):
+                print(f"no route number {args.id}", file=sys.stderr)
+                return 1
+            print(f"forgot route {args.id}")
+        case "clear":
+            if not store.clear():
+                print(f"error: could not clear {store.path}", file=sys.stderr)
+                return 1
+            print("forgot all routes")
+        case _:
+            routes = store.routes()
+            for r in routes:
+                print(f"{r.id}. {r.request}  (worked {r.wins} of {r.wins + r.losses})\n     " + "; ".join(r.steps))
+            print(f"(stored in {store.path})" if routes else "nothing learned yet")
     return 0
 
 
