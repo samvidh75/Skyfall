@@ -455,7 +455,7 @@ def test_ambiguous_plans_are_not_partially_dispatched():
     assert not work.calculation_handoff("calculate 8 plus 1 then send that result")
 
 
-@pytest.mark.parametrize("status,partial,recover",[(503,False,True),(503,True,True),(429,False,False),(403,False,False)])
+@pytest.mark.parametrize("status,partial,recover",[(503,False,True),(503,True,True),(429,False,True),(403,False,False)])
 def test_gemini_text_recovery(status,partial,recover,monkeypatch):
     from skyfall.providers import gemini as g
     async def run():

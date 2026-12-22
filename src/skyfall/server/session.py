@@ -2150,6 +2150,14 @@ class Session:
         if route is not None and b.route_epoch == self.learning_epoch:
             self.last_route = (self.clock.now(), route, worked)
 
+    async def show_wait(self, seconds):
+        """The task is waiting for the model's rate limit; 0 when it goes on."""
+        if not seconds:
+            await self.label("Thinking")
+            return
+        self.status = "Working"
+        await self.emit("computer.label.updated", label="Working", detail=f"Model limit, {seconds:.0f} s left")
+
     async def plan(self, b, t, routine=None):
         candidate = None
         try:
@@ -2158,6 +2166,7 @@ class Session:
             async with asyncio.timeout(self.cfg.max_seconds) as limit:
                 # The brain's own limit moves while the run makes progress; this one follows it.
                 b.on_extend = lambda left: limit.reschedule(asyncio.get_running_loop().time() + left)
+                b.on_wait = self.show_wait
                 await self.fresh(allow_held=True)
                 self.planning = b
                 try:
@@ -2171,6 +2180,7 @@ class Session:
                             hint = routines.handoff(b, routine)
                             b = self.planning = self.brain(planning=True)
                             b.on_extend = lambda left: limit.reschedule(asyncio.get_running_loop().time() + left)
+                            b.on_wait = self.show_wait
                             b.hints.append(hint)
                             b.private_hints.append(hint)
                             result = await b.run(routine.request)

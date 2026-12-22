@@ -11,6 +11,7 @@ import httpx
 from ..config import _is_loopback
 from ..redact import redact_provider_text
 from .base import ProviderError, StreamTiming, parse_retry_after
+from .limits import parse_body
 
 DEFAULT_TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=30.0, pool=10.0)
 # A model server on this computer (Ollama, LM Studio, vLLM...) may need well
@@ -125,6 +126,19 @@ def model_not_found_hint(model_spec: str) -> str:
     )
 
 
+def http_error(resp: httpx.Response, body: bytes, text: str) -> ProviderError:
+    """The failure of one reply. Google names the wait and the quota in the
+    body of a 429, other servers in Retry-After; the longer wait counts."""
+    wait = parse_retry_after(resp.headers.get("retry-after"))
+    if resp.status_code != 429:
+        return ProviderError(text, status=resp.status_code, retry_after=wait)
+    quota = parse_body(body)
+    waits = [w for w in (wait, quota.retry_after) if w is not None]
+    return ProviderError(
+        text, status=429, retry_after=max(waits, default=None), daily=quota.daily, per_minute=quota.per_minute
+    )
+
+
 async def sse_json(
     url: str,
     *,
@@ -145,11 +159,7 @@ async def sse_json(
             text = f"HTTP {resp.status_code} from {httpx.URL(url).host}: {_safe_error_text(body)}"
             if resp.status_code == 404 and model_spec:
                 text += model_not_found_hint(model_spec)
-            raise ProviderError(
-                text,
-                status=resp.status_code,
-                retry_after=parse_retry_after(resp.headers.get("retry-after")),
-            )
+            raise http_error(resp, body, text)
         pending: list[str] = []
         async for data in _sse_data(resp):
             if data is None:
@@ -180,9 +190,6 @@ async def post_json(
     c = client(base_url or _origin(url))
     resp = await c.post(url, headers=headers, json=payload, timeout=timeout or timeout_for(url))
     if resp.status_code >= 400:
-        raise ProviderError(
-            f"HTTP {resp.status_code} from {httpx.URL(url).host}: {_safe_error_text(resp.content)}",
-            status=resp.status_code,
-            retry_after=parse_retry_after(resp.headers.get("retry-after")),
-        )
+        text = f"HTTP {resp.status_code} from {httpx.URL(url).host}: {_safe_error_text(resp.content)}"
+        raise http_error(resp, resp.content, text)
     return resp.json()

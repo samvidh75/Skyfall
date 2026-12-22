@@ -8,6 +8,7 @@
 - Background tasks with the whole screen shared can press buttons and fill fields directly, using the visible controls of the app in use. **Settings → Privacy → Read buttons and fields** turns it off.
 - In Background mode, the check before Space or Return reads the app the keys go to, not the app in front.
 - More action requests go straight to the desktop planner.
+- A rate limit pauses a task instead of ending it. Skyfall reads how long Google asks it to wait, keeps under the limit, and uses the other small Gemini model meanwhile. A used-up daily quota is reported at once.
 - Each pull request is built and tested on a Mac.
 - [Audit of 1.0](docs/AUDIT.md) with open problems.
 

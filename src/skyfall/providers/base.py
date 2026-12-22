@@ -63,7 +63,14 @@ class ProviderError(RuntimeError):
     configured keys and token shapes (`skyfall.redact`) as a backstop;
     adapters should still never put a key in it."""
 
-    def __init__(self, *args: object, status: int | None = None, retry_after: float | None = None) -> None:
+    def __init__(
+        self,
+        *args: object,
+        status: int | None = None,
+        retry_after: float | None = None,
+        daily: bool = False,
+        per_minute: int | None = None,
+    ) -> None:
         from ..redact import redact
 
         super().__init__(*(redact(a) if isinstance(a, str) else a for a in args))
@@ -71,6 +78,8 @@ class ProviderError(RuntimeError):
         # seconds, when there was one (blip_delay and next_step read them).
         self.status = status
         self.retry_after = retry_after
+        self.daily = daily  # a 429 for the day's quota: waiting a minute does not help
+        self.per_minute = per_minute  # the request limit a 429 named
 
 
 # A model blip: the server was busy or failed, or the connection did. Planning
@@ -131,6 +140,11 @@ def blip_delay(exc: BaseException) -> float | None:
     return None
 
 
+def rate_limited(exc: BaseException) -> BaseException | None:
+    """The 429 behind this failure, or None when it is something else."""
+    return next((e for e in _chain(exc) if _status(e) == 429), None)
+
+
 def next_step(exc: BaseException) -> str | None:
     """What the user can do about a failed model call, in one sentence."""
     for e in _chain(exc):
@@ -138,6 +152,14 @@ def next_step(exc: BaseException) -> str | None:
         if status in (401, 403):
             return "Re-enter the key in Settings > Models (or check the key variable for the command line)."
         if status == 429:
+            if getattr(e, "daily", False):
+                return (
+                    "Today’s quota limit for this model is used up (429). It resets at midnight Pacific time. "
+                    "Pick another model in Settings > Models to continue now."
+                )
+            wait = getattr(e, "retry_after", None)
+            if wait:
+                return f"API rate or quota limit reached (429). Try again in {math.ceil(wait)} s."
             return "API rate or quota limit reached (429). Retry later or check your provider’s usage limits."
         if status==504:
             return "The model timed out (504). Try again or switch models."

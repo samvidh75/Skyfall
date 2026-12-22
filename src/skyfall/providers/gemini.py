@@ -5,11 +5,12 @@ from __future__ import annotations
 import re
 import asyncio
 import time
-from typing import AsyncIterator, Sequence
+from typing import AsyncIterator, Collection, Sequence
 
 from ..redact import redact_provider_text
 from ._http import post_json, sse_json
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
+from .limits import GEMINI, Quota, parse
 
 
 async def _bounded_events(events, *, seconds=6.0):
@@ -104,6 +105,11 @@ def _drop_thinking_for_retry(payload: dict, exc: ProviderError) -> bool:
     return payload["generationConfig"].pop("thinkingConfig", None) is not None
 
 
+# The small models Skyfall may use in place of a rate-limited one.
+LITE = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
+SHORT_WAIT_S = 20.0
+
+
 class GeminiProvider:
     supports_images = True
     supports_audio_in = True  # via inline audio parts; the MVP streams text only
@@ -123,6 +129,37 @@ class GeminiProvider:
     # Only inert text workflows call this. Never replay screen plans or tool streams.
     _busy_until = {}
 
+    @property
+    def _quota(self) -> str:
+        """Whose limit a request counts against: the key's project and the model."""
+        return f"{hash(self._key)}:{self.model}"
+
+    def _note_refusal(self, exc: ProviderError) -> None:
+        if exc.status == 429:
+            GEMINI.refused(self._quota, Quota(exc.retry_after, exc.daily, exc.per_minute))
+
+    def ready_in(self) -> float:
+        """Seconds until Google takes another request for this model, as far
+        as its earlier refusals tell."""
+        return GEMINI.ready_in(self._quota)
+
+    def used_up_today(self) -> bool:
+        return GEMINI.used_up_today(self._quota)
+
+    def stand_in(self, skip: Collection[str] = ()) -> GeminiProvider | None:
+        """Another Google model that may be asked now, while this one is rate
+        limited: limits count per model. A model other than the two small
+        ones was picked for its quality, so a short wait is better there."""
+        if self.base_url != "https://generativelanguage.googleapis.com/v1beta":
+            return None
+        if self.model not in LITE and not self.used_up_today() and self.ready_in() <= SHORT_WAIT_S:
+            return None
+        for model in LITE:
+            other = GeminiProvider(model, self._key, self.base_url)
+            if model != self.model and model not in skip and not other.ready_in():
+                return other
+        return None
+
     def planner_alternate(self, exc):
         # Called only by the existing no-dispatch, one-retry branch. A new
         # turn captures current screen state and retains the same safety gate.
@@ -137,13 +174,24 @@ class GeminiProvider:
 
     async def text_stream(self, messages, *, max_tokens, buffered=False):
         from .base import blip_delay
-        if self.model not in {"gemini-3.1-flash-lite","gemini-3.5-flash-lite"} or self.base_url != "https://generativelanguage.googleapis.com/v1beta":
-            async for piece in self.stream(messages,max_tokens=max_tokens):
-                yield piece
+        if self.model not in LITE or self.base_url != "https://generativelanguage.googleapis.com/v1beta":
+            adapter, started = self if not self.ready_in() else self.stand_in() or self, False
+            try:
+                async for piece in adapter.stream(messages,max_tokens=max_tokens):
+                    started = True
+                    yield piece
+            except ProviderError as exc:
+                other = adapter.stand_in() if exc.status == 429 and not started else None
+                if other is None:
+                    raise
+                adapter = other
+                async for piece in adapter.stream(messages,max_tokens=max_tokens):
+                    yield piece
+            self.timing = adapter.timing
             return
         other = "gemini-3.5-flash-lite" if self.model=="gemini-3.1-flash-lite" else "gemini-3.1-flash-lite"
         backup = GeminiProvider(other,self._key,self.base_url)
-        cooling = time.monotonic() < self._busy_until.get(self.model,0)
+        cooling = time.monotonic() < self._busy_until.get(self.model,0) or self.ready_in() > backup.ready_in()
         order = (backup,self) if cooling else (self,backup)
         # One last bounded attempt only for a private, uncommitted text
         # buffer. Caller timeouts cap the entire operation across attempts.
@@ -170,10 +218,16 @@ class GeminiProvider:
                 return
             except Exception as exc:
                 status = getattr(exc,"status",None)
-                if (index+1 == len(order) or (started and not buffered) or status in (400,401,403,429) or
+                if (index+1 == len(order) or (started and not buffered) or status in (400,401,403) or
                         not (isinstance(exc,TimeoutError) or blip_delay(exc) is not None)):
                     raise
                 wait = getattr(exc,"retry_after",None) or 0
+                if status == 429:
+                    # The other model has its own limit: ask it now, unless
+                    # that one is limited too.
+                    if order[index+1].ready_in():
+                        raise
+                    continue
                 self._busy_until[adapter.model] = time.monotonic()+max(30,wait)
                 if wait > 4:
                     raise
@@ -222,12 +276,17 @@ class GeminiProvider:
         """Retry a stalled text draft only. Never replay a tool call."""
         if not self._key or self.base_url != "https://generativelanguage.googleapis.com/v1beta":
             raise ProviderError("Direct Gemini draft unavailable")
-        result = await post_json(
-            f"{self.base_url}/models/{self.model}:generateContent",
-            headers={"x-goog-api-key": self._key, "content-type": "application/json"},
-            payload=build_payload(messages, (), max_tokens, self.thinking),
-            base_url=self.base_url, timeout=25,
-        )
+        GEMINI.sent(self._quota)
+        try:
+            result = await post_json(
+                f"{self.base_url}/models/{self.model}:generateContent",
+                headers={"x-goog-api-key": self._key, "content-type": "application/json"},
+                payload=build_payload(messages, (), max_tokens, self.thinking),
+                base_url=self.base_url, timeout=25,
+            )
+        except ProviderError as exc:
+            self._note_refusal(exc)
+            raise
         candidates = result.get("candidates") or []
         if len(candidates) != 1 or candidates[0].get("finishReason") != "STOP":
             raise ProviderError("Gemini returned an incomplete draft")
@@ -251,6 +310,7 @@ class GeminiProvider:
         retried = False
         while True:
             yielded = False
+            GEMINI.sent(self._quota)
             try:
                 async for ev in _bounded_events(sse_json(
                     url,
@@ -264,7 +324,9 @@ class GeminiProvider:
                         err = ev["error"] if isinstance(ev["error"], dict) else {}
                         status = err.get("status", "unknown")
                         detail = redact_provider_text(str(err.get("message") or ""))[:200]
-                        raise ProviderError(f"Gemini error: {status}" + (f": {detail}" if detail else ""), status={"UNAVAILABLE":503,"DEADLINE_EXCEEDED":504,"RESOURCE_EXHAUSTED":429,"PERMISSION_DENIED":403,"UNAUTHENTICATED":401}.get(status))
+                        quota = parse(err)
+                        raise ProviderError(f"Gemini error: {status}" + (f": {detail}" if detail else ""),
+                            retry_after=quota.retry_after, daily=quota.daily, per_minute=quota.per_minute, status={"UNAVAILABLE":503,"DEADLINE_EXCEEDED":504,"RESOURCE_EXHAUSTED":429,"PERMISSION_DENIED":403,"UNAUTHENTICATED":401}.get(status))
                     for cand in ev.get("candidates", []):
                         for part in cand.get("content", {}).get("parts", []):
                             text = part.get("text")
@@ -282,6 +344,7 @@ class GeminiProvider:
                         self.timing.input_tokens = usage.get("promptTokenCount")
                         self.timing.output_tokens = usage.get("candidatesTokenCount")
             except ProviderError as exc:
+                self._note_refusal(exc)
                 if not yielded and _drop_thinking_for_retry(payload, exc):
                     retried = True
                     self.timing = StreamTiming()
@@ -290,6 +353,7 @@ class GeminiProvider:
             if retried and yielded:
                 self.thinking = None
             self.timing.mark_done()
+            GEMINI.answered(self._quota)
             return
 
 

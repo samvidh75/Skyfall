@@ -15,7 +15,7 @@ import sys
 import time
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
-from typing import Callable, TextIO, Protocol
+from typing import Any, Awaitable, Callable, TextIO, Protocol
 
 from ..console import pad, truncate
 from ..act.events import HeldState, OSEvent
@@ -46,7 +46,8 @@ from ..decide import base as dq
 from ..decide.base import Decider
 from ..experience import Trail
 from ..open_links import SCHEME
-from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply
+from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, rate_limited, unreadable_reply
+from ..providers.limits import MAX_TOTAL_WAIT_S, WAITS_S, wait_for
 from ..redact import error_text
 from ..safety.gate import (
     AX_FOCUS_FAILED,
@@ -515,6 +516,13 @@ class Brain:
         self._model_failed = False  # the last turn ended because the model call failed
         self._turn_commands = 0  # command lines of the current turn handed to the dispatcher
         self._blip_sleep = asyncio.sleep  # the wait before planning a turn again after a model blip; tests replace it
+        # Rate limits: refusals in a row, seconds waited in this run, the
+        # model a stand-in replaces for now, and stand-ins that did not work.
+        self._limited = 0
+        self._limit_waited = 0.0
+        self._chosen: Provider | None = None
+        self._no_stand_in: set[str] = set()
+        self.on_wait: Callable[[float], Awaitable[None]] | None = None  # seconds of a rate limit wait; 0 when it ends
         self.last_point = None  # PointResult of the last `point` line
         self._inspected = False  # guide: this turn asked to inspect, so another turn follows
         self._showed = False  # guide: this turn had a line that was not refused
@@ -2429,8 +2437,81 @@ class Brain:
             self._log("run_extended", turn=turn, turn_limit=self.budget.turn_limit)
         return left
 
+    def _use(self, provider: Provider, turn: int) -> None:
+        """Plan with `provider` while the chosen model is rate limited."""
+        if self._chosen is None:
+            self._chosen = self.provider
+        self.provider = provider
+        self.print(f"rate limited: planning with {provider.name} for now")
+        self._log("turn_fallback", turn=turn, model=provider.name)
+
+    async def _wait_limit(self, wait: float, turn: int) -> bool:
+        """Wait out a rate limit. False when that would take too long."""
+        left = self.budget.deadline - self.clock.now()
+        if self._limit_waited + wait > MAX_TOTAL_WAIT_S or (not self.budget.may_wait and wait >= left):
+            return False
+        self._limit_waited += wait
+        if self.budget.may_wait:
+            self.budget.hold(wait)
+            if self.on_extend is not None:
+                self.on_extend(self.budget.deadline - self.clock.now())
+        self.print(f"rate limited: waiting {wait:g} s, then going on")
+        self._log("rate_limit_wait", turn=turn, wait_s=wait)
+        if self.on_wait is not None:
+            await self.on_wait(wait)
+        rest = wait
+        while rest > 0 and not self.killswitch.stopped:  # in short steps: Stop never waits for it
+            await self._blip_sleep(min(1.0, rest))
+            rest -= 1.0
+        if self.on_wait is not None:
+            await self.on_wait(0.0)
+        return True
+
+    async def _take_turn_at_model(self, turn: int) -> None:
+        """Before a turn: back to the chosen model when it is free again; when
+        it is known to be busy, a stand-in or its own turn, without spending a
+        request that would only be refused."""
+        chosen: Any = self._chosen or self.provider
+        ready_in = getattr(chosen, "ready_in", None)
+        if ready_in is None:
+            return
+        wait = ready_in()
+        if not wait:
+            if self._chosen is not None:
+                self.provider, self._chosen = chosen, None
+            return
+        if self._chosen is not None and not self.provider.ready_in():
+            return
+        if (other := chosen.stand_in(self._no_stand_in)) is not None:
+            self._use(other, turn)
+        elif (delay := wait_for(0, wait)) is not None:
+            await self._wait_limit(delay, turn)
+
+    async def _after_limit(self, exc: BaseException, turn: int) -> bool:
+        """A 429 before anything of the turn ran: True when the turn can be
+        planned again, with another model or after a wait."""
+        chosen: Any = self._chosen or self.provider
+        stand_in = getattr(chosen, "stand_in", None)
+        if stand_in is not None and (other := stand_in(self._no_stand_in)) is not None:
+            self._use(other, turn)
+            return True
+        told = getattr(exc, "retry_after", None)
+        if stand_in is not None:
+            told = min((p.ready_in() for p in (chosen, self.provider) if not p.used_up_today()), default=None) or told
+            if chosen.used_up_today() and self.provider.used_up_today():
+                return False
+        elif getattr(exc, "daily", False):
+            return False
+        wait = wait_for(self._limited, told)
+        self._limited += 1
+        # A server that keeps refusing after the wait it named is out of
+        # quota, whatever it says: the same number of tries for both.
+        return wait is not None and self._limited <= len(WAITS_S) and await self._wait_limit(wait, turn)
+
     async def _run(self, task: str) -> RunResult:
         self.task = task
+        self._limited, self._limit_waited = 0, 0.0
+        self._chosen, self._no_stand_in = None, set()
         self.budget = RunBudget(
             self.cfg.max_turns,
             self.cfg.max_seconds,
@@ -2480,6 +2561,9 @@ class Brain:
                 result.status, result.error = "error", f"the app stopped sending the screen: {why}"
                 self.print(f"stopped: {result.error}")
                 break
+            await self._take_turn_at_model(turn + 1)
+            if self.killswitch.stopped:
+                continue
             turn += 1
             early = None
             if (
@@ -2543,7 +2627,26 @@ class Brain:
                     )
                     turn -= 1  # the same turn again
                     continue
-                wait = blip_delay(exc) if self._model_failed else None
+                retry = self._model_failed and self._turn_commands == 0 and not self.killswitch.stopped
+                limit = rate_limited(exc) if retry else None
+                again = False
+                if limit is not None:
+                    again = await self._after_limit(limit, turn)
+                elif retry and self._chosen is not None and getattr(exc, "status", None) in (400, 403, 404):
+                    # The stand-in is not served for this key. The chosen
+                    # model still is: wait for that one instead.
+                    self._no_stand_in.add(str(getattr(self.provider, "model", "")))
+                    self.provider, self._chosen = self._chosen, None
+                    again = True
+                if again:
+                    if self.killswitch.stopped:
+                        result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
+                        break
+                    self.feedback = feedback_before + [f for f in self.feedback if f not in feedback_before]
+                    self.extra_images = images_before + self.extra_images
+                    turn -= 1  # the same turn again
+                    continue
+                wait = blip_delay(exc) if self._model_failed and limit is None else None
                 if wait is not None and not blip_retried and self._turn_commands == 0 and not self.killswitch.stopped:
                     # A model blip (busy, a 5xx, a timeout, a dropped stream)
                     # before any line of this turn went to the dispatcher:
@@ -2573,6 +2676,8 @@ class Brain:
                 result.status, result.error = "error", error_text(exc)
                 if self._model_failed and (step := next_step(exc)):
                     tried = " after one retry" if blip_retried else ""
+                    if self._limit_waited:
+                        tried = f" after waiting {self._limit_waited:g} s"
                     result.error = f"{step} (the model call failed{tried}: {error_text(exc, limit=200)})"
                 if unreadable and reread:
                     result.error = (
@@ -2583,6 +2688,7 @@ class Brain:
                     result.failed_model = str(getattr(self.provider, "name", "") or "the model")[:80]
                 break
             reread = blip_retried = False
+            self._limited = 0
             result.commands += n
             if self.killswitch.stopped:  # also when a line stopped it after the stream ended
                 result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
