@@ -1,0 +1,57 @@
+# Compiles the macOS app and runs the Swift tests on a GitHub Mac.
+# No secrets, no signing identity, nothing published.
+name: Mac build
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  swift-tests:
+    name: Swift tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      SKYFALL_KEYCHAIN_SERVICE: ai.skyfall.tests  # never the app's own Keychain items
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - name: Build the client and its tests
+        run: swift build --package-path app --build-tests
+      - name: Test the client
+        run: swift test --package-path app --skip-build
+      - name: Test Live
+        run: swift test --package-path Native
+  app:
+    name: Full app
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.13"
+      - name: Build Skyfall.app
+        env:
+          PY: python3
+          SKYFALL_RELEASE_STAGE: "1"  # skips the local signing identity
+        run: bash build-fusion.sh
+      - name: Sign ad hoc
+        run: |
+          codesign --force --sign - .fusion/Skyfall.app/Contents/Frameworks/LiveKitWebRTC.framework
+          codesign --force --sign - --entitlements app/Resources/Skyfall.entitlements .fusion/Skyfall.app
+          codesign --verify --strict .fusion/Skyfall.app
+      # The demo model on gray frames: no screen capture, permissions or input.
+      - name: Start the app and run its self-test
+        run: .fusion/Skyfall.app/Contents/MacOS/Skyfall --self-test "$RUNNER_TEMP/selftest"
+      - name: Planner log
+        if: failure()
+        run: cat "$RUNNER_TEMP/selftest/brain.log" || true
