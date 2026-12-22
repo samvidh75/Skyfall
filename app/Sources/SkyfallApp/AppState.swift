@@ -193,6 +193,11 @@ final class AppState: ObservableObject {
     @Published var followCursor: Bool { didSet { defaults.set(followCursor, forKey: "followCursor"); overlay.model.followPointer = followCursor } }
     @Published var speed: Double { didSet { defaults.set(speed, forKey: "speed") } }
     @Published var letModelSeeSkyfall: Bool { didSet { defaults.set(letModelSeeSkyfall, forKey: "seeSkyfall") } }
+    /// Whole-screen Background mode: the model gets the names and places of
+    /// the controls on show in the app in use, so it can press them exactly.
+    @Published var readsControls: Bool {
+        didSet { defaults.set(readsControls, forKey: "readsControls"); captureChanged(oldValue != readsControls) }
+    }
     /// Drawings (Settings > General): the model may draw on screen, sees its
     /// own drawings in the frames (on by default, so it can check them), and
     /// the companion glides at this speed.
@@ -532,6 +537,7 @@ final class AppState: ObservableObject {
         followCursor = d.object(forKey: "followCursor") as? Bool ?? false
         speed = d.object(forKey: "speed") as? Double ?? 0.5
         letModelSeeSkyfall = d.bool(forKey: "seeSkyfall")
+        readsControls = d.object(forKey: "readsControls") as? Bool ?? true
         drawingOn = d.object(forKey: "drawingOn") as? Bool ?? true
         drawingsVisible = d.object(forKey: "drawingsVisible") as? Bool ?? true
         cursorSpeed = Theme.Buddy.Speed(rawValue: d.string(forKey: "cursorSpeed") ?? "") ?? .normal
@@ -1028,6 +1034,7 @@ final class AppState: ObservableObject {
         cfg.mode = effectiveMode
         cfg.driveConsent = driveConsent
         cfg.captureMode = captureMode
+        cfg.readsFrontElements = readsControls
         cfg.targetApp = captureMode == .app ? sharedApp : nil  // Private mode: input and capture stay in that app
         cfg.confirmations = confirmRisky
         cfg.confirmCountdown = Double(countdown)

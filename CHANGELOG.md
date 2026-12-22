@@ -5,6 +5,8 @@
 - Background and Drive tasks continue past their first turns while they make progress, up to 40 turns and 15 minutes (`long_tasks`).
 - Learning remembers which routes finished or failed a task and suggests them for similar requests. “That worked” and “That didn’t work” correct it. New command: `skyfall learned`.
 - An app name that is not found, or a disabled control, no longer ends a Drive task.
+- Background tasks with the whole screen shared can press buttons and fill fields directly, using the visible controls of the app in use. **Settings → Privacy → Read buttons and fields** turns it off.
+- In Background mode, the check before Space or Return reads the app the keys go to, not the app in front.
 - More action requests go straight to the desktop planner.
 - [Audit of 1.0](docs/AUDIT.md) with open problems.
 

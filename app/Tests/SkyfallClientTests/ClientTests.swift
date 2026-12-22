@@ -69,6 +69,35 @@ import Testing
         #expect(!out.ok && out.error?.hasPrefix("bad_command") == true)
     }
 
+    @Test func wholeScreenElementCommandsNeedTheirSessionAndNeverTouchSkyfall() {
+        let mine = ProcessInfo.processInfo.processIdentifier
+        let snap = ElementSnapshot(role: "AXButton", name: "Send", frame: [0, 0, 10, 10], enabled: true, pid: mine)
+        let ex = Executor(mode: .background, poster: RecordingPoster())
+        ex.actsOnFrontElements = true
+        // Skyfall's own controls (a confirmation) are never pressed.
+        let own = ex.executeElement(.pressElement(n: 1), node: AXNode.application(pid: mine), expected: snap, mapping: nil)
+        #expect(!own.ok && own.error == "no_target_app" && ex.postedCount == 0)
+        // The handle belongs to another process than the one listed.
+        var other = snap
+        other.pid = 1
+        let moved = ex.executeElement(.pressElement(n: 1), node: AXNode.application(pid: mine), expected: other, mapping: nil)
+        #expect(!moved.ok && moved.error == "off_target_element" && ex.postedCount == 0)
+    }
+
+    @Test func onlyAWholeScreenBackgroundSessionListsTheAppInUse() {
+        var c = SessionConfig()
+        #expect(!ClientSession(config: c).capabilities.contains(FrontElements.capability))  // off unless asked
+        c.readsFrontElements = true
+        let s = ClientSession(config: c)
+        #expect(s.capabilities.contains(FrontElements.capability) && s.executor.actsOnFrontElements)
+        #expect(!s.readsFrontNow)  // no task is running
+        c.captureEnabled = false  // gray frames: nothing on screen is read
+        #expect(!ClientSession(config: c).capabilities.contains(FrontElements.capability))
+        c.captureEnabled = true
+        c.mode = .drive
+        #expect(!ClientSession(config: c).executor.actsOnFrontElements)
+    }
+
     @Test func driveTypeIntoElementNeverSendsKeysToAnotherApp() {
         // A field that takes AX focus but rejects AX text (web views, Electron),
         // while another app (pid 999) stays frontmost: no key event may be posted.

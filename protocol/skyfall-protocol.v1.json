@@ -23,7 +23,7 @@
   },
   "x-modes": ["dry-run", "background", "drive", "guide"],
   "x-default-mode": "dry-run",
-  "x-capabilities": ["native.result", "ax.query", "ax.elements", "live", "voice.out", "draw", "draw.visible", "routines"],
+  "x-capabilities": ["native.result", "ax.query", "ax.elements", "ax.elements.front", "live", "voice.out", "draw", "draw.visible", "routines"],
   "x-client-errors": ["stale_target", "no_frame_mapping", "no_target_app", "off_target_window", "off_target_element", "element_disabled", "background_focus", "bad_command", "draw_limit", "draw_secure_field", "draw_paused"],
   "x-observed-via": ["ax-press", "ax-focus", "ax-insert", "ax-value", "ax-confirm", "pid-events", "hid-events", "dry-run", "noop", "overlay"],
   "x-draw": {
@@ -404,7 +404,7 @@
     },
     "AXElements": {
       "x-events": ["ax.elements"], "x-direction": "client-to-brain", "x-swift": "AXElements",
-      "description": "Only from a client bound to one target app (pid plus start time).",
+      "description": "From a client bound to one target app (pid plus start time), or from a whole-screen Background client with the capability ax.elements.front: then the controls on show in the app in use, sent only while a task runs.",
       "type": "object", "required": ["table", "frame_seq", "frame"], "additionalProperties": false,
       "properties": {
         "table": {"type": "string"},

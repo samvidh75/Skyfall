@@ -322,6 +322,9 @@ struct SettingsView: View {
             Section(header: FormHeader("What the model sees")) {
                 Toggle("Let the model see Skyfall", isOn: $state.letModelSeeSkyfall)
                 Text("Off: the buddy, pills and popover are hidden from screen capture.").font(T.callout).foregroundStyle(P.ink2)
+                Toggle("Read buttons and fields", isOn: $state.readsControls)
+                Text("In Background mode with the whole screen shared, the model gets the names, contents and positions of the controls on show in the app in use, only during a task. It presses those directly instead of aiming at the picture. Password fields are never read.")
+                    .font(T.callout).foregroundStyle(P.ink2)
             }
             memorySection
             learningSection

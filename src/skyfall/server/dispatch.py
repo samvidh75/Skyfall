@@ -396,7 +396,8 @@ RECOVERY_HINTS = {
     "off_target_app": "this session is limited to one app, so another app or a folder cannot be opened. Do the "
     "task inside the shared app, or tell the user with say what you need them to share.",
     "element_disabled": "that element is disabled right now. Look at the screenshot for what must happen first.",
-    "off_target_element": "that element is not in the app you are working in. Use the elements listed this turn.",
+    "off_target_element": "that element is not in the app you are working in, or another window covers it. "
+    "Use the elements listed this turn.",
     "background_focus": "focusing that element would bring its app to the front, which Background mode never "
     "does. Click it by its position, or type into it with type #N; if it really needs focus, say so with say "
     "and ask the user to switch to Drive mode.",

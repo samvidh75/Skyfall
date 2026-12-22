@@ -57,6 +57,8 @@ A learned route is a suggestion. The current screen decides, and safety checks a
 
 ## Long tasks
 
+In Background mode Skyfall reads the buttons and fields on show in the app it is working in, so it can press them directly instead of aiming at the picture. Controls behind another app’s window are not read. Keep the app Skyfall is using at least partly visible for the best results. **Settings → Privacy → Read buttons and fields** turns this off.
+
 A Background or Drive task can go on past its first 6 or 10 turns while it makes progress, up to 40 turns and 15 minutes. It stops soon after progress ends. Longer tasks use more of your provider’s quota. Set `long_tasks = false` to turn this off, or `max_turns` and `max_seconds` to set limits that are never exceeded.
 
 ## Editor tasks

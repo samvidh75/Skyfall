@@ -11,8 +11,10 @@ Local recognition processes voice on the Mac. The selected planner may receive t
 | Microphone | Push-to-talk, Live and wake listening |
 | Speech Recognition | Apple speech paths when selected or used as a fallback |
 | Screen Recording | Capturing visible content for screen-based requests |
-| Accessibility | Reading and interacting with supported controls |
+| Accessibility | Reading and interacting with supported controls (see below) |
 | Automation | Controlling compatible apps such as Chrome when macOS allows it |
+
+With the whole screen shared in Background mode, **Settings → Privacy → Read buttons and fields** (on by default) sends your selected model the names, contents and positions of controls. It covers only the app Skyfall is working in, or the app in front, and only while a task runs. Controls that another app’s window covers are left out, and password fields are never read. A listed control can carry text the picture does not show, such as a tooltip, or the first 120 characters of a field that shows fewer. Turn the setting off to send the picture alone.
 
 Setup and **Settings → Safety** have independent preferences for quitting one app, closing one identified window and quitting two to five named apps. Leaving a preference off retains confirmation. Enabling it also allows anyone heard during Live to request that action. macOS permissions and app save dialogs remain in effect.
 

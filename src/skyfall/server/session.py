@@ -48,7 +48,7 @@ from .. import site_audit, connection_check
 from ..safety.gate import TypedLine
 from ..tasks import TaskStore
 from ..tasks.routines import Recording
-from ..elements import ElementStore
+from ..elements import FRONT_ELEMENTS, ElementStore
 from ..types import Frame
 from .dispatch import DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted, planner_feedback
 from . import routines
@@ -1101,12 +1101,14 @@ class Session:
             case "ax.result":
                 self.resolve(d["query_id"], d)
             case "ax.elements":
-                # Only from a client bound to one target app: its tables hold
-                # that app's elements and nothing else (PROTOCOL.md).
-                if not self.target_app or self.local:
+                # From a client bound to one target app (its tables hold that
+                # app's elements and nothing else), or a whole-screen Background
+                # client that says it lists the app in use (PROTOCOL.md).
+                if self.local or not (self.target_app or self.lists_front):
                     raise ValueError("element tables need a client with a target app")
                 self.elements.receive(d)
-                if self.planning and self.elements.latest and not d.get("unchanged"):
+                # On the whole screen verify_player takes its own readings, and these would reset them.
+                if self.target_app and self.planning and self.elements.latest and not d.get("unchanged"):
                     self.playback.observe(self.elements.latest)
             case "task.activate" | "task.dismiss" | "task.finish":
                 key = int(d["task_id"])
@@ -1203,6 +1205,31 @@ class Session:
         """Frames show only the target app's windows (Private mode)."""
         return bool(self.target_app) and self.capture_mode == "app" and not self.local
 
+    @property
+    def lists_front(self):
+        """A whole-screen Background client that lists the controls on show in
+        the app in use while a task runs (capability `ax.elements.front`)."""
+        return (
+            FRONT_ELEMENTS in self.capabilities
+            and self.mode == "background"
+            and self.capture_mode == "screen"
+            and not self.target_app
+            and not self.local
+        )
+
+    def element_store(self, planning=False, observe=False):
+        """The element tables a brain may use, or None. A whole-screen client
+        sends them only during a task, so direct lines (`act`) and screen
+        questions there work from the screenshot, as before."""
+        if self.local:
+            return None
+        if self.target_app:
+            return self.elements
+        if not (self.lists_front and planning and not observe):
+            return None
+        self.elements.awaited = True  # the first turn waits for the first table
+        return self.elements
+
     def pointer(self):
         """The pointer lane, only for a remote client capturing one target app
         (Private mode). Screen capture and local sessions never get one.
@@ -1238,7 +1265,7 @@ class Session:
             gate=WireGate(self, decision),
             printer=lambda _: None,
             pointer=None if guide else self.pointer(),  # the pointer lane clicks: never in Guide
-            elements=self.elements if self.target_app and not self.local else None,
+            elements=self.element_store(planning, observe),
             app_notes=AppNotes.in_data_dir(cfg.data_dir) if self.app_notes and getattr(cfg, "data_dir", "") else None,
             telemetry=self.telemetry,
             frames_held=lambda: self.frames_held,
