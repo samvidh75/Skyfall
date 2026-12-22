@@ -608,4 +608,6 @@ def test_open_refusals_stay_instant_and_never_call_planner(
             assert s.stopped
 
     asyncio.run(run())
-    assert net.calls == []
+    # A name no app has may be a website: one lookup asks which, no planner.
+    asked = ["model"] if "Nonexistent" in request_text else []
+    assert [kind for kind, _ in net.calls] == asked

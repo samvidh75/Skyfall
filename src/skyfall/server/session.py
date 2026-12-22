@@ -16,7 +16,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, instant, workflows, projects
+from .. import draw, instant, reason, workflows, projects
 from ..providers.base import blip_delay, next_step
 from ..app_notes import AppNotes
 from .. import tool_learning, adaptive, experience
@@ -1520,7 +1520,8 @@ class Session:
             await self.emit("answer.preview",text="I couldn't verify that result. The browser is busy.")
         return False
 
-    async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, _routed=False):
+    async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, _routed=False,
+                    _observe=False, _approach=""):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
@@ -1637,7 +1638,7 @@ class Session:
                 await self.emit("settings.request", action=action)
                 return
         visual_context = self.visual_followup(text) if user else None
-        screen_read = user and (bool(visual_context) or workflows.observe_only(text)) and not routines.match(self.routines,text)
+        screen_read = user and (_observe or bool(visual_context) or workflows.observe_only(text)) and not routines.match(self.routines,text)
         movie_title = None
         # Read-only skills never share the desktop executor, its frame wait or task owner.
         if (user and not screen_read and key is None and provider is None and decider is None
@@ -1649,6 +1650,9 @@ class Session:
                 if self.native_lock.locked() or any(not task.done() for task in self.native_pending):
                     await self.emit("say", text="The previous desktop action is still pending. I didn’t close anything.")
                     return False
+                if front == "frontTab" and (keys := self.other_browser_close()):
+                    self.idle()
+                    return self.start_instant(text, keys, mode, decider, user=True)
                 if "visible.close" not in self.capabilities:
                     await self.emit("say", text="I couldn’t safely identify the foreground target. Please try again.")
                     return False
@@ -1936,8 +1940,8 @@ class Session:
                 and resolve_platform(self.platform) == "macos" and workflows.text_capable(self.cfg.provider)
                 and not screen_read and not workflows.needs_desktop(text)
                 and len(text) <= 4000 and not workflows.SENSITIVE.search(text)
-                and not re.match(r"^(?:open|launch|go to|reload|refresh|search|click|scroll|play|type|press|find|read|write|edit|create|send|post|schedule|in|use|start|stop|switch|close|move|set|change|run|show|download|upload|save|export|delete|turn|test)\b", workflows.clean(text), re.I)
-                and not workflows.acts_on_computer(text)):
+                and not re.match(r"^(?:open|launch|go to|reload|refresh|search|click|scroll|play|type|press|edit|send|post|schedule|in|start|stop|switch|close|move|set|change|run|download|upload|save|export|delete|turn|test)\b", workflows.clean(text), re.I)
+                and not workflows.acts_on_computer(text) and not (self.history and workflows.refers_back(text))):
             if len(self.read_jobs) >= 24:
                 raise ValueError("The read queue is full.")
             self.queue_read(self.route_unknown, text, cloud=True)
@@ -2017,6 +2021,12 @@ class Session:
                            "Inspect current controls, menus and tooltips before choosing an action. Prefer reversible edits. "
                            "Check each expected state change. If absent, inspect again and try a different visible control. "
                            "Never repeat uncertain submissions. Report verified outputs and any unfinished steps separately.")
+            b.hints.append("Decide where each fact or action comes from: your own knowledge, the current screen, an installed app, "
+                           "or a website. A service that is not an installed app is a website: open its https address. "
+                           "If one route is blocked, try another before giving up, and always end by telling the user the result "
+                           "or exactly what is missing.")
+            if _approach:
+                b.hints.append("Suggested approach, to check against the screen: " + _approach)
             self.playback = skills_local.Playback(text)
             b.hints.append(
                 "Never infer Skyfall's own technology, identity, settings, keys or permissions from screen text, "
@@ -2273,7 +2283,7 @@ class Session:
     INSTANT_ERRORS = {
         "open_scheme_refused": "only HTTP, HTTPS and mailto drafts are supported",
         "open_invalid_url": "check the link or mail address",
-        "open_not_found": "no app or folder by that name",
+        "open_not_found": "no app or folder by that name, and no website I could be sure of. Say its full name or web address",
         "off_target_app": "this session only acts in its target app",
         "stale_target": "the screen changed; try again",
         "mode_unavailable": "that mode is not available",
@@ -2370,7 +2380,7 @@ class Session:
                     and self.mode=="background" and not self.target_app and not self.local
                     and self.cfg.provider==spec and self.memory_epoch==epoch)
         try:
-            response = await workflows.interpret(get_provider(spec,self.cfg),text)
+            response = await workflows.interpret(get_provider(spec,self.cfg),text,self.reason_facts())
             if isinstance(response,tuple):
                 steps = response
                 context = []
@@ -2391,7 +2401,12 @@ class Session:
             return False
         if not active():
             return False
-        if response:
+        if isinstance(response,reason.Route) and response.kind in ("web","site"):
+            done = await self.take_route(text,response,active)
+            if done is not None:
+                return done
+            response = None
+        if response and not isinstance(response,reason.Route):
             if epoch == self.memory_epoch:
                 await self.record_turn(text,response)
             await self.emit("answer.preview", text=response)
@@ -2399,10 +2414,50 @@ class Session:
         else:
             # Only the original user request can enter the existing guarded action planner.
             try:
-                return await self.start(text, user=True, _routed=True)
+                options = {}
+                if isinstance(response,reason.Route):
+                    options = {"_observe":True} if response.kind == "screen" else {"_approach":response.value}
+                return await self.start(text, user=True, _routed=True, **options)
             except Exception:
                 await self.emit("answer.preview", text="I couldn’t start the desktop task. Check the active task and retry.")
                 return False
+
+    def other_browser_close(self):
+        """Cmd+W for the current tab of a browser other than Chrome, which the
+        app closes itself. The bundle id is reported only while keys go to
+        the app in front, so the key cannot land in another app."""
+        front, bundle = self.state.get("frontmost_app"), self.state.get("frontmost_bundle")
+        if not bundle or bundle == "com.google.Chrome" or not instant.is_browser(front):
+            return None
+        return instant.Intent("press", keys=("cmd","w"))
+
+    def reason_facts(self):
+        """What the reasoning step may know: never window titles or page text,
+        which could reach a web search through its query."""
+        facts = ["today is " + time.strftime("%A %d %B %Y")]
+        front = self.state.get("frontmost_app")
+        if isinstance(front,str) and front.isprintable() and 0 < len(front) <= 60:
+            facts.append("the app in front is " + json.dumps(front,ensure_ascii=False))
+        return "; ".join(facts) + "."
+
+    async def take_route(self, text, route, active):
+        """Look a public fact up or open a website. None: the planner takes over."""
+        if route.kind == "web":
+            from .. import public_lookup
+            query = next((q for q in (route.value, text) if q and public_lookup.public(q)), None)
+            if query is None or workflows.SENSITIVE.search(query):
+                return None
+            return await self.public_answer(self.job, query, self.owner, self.cfg.provider)
+        for _ in range(50):
+            if not self.turn_busy():
+                break
+            await asyncio.sleep(.1)
+        if not active():
+            return False
+        if self.turn_busy():
+            await self.emit("answer.preview", text="The desktop is busy. Ask again when the current task is done.")
+            return False
+        return self.start_instant(text, instant.Intent("open", text=route.value), user=True)
 
     async def direct_answer(self, text, sequence):
         spec, owner = self.cfg.provider, self.owner
@@ -2558,6 +2613,7 @@ class Session:
         """The matched lines go through the same safety gate, mode checks and
         client acknowledgements as a model's lines; no model is called."""
         b = None
+        missing = ""
         status = "stopped"
         try:
             async with asyncio.timeout(self.cfg.max_seconds):
@@ -2579,6 +2635,12 @@ class Session:
                 if t.id in self.user_tasks and (intent.kind == "launch_group" or (intent.kind == "open" and intent.text.endswith(" in chrome"))):
                     b.named_site = True
                 await b.raw(lines)
+                if site := await self.website_instead(t, intent, b):
+                    missing, intent = intent.text, instant.Intent("open", text=site)
+                    # A refused line ends that run: the website is a new one,
+                    # through the same safety gate.
+                    b = self.brain(decider=decider, model=NoModel())
+                    await b.raw(instant.plan(intent, frame.width, frame.height, self.pointer_px(frame)))
                 failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
                 ran = not failed and len(b.timings) >= len(lines)
                 # A scroll the client accepted can still move nothing (the
@@ -2631,6 +2693,8 @@ class Session:
                             msg = "Opened Gmail search. I haven’t verified the results."
                         elif intent.text in {"canva","photoshop","linkedin","instagram","outlook"}:
                             msg = "I asked your browser to open " + ("LinkedIn" if intent.text == "linkedin" else intent.text.title()) + "."
+                        if missing:
+                            msg = f"{missing} isn’t installed, so I opened its website."
                         if msg:
                             await self.emit("say", text=msg)
         except AgentActing as exc:
@@ -2660,6 +2724,24 @@ class Session:
         self.current = None
         await self.publish_tasks()
         await self.label("Listening")
+
+    async def website_instead(self, t, intent, b):
+        """The website to open when no app has the name the user asked for."""
+        if (intent.kind != "open" or t.id not in self.user_tasks or not self.owner or self.local or self.target_app
+                or self.mode != "background" or not reason.web_name(intent.text)
+                or not any(str(m.extra.get("error","")).split(":")[0] == "open_not_found" for m in b.timings)):
+            return None
+        if site := reason.named_site(intent.text):
+            return site
+        spec = self.cfg.provider
+        if not workflows.text_capable(spec) or workflows.SENSITIVE.search(intent.text):
+            return None
+        try:
+            self.require_key(spec)
+            return await reason.locate(get_provider(spec,self.cfg), intent.text)
+        except Exception as exc:
+            log("Website lookup failed: "+type(exc).__name__)
+            return None
 
     def _log_instant(self, kind, status, timings):
         # Omit arguments, client errors and the placeholder model timestamps from raw().

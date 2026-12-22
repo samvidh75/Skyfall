@@ -2480,7 +2480,8 @@ class Brain:
             if self._chosen is not None:
                 self.provider, self._chosen = chosen, None
             return
-        if self._chosen is not None and not self.provider.ready_in():
+        using: Any = self.provider
+        if self._chosen is not None and not using.ready_in():
             return
         if (other := chosen.stand_in(self._no_stand_in)) is not None:
             self._use(other, turn)
@@ -2491,14 +2492,15 @@ class Brain:
         """A 429 before anything of the turn ran: True when the turn can be
         planned again, with another model or after a wait."""
         chosen: Any = self._chosen or self.provider
+        using: Any = self.provider
         stand_in = getattr(chosen, "stand_in", None)
         if stand_in is not None and (other := stand_in(self._no_stand_in)) is not None:
             self._use(other, turn)
             return True
         told = getattr(exc, "retry_after", None)
         if stand_in is not None:
-            told = min((p.ready_in() for p in (chosen, self.provider) if not p.used_up_today()), default=None) or told
-            if chosen.used_up_today() and self.provider.used_up_today():
+            told = min((p.ready_in() for p in (chosen, using) if not p.used_up_today()), default=None) or told
+            if chosen.used_up_today() and using.used_up_today():
                 return False
         elif getattr(exc, "daily", False):
             return False
