@@ -25,9 +25,12 @@ The base is stronger than its behaviour suggests. The safety gate, credential sc
 | 12 | `Session.start` is about 530 lines of ordered pattern matching. A new phrase can change what an older one does. | `server/session.py` | Open. Split it into a table of routes before adding many more phrases. |
 | 13 | mypy reports 148 type errors (report-only by design). | `pyproject.toml` | Open |
 | 14 | A Gemini rate limit (429) ended a task after one retry of at most 5 seconds. Requests were not paced, and the backup model was only used for 5xx errors. | `providers/limits.py`, `providers/gemini.py`, `brain/loop.py` | Fixed: the wait Google names is read and kept, requests stay under a known limit, the other small Gemini model stands in, and a task waits up to 5 minutes in all. Tested with recorded error formats, not against a real quota. |
+| 15 | Live was blind between tasks. The app always used local speech, and the model got a single picture when a task started. The streaming agent in `live/agent.py` was never reached. | `AppState.setLive`, `live/eyes.py` | Added: the screen streams to the planner’s company while Live is on (Google only). Tested with a scripted model, **not yet with a real key or on a Mac**. |
+| 16 | An unrecognized request had only two ends, a text answer or the planner, and an odd model reply became an error. Speech without a known first word was dropped without a message. | `reason.py`, `workflows.py`, `audio/handsfree.py` | Fixed. How often the decision is right has not been measured with a real model. |
+| 17 | Opening a service that is not an installed app ended with “no app by that name”, except for a few built-in names. | `server/session.py` | Fixed. |
 
 ## Suggested order
 
-1. Try the control reading (7) on a Mac with several apps, including Chrome and an Electron app.
-3. Remove or restore the tests for missing files (9), so a red result means something.
-4. Split `Session.start` (12).
+1. Try the control reading (7) and live vision (15) on a Mac with several apps, including Chrome and an Electron app.
+2. Remove or restore the tests for missing files (9), so a red result means something.
+3. Split `Session.start` (12).

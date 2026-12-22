@@ -384,6 +384,8 @@ VISUAL_REFERENCE = re.compile(
     r"(?:this|these|those|that|the visible) (?:dialogue|modal|dropdown|checkbox|toolbar|sidebar|workspace|canvas|layer|heading|logo|color|colour|diagram|screenshot|result|section|highlight|notification|error message|alert|prompt|shape|circle|rectangle|symbol|drawing|screen|popup)s?|"
     r"on (?:my |the |this )?(?:screen|display|monitor)|in front of me|what (?:am i|are we) looking at"
     r"|(?:this|these|that|those|visible|highlighted|selected) (?:app|application|tool|editor|popup|pop-up|picture|photo|button|menu|icon|warning|message|form|slide|table|graph|design|layout|dashboard|code|control|option|box|panel|field|banner|notification|error|chart|dialog|image|page|website|spreadsheet|document|window|text)s?"
+    r"|this (?:video|clip|scene|thumbnail|link|product|map|animation|post|comment|profile)s?"
+    r"|(?:in|on|from) (?:the|this) (?:video|clip|picture|photo|image|page|website)(?! (?:game|industry|call|editor|editing))"
     r"|(?:see|read|look at|see on) (?:here|my screen)|(?:wrong|happening|shown|visible|click|choose|press|select|do) here)\b",re.I)
 
 

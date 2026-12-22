@@ -78,7 +78,7 @@
           "session.created", "computer.label.updated", "computer.commands", "computer.safety.started",
           "computer.safety.finished", "confirm.request", "ink.draw", "say", "task.updated", "clock.report", "error",
           "live.queue", "speech.interrupt", "speech.cancel", "answer.preview", "conversation.remember", "video.request", "video.cancel", "calculation.preview", "canvas.manage", "canvas.size", "schedule.preview", "settings.request", "tabs.manage", "writing.preview", "browser.inspect", "desktop.navigate", "apps.close",
-          "live.state", "live.transcript", "live.activity", "ax.query"
+          "live.state", "live.transcript", "live.activity", "live.vision", "ax.query"
         ]},
         "id": {"type": "string", "minLength": 1, "maxLength": 128},
         "session": {"type": ["string", "null"], "maxLength": 128},
@@ -115,6 +115,7 @@
         {"if": {"properties": {"type": {"const": "error"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/Error"}}}},
         {"if": {"properties": {"type": {"const": "live.state"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveState"}}}},
         {"if": {"properties": {"type": {"const": "live.transcript"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveTranscript"}}}},
+        {"if": {"properties": {"type": {"const": "live.vision"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveVision"}}}},
         {"if": {"properties": {"type": {"const": "live.activity"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveActivity"}}}},
         {"if": {"properties": {"type": {"const": "native.result"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/NativeResult"}}}},
         {"if": {"properties": {"type": {"const": "live.enqueue"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/LiveEnqueue"}}}},
@@ -365,7 +366,8 @@
       "type": "object", "additionalProperties": false,
       "properties": {
         "provider": {"type": ["string", "null"]},
-        "speak": {"type": ["boolean", "null"], "description": "Play the live model's voice. Spoken replies are opt-in: anything but true keeps it silent (transcripts still arrive)."}
+        "speak": {"type": ["boolean", "null"], "description": "Play the live model's voice. Spoken replies are opt-in: anything but true keeps it silent (transcripts still arrive)."},
+        "vision": {"type": ["boolean", "null"], "description": "Hands-free Live (local:stream, local:wake): stream the screen to a realtime model of the planner's own company while Live is on. Only when that company is Google. No audio is sent. Anything but true: the screen is looked at only when a task needs it."}
       },
       "examples": [{}, {"provider": "gemini-live", "speak": true}]
     },
@@ -568,6 +570,13 @@
       "type": "object", "required": ["role", "text"], "additionalProperties": false,
       "properties": {"role": {"enum": ["user", "agent"]}, "text": {"type": "string"}, "final": {"type": "boolean"}},
       "examples": [{"role": "agent", "text": "Opening the search field", "final": false}]
+    },
+    "LiveVision": {
+      "x-events": ["live.vision"], "x-direction": "brain-to-client", "x-swift": "LiveVision",
+      "description": "Whether the screen is streaming to the realtime model during hands-free Live (live.start vision). false: a still picture is used for each question.",
+      "type": "object", "required": ["watching"], "additionalProperties": false,
+      "properties": {"watching": {"type": "boolean"}},
+      "examples": [{"watching": true}]
     },
     "LiveActivity": {
       "x-events": ["live.activity"], "x-direction": "brain-to-client", "x-swift": "LiveActivity",

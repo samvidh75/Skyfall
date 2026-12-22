@@ -474,6 +474,8 @@ class HandsFree:
                         continue
                     self.waiting = False
                     await s.emit("live.state", on=True, provider=self.backend.name, fps=1, audio_rate=24000)
+                    if open_eyes := getattr(s, "open_eyes", None):
+                        open_eyes()
                     text = text[wake.end():].strip()
                     if not text or s.live is not self or not allowed(s):
                         continue
@@ -576,6 +578,7 @@ class HandsFree:
                     self.pending.clear()
                 elif (s.turn_busy() or self.pending) and not (
                     self_settings.request(text) or workflows.tab_operation(text) or workflows.foreground_close(text) or focus_math(text) or local_jobs(text) or site_audit.request(text)
+                    or (getattr(s, "eyes", None) and s.eyes.ready and workflows.observe_only(text))
                     or (getattr(s, "mode", None) == "background" and not getattr(s, "target_app", None)
                         and getattr(s, "owner", False) and not getattr(s, "local", True)
                         and not getattr(s, "routines", None)

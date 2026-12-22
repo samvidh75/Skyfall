@@ -35,7 +35,7 @@ Skyfall is a menu bar assistant for Apple silicon Macs running macOS 14 or later
 
 ## Before you enable Live
 
-Anyone near the microphone can issue commands. Local speech recognition keeps audio processing on the Mac, but your selected provider can receive transcripts, screenshots and application text. Review [privacy and permissions](SECURITY.md) before sharing the screen. The default developer build stores the Gemini key in an unencrypted local file.
+Anyone near the microphone can issue commands. Local speech recognition keeps audio processing on the Mac, but your selected provider can receive transcripts, screenshots and application text. With a Google model, Live streams the screen to Google while it is on unless you turn that off in Settings → Privacy. Review [privacy and permissions](SECURITY.md) before sharing the screen. The default developer build stores the Gemini key in an unencrypted local file.
 
 ## Documentation
 
