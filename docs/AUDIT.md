@@ -24,11 +24,10 @@ The base is stronger than its behaviour suggests. The safety gate, credential sc
 | 11 | The Gemini key is stored unencrypted in the default build. | `LocalGemini.swift` | Open; disclosed in [SECURITY.md](../SECURITY.md) |
 | 12 | `Session.start` is about 530 lines of ordered pattern matching. A new phrase can change what an older one does. | `server/session.py` | Open. Split it into a table of routes before adding many more phrases. |
 | 13 | mypy reports 148 type errors (report-only by design). | `pyproject.toml` | Open |
-| 14 | A Gemini rate limit (429) ends a task after one retry of at most 5 seconds. Requests are not paced, a longer Retry-After is cut short, and the backup model is only used for 5xx errors. Long tasks (1) make this more likely. | `providers/base.py`, `providers/gemini.py`, `brain/loop.py` | Open |
+| 14 | A Gemini rate limit (429) ended a task after one retry of at most 5 seconds. Requests were not paced, and the backup model was only used for 5xx errors. | `providers/limits.py`, `providers/gemini.py`, `brain/loop.py` | Fixed: the wait Google names is read and kept, requests stay under a known limit, the other small Gemini model stands in, and a task waits up to 5 minutes in all. Tested with recorded error formats, not against a real quota. |
 
 ## Suggested order
 
-1. Wait out rate limits and pace requests (14).
-2. Try the control reading (7) on a Mac with several apps, including Chrome and an Electron app.
+1. Try the control reading (7) on a Mac with several apps, including Chrome and an Electron app.
 3. Remove or restore the tests for missing files (9), so a red result means something.
 4. Split `Session.start` (12).

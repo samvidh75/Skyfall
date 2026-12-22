@@ -174,3 +174,11 @@ def _tests_do_not_depend_on_the_host(request: pytest.FixtureRequest, monkeypatch
     yield
     if problems:
         pytest.fail("this test depends on the OS it runs on:\n  " + "\n  ".join(sorted(set(problems))))
+
+
+@pytest.fixture(autouse=True)
+def _no_remembered_rate_limits():
+    """Rate limits are remembered for the whole process (providers/limits.py)."""
+    from skyfall.providers.limits import GEMINI
+
+    GEMINI.clear()

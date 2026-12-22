@@ -70,15 +70,15 @@ def test_retry_after_is_honoured_up_to_five_seconds():
 
 def test_two_blips_in_a_row_stop_with_a_next_step():
     result, provider, backend, waits = run(
-        ProviderError("HTTP 429 from api.example.com: rate limited", status=429),
-        ProviderError("HTTP 429 from api.example.com: rate limited", status=429),
+        ProviderError("HTTP 503 from api.example.com: overloaded", status=503),
+        ProviderError("HTTP 503 from api.example.com: overloaded", status=503),
         'click 1 1\ndone "never"\n',
     )
     assert len(provider.calls) == 2, "one retry, never a second"
     assert _clicks(backend) == 0
     assert result.status == "error"
-    assert result.error.startswith("API rate or quota limit reached")
-    assert "after one retry" in result.error and "HTTP 429" in result.error
+    assert result.error.startswith("The model service is temporarily unavailable")
+    assert "after one retry" in result.error and "HTTP 503" in result.error
 
 
 @pytest.mark.parametrize(

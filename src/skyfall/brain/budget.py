@@ -31,6 +31,7 @@ class RunBudget:
         self.max_turns = max_turns
         self.max_seconds = max_seconds
         self.turn_limit = max(max_turns, turn_limit)
+        self._second_limit = second_limit
         self._end = start + max(max_seconds, second_limit)
         self.deadline = start + max_seconds
         self._noted = 0
@@ -49,6 +50,17 @@ class RunBudget:
         self._last_progress = turn
         self.deadline = max(self.deadline, min(self._end, now + self.max_seconds))
         return True
+
+    @property
+    def may_wait(self) -> bool:
+        """Whether time spent waiting for the model may move the limits. Not
+        when the user set them: those are never exceeded."""
+        return self._second_limit > 0
+
+    def hold(self, seconds: float) -> None:
+        """Time spent waiting for the model's rate limit is not the run's."""
+        self._end += seconds
+        self.deadline += seconds
 
     def turns_left(self, turn: int) -> bool:
         """May another turn follow turn number `turn`?"""

@@ -61,6 +61,10 @@ In Background mode Skyfall reads the buttons and fields on show in the app it is
 
 A Background or Drive task can go on past its first 6 or 10 turns while it makes progress, up to 40 turns and 15 minutes. It stops soon after progress ends. Longer tasks use more of your provider’s quota. Set `long_tasks = false` to turn this off, or `max_turns` and `max_seconds` to set limits that are never exceeded.
 
+## Rate limits
+
+Free Gemini keys allow a limited number of requests per minute and per day. When a limit is hit during a task, Skyfall switches to its other small Gemini model or waits as long as Google asks, shows “Model limit” with the seconds, then goes on with the same step. It waits up to 90 seconds at a time and 5 minutes per task, and Stop works during a wait. A daily limit cannot be waited out: Skyfall says so, and it resets at midnight Pacific time. A `max_seconds` you set yourself is not extended.
+
 ## Editor tasks
 
 For Canva, open the custom size form in Chrome. For Photoshop on the web, open New and select pixel units. “Set the size” prepares fields. “Create a blank 960 by 540 design in Canva” also requests submission. Check the editor, dimensions and save state before relying on the result. Account access, site changes or inaccessible controls can prevent completion.
