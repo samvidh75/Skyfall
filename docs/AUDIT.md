@@ -28,6 +28,8 @@ The base is stronger than its behaviour suggests. The safety gate, credential sc
 | 15 | Live was blind between tasks. The app always used local speech, and the model got a single picture when a task started. The streaming agent in `live/agent.py` was never reached. | `AppState.setLive`, `live/eyes.py` | Added: the screen streams to the planner’s company while Live is on (Google only). Tested with a scripted model, **not yet with a real key or on a Mac**. |
 | 16 | An unrecognized request had only two ends, a text answer or the planner, and an odd model reply became an error. Speech without a known first word was dropped without a message. | `reason.py`, `workflows.py`, `audio/handsfree.py` | Fixed. How often the decision is right has not been measured with a real model. |
 | 17 | Opening a service that is not an installed app ended with “no app by that name”, except for a few built-in names. | `server/session.py` | Fixed. |
+| 18 | Without an OpenAI key the final “is it done?” check is offline. It cannot look at the screen and always agreed, so a model that did nothing and said “Renamed” was believed. | `decide/local.py`, `brain/loop.py` | Partly fixed: “done” is sent back once when nothing was done. A wrong claim after some action is still believed. `decider = "gemini-decision"` checks the screen with the Gemini key, at the cost of more requests. |
+| 19 | No test ran the parts together. | `tests/test_end_to_end.py` | Added: the real brain, from the client socket to Google's wire formats, against a stand-in server. |
 
 ## Suggested order
 

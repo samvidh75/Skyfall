@@ -40,6 +40,14 @@ def says(*replies):
         ("Ice is less dense than water.", "Ice is less dense than water."),
         ("I can't see your files.", None),
         ("I don't have access to live data.", None),
+        ("Hmm, not sure", None),
+        # The computer can look where the model cannot.
+        ("ANSWER I can't see your calendar.", None),
+        ("ANSWER I'm sorry, but I don't have direct access to your email.", None),
+        ("ANSWER As an AI, I cannot directly check your files.", None),
+        ("ANSWER I don't know who won.", None),
+        ("ANSWER You can't open two at once.", "You can't open two at once."),
+        ("ANSWER I can't help with that.", "I can't help with that."),
     ],
 )
 def test_every_reply_leads_somewhere(reply, expected):
