@@ -136,6 +136,19 @@ public final class Executor {
         return (Double(p.x), Double(p.y))
     }
 
+    /// Element commands may run without a target app: a whole-screen
+    /// Background session that lists the app in use (`FrontElements`).
+    public var actsOnFrontElements = false
+    /// A click at this point reaches a window of this process: nothing covers
+    /// it there, and the pixel path would pick the same app. Replaceable in tests.
+    public var clickReaches: (CGPoint, pid_t) -> Bool = { p, pid in
+        FrontElements.owner(Double(p.x), Double(p.y), windows: ElementReader.onScreenWindows()) == pid
+            && Apps.pidAt(p, excluding: [ProcessInfo.processInfo.processIdentifier]) == pid
+    }
+    /// The app Background input goes to now, without waiting for one that is
+    /// still launching; nil before the first command.
+    public var workingPID: pid_t? { lastPID ?? launchingPath.flatMap { runningPID($0) } }
+
     /// The frontmost app's pid: where drive-mode key events land.
     public var frontmostPID: () -> pid_t? = { Apps.frontmost?.processIdentifier }
     /// Private mode: the process instance capture is bound to (the app the
@@ -953,7 +966,9 @@ public final class Executor {
     // MARK: element commands (press #N, type #N "...", focus #N)
 
     /// Act on an element of an `ax.elements` table. Refuses an element that
-    /// is not in the target app (`off_target_element`) and one whose role,
+    /// is not in the target app (`off_target_element`; without a target app,
+    /// the element's own app is the target, and only when
+    /// `actsOnFrontElements`) and one whose role,
     /// name or frame changed since the table was sent (`stale_target`).
     /// Dry-run only re-reads it. Otherwise the AX action comes first; when the
     /// element has none, the command falls back to a click or typed keys at
@@ -972,7 +987,14 @@ public final class Executor {
             ExecOutcome(ok: false, error: why, via: "none", observed: detail.map { ["detail": $0] } ?? [:])
         }
         if mode == .guide && !cmd.isGuideSafe { return fail(Self.guideRefusal) }
-        guard let name = targetApp, let pid = Apps.find(name)?.processIdentifier else { return fail("no_target_app") }
+        let pid: pid_t
+        if let name = targetApp {
+            guard let found = Apps.find(name)?.processIdentifier else { return fail("no_target_app") }
+            pid = found
+        } else {
+            guard actsOnFrontElements, expected.pid != ownPID else { return fail("no_target_app") }
+            pid = expected.pid
+        }
         guard expected.pid == pid, node.pid == pid else { return fail("off_target_element") }
         let now = ElementReader.snapshot(node)
         if let why = ElementCheck.changed(expected, now) { return fail("stale_target", why) }
@@ -993,6 +1015,7 @@ public final class Executor {
             return fail("target_changed")
         }
         lastPID = pid
+        launchingPath = nil  // keys now go to this element's app
         let app = AXNode.application(pid: pid)
         let t = clock.now()
 
@@ -1007,6 +1030,8 @@ public final class Executor {
             guard let p = center, let m = mapping, let shot = m.toShot(Double(p.x), Double(p.y)) else {
                 return fail("no_frame_mapping")
             }
+            // On the whole screen a pixel click goes to whatever is on top.
+            if targetApp == nil, !clickReaches(p, pid) { return fail("off_target_element", "another window covers it") }
             switch c {
             case .click: return execute(.click(x: shot.x, y: shot.y, button: .left, count: 1), mapping: m)
             default: return execute(c, mapping: m)

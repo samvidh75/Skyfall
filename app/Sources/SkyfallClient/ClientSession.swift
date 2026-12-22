@@ -27,6 +27,13 @@ public struct SessionConfig {
     /// Private mode with a target app: frames, element tables, AX answers and
     /// the reported frontmost app stay limited to that app.
     public var isPrivate: Bool { captureMode.guardsFrames(targetApp: targetApp) }
+    /// Whole-screen Background mode: while a task runs, list the controls of
+    /// the app in use for the planner (Settings > Privacy). Off for
+    /// skyfall-client unless asked.
+    public var readsFrontElements = false
+    public var listsFrontElements: Bool {
+        FrontElements.applies(enabled: readsFrontElements && captureEnabled, mode: mode, capture: captureMode, targetApp: targetApp)
+    }
     public var captureEnabled = true
     /// Without an overlay (skyfall-client), confirmations are answered by this policy.
     public var autoConfirm: Bool? = nil
@@ -227,6 +234,8 @@ public final class ClientSession {
         executor = Executor(mode: config.mode, targetApp: config.targetApp, clock: clock)
         executor.restrictClicksToTarget = config.captureMode.restrictsClicks(targetApp: config.targetApp)
         simulation.targetApp = config.targetApp  // element commands check the target even in dry-run
+        executor.actsOnFrontElements = config.listsFrontElements
+        simulation.actsOnFrontElements = config.listsFrontElements
         connection = BrainConnection(url: config.brainURL)
         history = FrameHistory(staleMs: config.staleMs)
         let browser: () -> URL? = { [weak self] in
@@ -293,6 +302,7 @@ public final class ClientSession {
     /// What this client tells the brain it can do.
     var capabilities: [String] {
         var c = Skyfall.capabilities + ["native.result", "visible.close"]
+        if config.listsFrontElements { c.append(FrontElements.capability) }
         if overlay != nil {
             c.append("draw")
             if config.drawingsVisible && config.captureMode == .screen && !config.isPrivate { c.append("draw.visible") }
@@ -828,12 +838,13 @@ public final class ClientSession {
 
     /// After each frame, read the target app's element table for it and send
     /// it when it changed (else a short `unchanged` note, so the brain knows
-    /// the table it has still holds for this frame). Only with a target app:
-    /// the table holds that app's elements and nothing else (in Private mode,
-    /// of the process instance the capture is bound to). One read at a time;
-    /// the newest frame waiting goes next.
+    /// the table it has still holds for this frame). With a target app the
+    /// table holds that app's elements and nothing else (in Private mode, of
+    /// the process instance the capture is bound to). On the whole screen
+    /// only while a task runs, and only what shows of the app in use
+    /// (`FrontElements`). One read at a time; the newest frame waiting goes next.
     func refreshElements(seq: UInt32, mapping: Mapping) {
-        guard config.targetApp != nil, !stopped else { return }
+        guard config.targetApp != nil || readsFrontNow, !stopped else { return }
         let bound = capturer?.bound
         if config.isPrivate && bound == nil { return }
         if readingElements {
@@ -842,23 +853,43 @@ public final class ClientSession {
         }
         readingElements = true
         let target = config.targetApp
+        let pids = target == nil ? FrontElements.order(working: actedInTask ? executor.workingPID : nil,
+                                                       front: Apps.frontmost?.processIdentifier,
+                                                       own: ProcessInfo.processInfo.processIdentifier) : []
         axWork.async { [weak self] in
             let t0 = Date()
-            let app = AXSearch.app(target: target, bound: bound)
-            let (entries, truncated) = ElementReader.table(of: app, mapping: mapping)
+            let (entries, truncated) = target == nil
+                ? ElementReader.front(pids, mapping: mapping)
+                : ElementReader.table(of: AXSearch.app(target: target, bound: bound), mapping: mapping)
             let ms = Date().timeIntervalSince(t0) * 1000
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.readingElements = false
                 self.elementReads.append(ms)
                 if self.elementReads.count > 200 { self.elementReads.removeFirst(100) }
-                self.publishTable(seq: seq, mapping: mapping, entries: entries, truncated: truncated)
+                // The task may have ended during the read: then nothing is sent.
+                if target != nil || self.readsFrontNow {
+                    self.publishTable(seq: seq, mapping: mapping, entries: entries, truncated: truncated)
+                }
                 if let next = self.pendingElements {
                     self.pendingElements = nil
                     self.refreshElements(seq: next.seq, mapping: next.mapping)
                 }
             }
         }
+    }
+
+    /// The agent acted in some app during this task, so its table comes first.
+    private var actedInTask = false
+
+    /// On the whole screen the controls are read only while the agent plans
+    /// or acts, and never while frames are held back.
+    var readsFrontNow: Bool { config.listsFrontElements && (planning || busy) && framesHeld == nil }
+
+    /// A task just started: list the controls for the frame it starts on.
+    func readFrontElements() {
+        guard readsFrontNow, lastFrameSeq > 0, let latest else { return }
+        refreshElements(seq: lastFrameSeq, mapping: latest)
     }
 
     func publishTable(seq: UInt32, mapping: Mapping, entries: [ElementEntry<AXNode>], truncated: Bool) {
@@ -945,7 +976,8 @@ public final class ClientSession {
         let frontName = Self.reportedFrontmost(name: front?.localizedName, pid: front?.processIdentifier,
                                                hasTarget: config.isPrivate, targetPID: targetPID)
         // What Space or Return would press, for the brain's safety gate: read
-        // only from the app AX may read (the target, else the frontmost app),
+        // only from the app AX may read (the target; else in Background the
+        // app keys go to, which can be behind; else the frontmost app),
         // off the main thread so an app that hangs cannot stall the client;
         // the next report carries it.
         // Each read carries the last command that had run when it started
@@ -953,7 +985,12 @@ public final class ClientSession {
         // command may have made stale, however late the read arrives.
         if AXPermission.trusted, !readingFocus {
             readingFocus = true
-            let app = AXSearch.app(target: config.targetApp, bound: capturer?.bound)
+            let app: NSRunningApplication?
+            if config.mode == .background, config.targetApp == nil, let keysPID = executor.workingPID {
+                app = NSRunningApplication(processIdentifier: keysPID)  // gone: no focus, so the gate asks
+            } else {
+                app = AXSearch.app(target: config.targetApp, bound: capturer?.bound)
+            }
             let after = lastRanCmd
             DispatchQueue.global(qos: .utility).async { [weak self] in
                 let f = AXSearch.focus(of: app)
@@ -1174,7 +1211,10 @@ public final class ClientSession {
                 // is waiting for the user to click or type.
                 if let pendingClose, overlay?.model.confirm?.id == pendingClose.id,
                    l.label == "Listening" || l.label == "Idle" { return }
+                let wasPlanning = planning
                 planning = l.label == "Thinking" || l.label == "Working"
+                if planning && !wasPlanning { readFrontElements() }
+                if l.label == "Listening" || l.label == "Idle" { actedInTask = false }
                 if l.label == "Paused" || l.label == "Listening" {
                     takeoverPending = false
                     halt(nack: nil)
@@ -1615,6 +1655,9 @@ public final class ClientSession {
         inFlight = nil
         busy = !queue.isEmpty
         lastRanCmd = cmd.cmd_id
+        if out.ok, FrontElements.acted(via: out.via) {
+            actedInTask = out.observed["open"] != "folder"  // a folder opens in Finder, not in the app used before
+        }
         send(EventType.commandResults, CommandResults(results: [commandResult(cmd, out)]))
         // The local note may name another app: log and show it, never send it.
         // While the model may see Skyfall the pill can land in a frame, so

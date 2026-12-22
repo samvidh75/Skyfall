@@ -16,7 +16,8 @@ The base is stronger than its behaviour suggests. The safety gate, credential sc
 | 4 | Learning covered a fixed list of control names and, in browsers, only Canva and Photoshop. Nothing was learned from failures. | `tool_learning.py` | Added: `experience.py` learns routes from any app's tasks, good and bad. |
 | 5 | In Drive, a misheard app name ended the whole task. | `server/dispatch.py` | Fixed for the two refusals that happen before any input is sent. |
 | 6 | "Rename…", "reply to…" and similar requests first went to a text-only model call that could answer instead of act. | `workflows.py` | Fixed for common action phrases. |
-| 7 | **Accessibility elements reach the planner only when one app is shared (Private mode).** In the default whole-screen Background mode it clicks by coordinates. This is probably the largest remaining cause of missed clicks. | `ClientSession.refreshElements`, `Session.brain` | Open. Needs a Swift change, a privacy decision and a Mac to test on. |
+| 7 | **Accessibility elements reach the planner only when one app is shared (Private mode).** In the default whole-screen Background mode it clicks by coordinates. This is probably the largest remaining cause of missed clicks. | `ClientSession.refreshElements`, `Session.brain` | Built: during a Background task the planner gets the visible controls of the app in use. **Not yet compiled or run on a Mac.** Settings → Privacy turns it off. |
+| 7b | In Background mode, the check before Space or Return read the front app's focus, even when the keys were going to an app behind it. | `ClientSession.publishState` | Fixed: it reads the app the keys go to. Same Mac caveat. |
 | 8 | No CI in this repository, so nothing compiles the Swift code or runs the tests on a change. | `.github` is absent | Open |
 | 9 | 27 tests fail and 22 error in a clean Linux container. Most look for files this snapshot leaves out: workflows, Linux and Windows packaging, website pages. 8 expect `skyfall update`, which the command line no longer has. Two depend on the container (running as root, network proxy). | `tests/` | Open |
 | 10 | Update checks point at `disabled/unpublished`, so the app cannot find a new version. | `update.py` | Open |
@@ -27,6 +28,6 @@ The base is stronger than its behaviour suggests. The safety gate, credential sc
 ## Suggested order
 
 1. Add CI with a macOS build (8), so Swift changes can be checked.
-2. Send the front app's elements in Background mode (7), behind its own privacy setting.
+2. Try the control reading (7) on a Mac with several apps, including Chrome and an Electron app.
 3. Remove or restore the tests for missing files (9), so a red result means something.
 4. Split `Session.start` (12).

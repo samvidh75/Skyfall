@@ -87,9 +87,10 @@ public enum ElementOrdering {
         return (out, items.count > out.count)
     }
 
-    /// Same elements, same names, same rects: the brain's table still holds.
+    /// Same elements, same names, same rects, in the same process: the
+    /// brain's table still holds. (After a relaunch the old handles are dead.)
     public static func sameTable<Ref>(_ a: [ElementEntry<Ref>], _ b: [ElementEntry<Ref>]) -> Bool {
-        a.count == b.count && zip(a, b).allSatisfy { $0.info == $1.info }
+        a.count == b.count && zip(a, b).allSatisfy { $0.info == $1.info && $0.snapshot.pid == $1.snapshot.pid }
     }
 }
 

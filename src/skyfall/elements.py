@@ -7,8 +7,10 @@ element by id (`press #12`, `type #7 "Jev"`, `focus #3`) instead of guessing
 pixels. The client re-reads the element before acting and refuses with
 `stale_target` when its role, name or frame changed since the table.
 
-Privacy: tables are accepted only from a client that limits capture and input
-to one target app; the client reads only that app's process. Elements whose
+Privacy: tables are accepted from a client that limits capture and input to
+one target app (it reads only that app's process), or from a whole-screen
+Background client with `ax.elements.front`: it reads the app in use, only while
+a task runs, and lists only controls no other window covers. Elements whose
 centre is outside the frame are dropped here as well, so nothing the
 screenshot does not show reaches a model through the table.
 """
@@ -24,6 +26,7 @@ from typing import Any
 
 from .commands import element_name, element_role, quote
 
+FRONT_ELEMENTS = "ax.elements.front"  # client capability: tables without a target app
 MAX_ELEMENTS = 150  # what the prompt may carry; the client sends at most this many
 MAX_WIRE_ELEMENTS = 300  # a table longer than this is refused outright
 MAX_TEXT = 200
@@ -196,6 +199,7 @@ class ElementStore:
         self._changed = asyncio.Event()  # frame updates, including unchanged tables
         self._replaced = asyncio.Event()  # Live lookups wait for new contents only
         self.received = 0
+        self.awaited = False  # the client is known to send tables: wait for the first one too
 
     def put(self, table: ElementTable) -> None:
         self.latest = table
@@ -244,7 +248,7 @@ class ElementStore:
             if t is not None and t.frame_seq >= seq:
                 break
             left = end - loop.time()
-            if left <= 0 or self.received == 0:
+            if left <= 0 or (self.received == 0 and not self.awaited):
                 break
             self._changed.clear()
             try:
