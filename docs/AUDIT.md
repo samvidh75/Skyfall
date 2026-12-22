@@ -18,16 +18,17 @@ The base is stronger than its behaviour suggests. The safety gate, credential sc
 | 6 | "Rename…", "reply to…" and similar requests first went to a text-only model call that could answer instead of act. | `workflows.py` | Fixed for common action phrases. |
 | 7 | **Accessibility elements reach the planner only when one app is shared (Private mode).** In the default whole-screen Background mode it clicks by coordinates. This is probably the largest remaining cause of missed clicks. | `ClientSession.refreshElements`, `Session.brain` | Built: during a Background task the planner gets the visible controls of the app in use. **Not yet compiled or run on a Mac.** Settings → Privacy turns it off. |
 | 7b | In Background mode, the check before Space or Return read the front app's focus, even when the keys were going to an app behind it. | `ClientSession.publishState` | Fixed: it reads the app the keys go to. Same Mac caveat. |
-| 8 | No CI in this repository, so nothing compiles the Swift code or runs the tests on a change. | `.github` is absent | Open |
+| 8 | No CI in this repository, so nothing compiles the Swift code or runs the tests on a change. | `.github/workflows/mac.yml` | Added: a Mac builds the app, runs its self-test and runs the Swift tests on each pull request. The Python suite is not in it (see 9). |
 | 9 | 27 tests fail and 22 error in a clean Linux container. Most look for files this snapshot leaves out: workflows, Linux and Windows packaging, website pages. 8 expect `skyfall update`, which the command line no longer has. Two depend on the container (running as root, network proxy). | `tests/` | Open |
 | 10 | Update checks point at `disabled/unpublished`, so the app cannot find a new version. | `update.py` | Open |
 | 11 | The Gemini key is stored unencrypted in the default build. | `LocalGemini.swift` | Open; disclosed in [SECURITY.md](../SECURITY.md) |
 | 12 | `Session.start` is about 530 lines of ordered pattern matching. A new phrase can change what an older one does. | `server/session.py` | Open. Split it into a table of routes before adding many more phrases. |
 | 13 | mypy reports 148 type errors (report-only by design). | `pyproject.toml` | Open |
+| 14 | A Gemini rate limit (429) ends a task after one retry of at most 5 seconds. Requests are not paced, a longer Retry-After is cut short, and the backup model is only used for 5xx errors. Long tasks (1) make this more likely. | `providers/base.py`, `providers/gemini.py`, `brain/loop.py` | Open |
 
 ## Suggested order
 
-1. Add CI with a macOS build (8), so Swift changes can be checked.
+1. Wait out rate limits and pace requests (14).
 2. Try the control reading (7) on a Mac with several apps, including Chrome and an Electron app.
 3. Remove or restore the tests for missing files (9), so a red result means something.
 4. Split `Session.start` (12).
