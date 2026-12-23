@@ -1,0 +1,165 @@
+{
+ "rows": [
+  {
+   "date": "2026-12-22",
+   "commit": "84a97db",
+   "what": "development set, before",
+   "first_try": true,
+   "phrases": 1314,
+   "right": 172,
+   "asked_model": 554,
+   "wrong": 11,
+   "nothing": 577,
+   "talk": 51,
+   "talk_acted": 1,
+   "p50_ms": 3.2,
+   "p95_ms": 6.3
+  },
+  {
+   "date": "2026-12-22",
+   "commit": "84a97db + first matcher",
+   "what": "round 1",
+   "first_try": true,
+   "phrases": 496,
+   "right": 166,
+   "asked_model": 141,
+   "wrong": 6,
+   "nothing": 183,
+   "talk": 36,
+   "talk_acted": 0,
+   "p50_ms": 3.0,
+   "p95_ms": 4.9
+  },
+  {
+   "date": "2026-12-22",
+   "commit": "84a97db + word ideas",
+   "what": "round 2",
+   "first_try": true,
+   "phrases": 456,
+   "right": 286,
+   "asked_model": 69,
+   "wrong": 4,
+   "nothing": 97,
+   "talk": 41,
+   "talk_acted": 3,
+   "p50_ms": 2.8,
+   "p95_ms": 4.9
+  },
+  {
+   "date": "2026-12-22",
+   "commit": "84a97db + wider words",
+   "what": "round 3",
+   "first_try": true,
+   "phrases": 332,
+   "right": 228,
+   "asked_model": 40,
+   "wrong": 0,
+   "nothing": 64,
+   "talk": 38,
+   "talk_acted": 2,
+   "p50_ms": 3.1,
+   "p95_ms": 6.0
+  },
+  {
+   "date": "2026-12-23",
+   "commit": "3668a3a",
+   "what": "development set",
+   "first_try": false,
+   "phrases": 1314,
+   "right": 1309,
+   "asked_model": 4,
+   "wrong": 0,
+   "nothing": 1,
+   "talk": 51,
+   "talk_acted": 0,
+   "p50_ms": 2.5,
+   "p95_ms": 3.3
+  },
+  {
+   "date": "2026-12-23",
+   "commit": "3668a3a",
+   "what": "round 1",
+   "first_try": false,
+   "phrases": 496,
+   "right": 463,
+   "asked_model": 12,
+   "wrong": 2,
+   "nothing": 19,
+   "talk": 36,
+   "talk_acted": 0,
+   "p50_ms": 2.3,
+   "p95_ms": 3.6
+  },
+  {
+   "date": "2026-12-23",
+   "commit": "3668a3a",
+   "what": "round 2",
+   "first_try": false,
+   "phrases": 456,
+   "right": 416,
+   "asked_model": 22,
+   "wrong": 0,
+   "nothing": 18,
+   "talk": 41,
+   "talk_acted": 0,
+   "p50_ms": 2.1,
+   "p95_ms": 3.3
+  },
+  {
+   "date": "2026-12-23",
+   "commit": "3668a3a",
+   "what": "round 3",
+   "first_try": false,
+   "phrases": 332,
+   "right": 228,
+   "asked_model": 40,
+   "wrong": 0,
+   "nothing": 64,
+   "talk": 38,
+   "talk_acted": 0,
+   "p50_ms": 2.8,
+   "p95_ms": 26.7
+  }
+ ],
+ "scenarios": {
+  "ten commands in five seconds": {
+   "failed": [],
+   "model_requests": 0,
+   "seconds": 5.1
+  },
+  "ten questions, key allows 3 per 2 s": {
+   "failed": [],
+   "answered": 10,
+   "of": 10,
+   "refused_by_server": 3,
+   "seconds": 8.5,
+   "last_words": "Here is explain why ice floats."
+  },
+  "daily quota used up": {
+   "failed": [],
+   "requests": 1,
+   "last_words": "today\u2019s quota limit for this model is used up (429). it resets at midnight pacific time. pick another model in settings > models to continue now."
+  },
+  "no network": {
+   "failed": [],
+   "seconds": 0.1,
+   "last_words": "check your connection or proxy, then try again."
+  },
+  "server errors (503)": {
+   "failed": [],
+   "requests": 1,
+   "last_words": "the model service is temporarily unavailable (503). try again or switch models."
+  },
+  "broken model replies": {
+   "failed": []
+  },
+  "command during a slow answer": {
+   "failed": [],
+   "command_ms": 3
+  },
+  "stop during a slow answer": {
+   "failed": [],
+   "stop_ms": 63
+  }
+ }
+}

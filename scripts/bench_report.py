@@ -365,6 +365,35 @@ def model_table(runs_dir: Path) -> list[str]:
     return lines
 
 
+def simulation(runs_dir: Path) -> list[str]:
+    """The simulated Mac: bench_sim.py and bench_scenarios.py."""
+    path = runs_dir / "simulation.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    lines = [
+        "", "## Everyday commands on a simulated Mac", "",
+        "The shipped brain, a stand-in for the model and a simulated Mac (apps, windows, Chrome tabs, volume). Each phrase is "
+        "spoken as finished text and is right only when the simulated Mac ends in the state asked for. "
+        "**It does not measure a real Mac, microphone, speech recognition or model.** The wordings were written by the same "
+        "author as the matcher. Only a *first try*, on wordings the matcher was not yet tuned on, says how it does on new ones.", "",
+        "```sh", "python scripts/bench_sim.py --fresh 3      # one round of wordings", "python scripts/bench_scenarios.py          # the hard moments", "```", "",
+        "| date | code | wordings | first try | right | went to the model | wrong action | nothing | ordinary talk acted on | p50 / p95 ms |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for r in data["rows"]:
+        share = 100 * r["right"] // r["phrases"]
+        lines.append(f"| {r['date']} | {r['commit']} | {r['what']} | {'yes' if r['first_try'] else 'no'} | {r['right']}/{r['phrases']} "
+                     f"({share}%) | {r['asked_model']} | {r['wrong']} | {r['nothing']} | {r['talk_acted']}/{r['talk']} | "
+                     f"{r['p50_ms']:.0f} / {r['p95_ms']:.0f} |")
+    lines += ["", "The stand-in model never helps, so “went to the model” counts as a miss here. The time is from the end of the finished "
+              "text to the changed state, without speech recognition.", "", "### Hard moments", "", "| scenario | result | numbers |", "|---|---|---|"]
+    for name, r in data["scenarios"].items():
+        numbers = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in r.items() if k not in ("failed", "last_words"))
+        lines.append(f"| {name} | {'pass' if not r['failed'] else 'fail: ' + ', '.join(r['failed'])} | {numbers} |")
+    return lines
+
+
 def render(runs_dir: Path = RUNS) -> str:
     lines = [
         "# Benchmarks",
@@ -421,6 +450,7 @@ def render(runs_dir: Path = RUNS) -> str:
                 diff = changes(step, data, load(step.vs, runs_dir))
                 if diff:
                     lines += ["", *diff]
+    lines += simulation(runs_dir)
     return "\n".join(lines) + "\n"
 
 
