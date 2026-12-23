@@ -247,7 +247,6 @@ def test_live_streams_the_screen_only_to_the_planners_company():
     assert not live(vision=False)[0]
     assert not live(provider="openai:gpt-6-luna")[0]
     assert not live(key=None)[0]
-    assert not live(start="local:wake")[0]  # nothing before the wake word
 
 
 def test_switching_to_another_company_stops_the_stream():

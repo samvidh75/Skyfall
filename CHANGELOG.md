@@ -2,6 +2,10 @@
 
 ## Not released yet
 
+- **“Unlock model” works with Gemini.** In 1.0.1 the button did nothing for a Gemini key. If macOS still refuses the key, Skyfall says what to do, and “Replace” also works for a key that another copy of Skyfall saved.
+- **Screen Recording that looks on but is not.** After Skyfall is replaced by another copy, macOS keeps the old copy’s switch on and refuses the new one. Skyfall now removes such an old entry once, at its first start, so the switch is true again. The message has an “Allow…” button.
+- **“Hey Skyfall” is removed.** Use ⌃⌥K or Live.
+- Live shows how many pictures of the screen a second it really gets.
 - **Chrome works without its own permission.** If macOS has not allowed Automation for Chrome, Skyfall reads, switches and closes tabs and opens pages through Accessibility, which the setup already asks for. The setup no longer sends you to System Settings for Chrome, and no task stops to ask.
 - **“Use Chrome to open Netflix”** and “go to Chrome and open YouTube” run at once, without a model call. Before, only “use Chrome” did.
 - **Skyfall checks before it says “done”.** Tasks that leave something behind (upload, send, save, edit, delete and so on) are looked at on the screen first. “I uploaded it” is not spoken before that. If the result cannot be seen, Skyfall brings it into view and looks again; if it still cannot be seen, it says so. Before, an unsure check counted as done, and “upload” with nothing done could pass.

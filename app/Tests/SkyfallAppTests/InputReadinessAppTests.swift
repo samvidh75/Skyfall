@@ -107,3 +107,21 @@ private func readinessState(_ p: InputReadiness.Permissions, mic: CountingMic = 
     #expect(s.checkReadiness(for: .typed) == nil)
     #expect(recorded().count == 1)
 }
+
+/// The answer card offers the way to the switch, and only for a permission.
+@MainActor @Test func aMissingPermissionHasAButton() {
+    let (s, _) = readinessState(.init(screenRecording: false, accessibility: true, microphone: .allowed))
+    s.ask("scroll down")
+    #expect(s.answerPane == "Privacy_ScreenCapture")
+    s.answer = "Something else went wrong."
+    #expect(s.answerPane == nil)
+}
+
+@MainActor @Test func picturesASecondAreCounted() {
+    let session = ClientSession(config: SessionConfig())
+    let now = Date()
+    #expect(session.screenRate(now: now) == 0)
+    for i in 0..<40 { session.noteScreenFrame(at: now.addingTimeInterval(-5 + Double(i) / 8)) }  // 8 a second until just now
+    #expect((7...8).contains(session.screenRate(now: now)))
+    #expect(session.screenRate(now: now.addingTimeInterval(3)) == 0)
+}

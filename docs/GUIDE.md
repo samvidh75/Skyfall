@@ -78,7 +78,6 @@ A free key allows only a few requests a minute. A question that hits the limit w
 
 - **One request** — hold **Control + Option + K**, speak, then release. You can also type in the panel.
 - **Live** — turn it on once. Pause briefly between requests and turn it off when finished. A new voice can interrupt playback. Use “Stop” to cancel a task and check whether any earlier actions already occurred.
-- **Hey Skyfall** — when enabled, the microphone listens locally for the wake phrase. Nearby voices can activate it. Turn off wake listening as well as Live to stop capture.
 - **Emergency stop** — press Escape twice when the input monitor is available. You can also use Stop in the app.
 
 ## Work through a queue
@@ -101,7 +100,7 @@ Bring the target window forward. Ask “Which option is selected in this panel?�
 
 With a Google model, Live streams the screen to Google for as long as it is on, up to one picture a second when something changes. Skyfall can then answer about what is on screen and what just happened, including in a video: “What did they just show?” It knows the selected tab and the other tabs you can see. The status line under Live says “Watching your screen” while the stream runs.
 
-- Your voice is not part of the stream. Nothing is streamed before “Hey Skyfall” is heard or after Live is turned off. Password fields are covered in the pictures, and when one cannot be covered the stream pauses.
+- Your voice is not part of the stream. Nothing is streamed while Live is off. Password fields are covered in the pictures, and when one cannot be covered the stream pauses.
 - Text that is too small for the stream is read from a full-size picture instead.
 - The stream can only describe. Actions still go through the usual checks.
 - If you describe a tab in other words, Skyfall can find it and bring it up. With Computer use allowed it closes that tab when you asked for that; otherwise it waits for “Close this tab”.

@@ -865,7 +865,7 @@ class Session:
 
     def watching_live(self):
         """Hands-free Live is on and the user lets it watch the screen."""
-        return self.wants_eyes and not self.target_app and isinstance(self.live, handsfree.HandsFree) and not self.live.waiting
+        return self.wants_eyes and not self.target_app and isinstance(self.live, handsfree.HandsFree)
 
     def guard_tripped(self):
         return self.frame_guard is not None and bool(self.frame_guard.tripped)
@@ -3438,7 +3438,7 @@ class Session:
     def open_eyes(self):
         """Stream the screen to the planner's own company while hands-free
         Live is on, when the user's Live choice (`vision`) asks for it. Never
-        another company, and never audio. Before the wake word nothing runs."""
+        another company, and never audio. Nothing runs before Live is on."""
         from ..live import DEFAULT_LIVE, LIVE_VENDORS, fallbacks, make_backend
         from ..providers import VENDORS
 
@@ -3541,7 +3541,7 @@ class Session:
         ask to turn it on, then go on with the same request."""
         if not self.watching_live():
             if self.live is not None:
-                return False  # another kind of Live, or it waits for "Hey Skyfall"
+                return False  # another kind of Live
             self.after_live = (self.clock.now() + 180, text)
             self.offer = (self.clock.now() + 180, self.turn_live_on, None, False)
             await self.emit("settings.request", action="offer_live")
@@ -3585,19 +3585,18 @@ class Session:
         cfg = self.cfg
         if provider is not None and not isinstance(provider, str):
             raise ValueError("invalid live provider")
-        if provider in ("local:stream", "local:wake"):
+        if provider == "local:stream":
             if not handsfree.allowed(self):
                 await self.emit("live.state", on=False, provider=provider, error="Select Background and a local speech model.")
                 return
             self.drop_audio()
             self.audio_overflow = False
-            self.live = handsfree.HandsFree(self, waiting=provider == "local:wake")
+            self.live = handsfree.HandsFree(self)
             await self.emit("live.state", on=True, provider=provider, fps=1, audio_rate=24000)
             self.wants_eyes = vision
-            if not self.live.waiting:
-                self.open_eyes()
+            self.open_eyes()
             waiting, self.after_live = self.after_live, None
-            if waiting and self.clock.now() < waiting[0] and not self.live.waiting:
+            if waiting and self.clock.now() < waiting[0]:
                 self.offer = None
                 self.queue_read(self.go_on_after_live, waiting[1], cloud=True)
             return

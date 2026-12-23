@@ -51,21 +51,6 @@ struct PopoverView: View {
             askField.padding(.horizontal, 14)
             if !state.live { talkHint.padding(.horizontal, 14).padding(.top, 6) }
             if state.localLive || (state.mode == .background && state.sharedApp == nil) {
-                if !state.localLive || state.waitingForWake {
-                    Toggle(isOn: Binding(get: { state.waitingForWake }, set: { enabled in
-                        state.setHandsFree(enabled, waitForWake: enabled)
-                        if enabled && state.waitingForWake { collapse() }
-                    })) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(state.waitingForWake ? "Mic on · Waiting for “Hey Skyfall”" : "Hey Skyfall")
-                                .font(.system(size: 12, weight: .semibold))
-                            Text("Listen on this Mac. Anyone nearby can start Live. After wake, commands and screen context go to your planner until you turn Live off.")
-                                .font(T.caption).foregroundStyle(P.ink2).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }.toggleStyle(.switch).controlSize(.small).padding(.horizontal, 14).padding(.top, 8)
-                    .disabled(!state.waitingForWake && (state.listening || state.speechModel.isEmpty || state.status != .connected || !state.disclosureAccepted))
-                }
-                if !state.waitingForWake {
                 Toggle(isOn: Binding(get: { state.localLive }, set: { enabled in
                     state.setHandsFree(enabled)
                     if state.localLive == enabled { collapse() }
@@ -87,7 +72,6 @@ struct PopoverView: View {
                     }
                 }.toggleStyle(.switch).controlSize(.small).padding(.horizontal, 14).padding(.top, 8)
                 .disabled(!state.localLive && (state.listening || state.speechModel.isEmpty || state.status != .connected || !state.disclosureAccepted))
-                }
             }
             if let note = state.shortcutNote {
                 shortcutNotice(note).padding(.horizontal, 14).padding(.top, 6)
@@ -123,7 +107,7 @@ struct PopoverView: View {
 
     private var activity: some View {
         VStack(spacing: 0) {
-            if state.live && !state.waitingForWake {
+            if state.live {
                 Divider().overlay(P.hairline)
                 liveQueueCard.padding(14)
             }
@@ -390,6 +374,10 @@ struct PopoverView: View {
                     Button("Insert") { state.insertAnswer() }.buttonStyle(SecondaryButton())
                         .help("Types the answer into the field you were in, through the safety checks, in the current mode.")
                 } else {
+                    if let pane = state.answerPane {
+                        Button("Allow…") { PermissionsModel.open(pane) }.buttonStyle(SecondaryButton())
+                            .help("Asks macOS and opens System Settings. Turn on Skyfall there, then choose Quit & Reopen.")
+                    }
                     Button("Copy a report") { state.copyReport() }.buttonStyle(SecondaryButton())
                         .help(DiagnosticReport.contents)
                 }

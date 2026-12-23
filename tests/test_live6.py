@@ -1,4 +1,6 @@
 import asyncio
+
+import pytest
 from unittest.mock import AsyncMock, Mock
 from test_fast15 import session
 
@@ -240,59 +242,11 @@ def test_conflicting_noisy_subjects_do_not_reach_planner(monkeypatch):
         local_speech._run(model.spec, bytes(48000))
 
 
-def test_wake_requires_explicit_phrase_and_manual_stop():
+def test_there_is_no_wake_word_mode():
     async def run():
         s = session()
-        s.transcribe = AsyncMock(side_effect=["Open Clock", "Skyfall open Clock",
-            "They said hey Skyfall", "Hey Skyfalling", "Hey, Sky Fall!", "Calculate 8 plus 4"])
-        s.listen = AsyncMock()
-        await s.live_start("local:wake")
-        live = s.live
-        audio = b"\x00\x10"*480*60 + bytes(960*30)
-        for i in range(6):
-            live.feed_audio(audio)
-            await live.worker
-            assert live.waiting == (i < 4)
-            if i < 5:
-                s.listen.assert_not_awaited()
-                assert not any(c.args[0]=="live.transcript" for c in s.emit.await_args_list)
-        s.listen.assert_awaited_once()
-        await s.live_stop()
-        live.feed_audio(audio)
-        await asyncio.sleep(.01)
-        assert s.live is None and s.transcribe.await_count == 6
-        await s.close()
-    asyncio.run(run())
-
-
-def test_wake_and_command_then_continuous_websocket(monkeypatch):
-    from brain_host import as_brain_host
-    from test_server import client, send, until, HEADER
-    as_brain_host(monkeypatch, "macos")
-
-    async def run():
-        async with client("background", platform="macos") as (ws, s):
-            s.cfg.stt = "parakeet:v3"
-            s.transcribe = AsyncMock(side_effect=["Hey Skyfall, calculate 15 plus 27"] +
-                                     [f"Calculate {n} plus 27" for n in range(16,25)])
-            await send(ws, "live.start", provider="local:wake", speak=True)
-            await until(ws, "live.state", on=True, provider="local:wake")
-            for i in range(10):
-                await ws.send(HEADER.pack(2, 1+i, i)+b"\x00\x10"*480*16+bytes(960*32))
-                if not i:
-                    await until(ws, "live.state", on=True, provider="local:stream")
-                assert (await until(ws, "calculation.preview"))["text"] == f"{15+i} plus 27 is {42+i}"
-            await send(ws,"live.stop")
-            await until(ws,"live.state", on=False)
-            assert s.live is None
-    asyncio.run(run())
-
-
-def test_wake_never_uses_remote_speech():
-    async def run():
-        s = session()
-        s.cfg.stt = "openai:whisper-1"
-        await s.live_start("local:wake")
+        with pytest.raises(ValueError):
+            await s.live_start("local:wake")
         assert s.live is None
         await s.close()
     asyncio.run(run())

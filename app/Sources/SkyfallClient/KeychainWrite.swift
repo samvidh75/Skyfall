@@ -3,8 +3,13 @@ import Security
 import LocalAuthentication
 
 public enum KeychainWrite {
-    public static func save(update: () -> OSStatus, insert: () -> OSStatus) -> Bool {
+    /// `remove`: an entry that another copy of the app made can refuse the
+    /// change. The person just gave a new value, so it replaces that entry.
+    public static func save(update: () -> OSStatus, insert: () -> OSStatus, remove: (() -> OSStatus)? = nil) -> Bool {
         let status = update()
+        if status != errSecSuccess, status != errSecItemNotFound, let remove {
+            return remove() == errSecSuccess && insert() == errSecSuccess
+        }
         if status == errSecItemNotFound { return insert() == errSecSuccess }
         return status == errSecSuccess
     }
@@ -177,7 +182,8 @@ public enum KeychainStore {
                                              kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked]
             return KeychainWrite.save(
                 update: { SecItemUpdate(query as CFDictionary, attributes as CFDictionary) },
-                insert: { SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil) }
+                insert: { SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil) },
+                remove: { SecItemDelete(query as CFDictionary) }
             )
         }
     }

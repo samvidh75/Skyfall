@@ -371,7 +371,7 @@
       "properties": {
         "provider": {"type": ["string", "null"]},
         "speak": {"type": ["boolean", "null"], "description": "Play the live model's voice. Spoken replies are opt-in: anything but true keeps it silent (transcripts still arrive)."},
-        "vision": {"type": ["boolean", "null"], "description": "Hands-free Live (local:stream, local:wake): stream the screen to a realtime model of the planner's own company while Live is on. Only when that company is Google. No audio is sent. Anything but true: the screen is looked at only when a task needs it."}
+        "vision": {"type": ["boolean", "null"], "description": "Hands-free Live (local:stream): stream the screen to a realtime model of the planner's own company while Live is on. Only when that company is Google. No audio is sent. Anything but true: the screen is looked at only when a task needs it."}
       },
       "examples": [{}, {"provider": "gemini-live", "speak": true}]
     },

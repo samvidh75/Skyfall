@@ -666,6 +666,8 @@ import Testing
         var inserts = 0
         func insert() -> OSStatus { inserts += 1; return errSecSuccess }
         #expect(!KeychainWrite.save(update: { errSecAuthFailed }, insert: insert))
+        #expect(KeychainWrite.save(update: { errSecAuthFailed }, insert: { errSecSuccess }, remove: { errSecSuccess }))
+        #expect(!KeychainWrite.save(update: { errSecAuthFailed }, insert: { errSecSuccess }, remove: { errSecAuthFailed }))
         #expect(KeychainWrite.save(update: { errSecSuccess }, insert: insert))
         #expect(inserts == 0)
         #expect(KeychainWrite.save(update: { errSecItemNotFound }, insert: insert))

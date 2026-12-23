@@ -4,6 +4,8 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | A new copy of Skyfall removes the old copy’s Screen Recording and Accessibility entries once, if macOS refuses it. It does not turn anything on. | The old switch looked on and did nothing. Removing it needs no password; turning it on stays yours. |
+| 2026-12-23 | “Hey Skyfall” is removed, in the app and the planner. | You asked for it. |
 | 2026-12-23 | Skyfall does not click macOS’s own permission questions or switches for itself. Chrome is controlled through Accessibility instead. | Those questions exist so that only a person can answer them; an app that answers its own is what malware does. This way Chrome needs no answer. |
 | 2026-12-23 | A result that should be visible but was not seen is reported as “I can’t see that it worked”. Replaces “unsure counts as done” for uploads, edits, files and messages. | You were told something was uploaded when it was not. It costs one or two more model requests for such a task. |
 | 2026-12-23 | “No is not an answer” ends at passwords, sign-ins, CAPTCHAs, paywalls, permissions and safety refusals, and after four other ways. | Going around those would harm you. A task that never stops would use up your free key. |

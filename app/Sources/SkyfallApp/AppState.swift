@@ -884,8 +884,17 @@ final class AppState: ObservableObject {
         loadedModelAccount == account || lockedModelAccount == account || KeychainStore.has(account: account)
     }
 
+    static let unlockFailed = "macOS did not release the saved key. Try again, enter your Mac password when macOS asks, and choose Always Allow. Or paste the key again in Settings > Models > Replace."
+
+    /// Where the problem in the answer card is fixed, if that is a macOS permission.
+    var answerPane: String? {
+        guard answerIsProblem, let answer else { return nil }
+        if answer == InputReadiness.screenRecording().full { return "Privacy_ScreenCapture" }
+        return answer == InputReadiness.accessibility().full ? "Privacy_Accessibility" : nil
+    }
+
     func unlockSelectedModel() {
-        guard provider != "Gemini", !unlockingModel, !live, current == nil, disclosureAccepted, !firstLook, autoStartBrain,
+        guard !(provider == "Gemini" && KeychainStore.usesLocalGemini), !unlockingModel, !live, current == nil, disclosureAccepted, !firstLook, autoStartBrain,
               BrainLaunch.localEndpoint(brainURL) != nil,
               let account = BrainLaunch.provider(named: provider).keyAccount else { return }
         unlockingModel = true
@@ -900,7 +909,7 @@ final class AppState: ObservableObject {
                       BrainLaunch.localEndpoint(self.brainURL) != nil,
                       BrainLaunch.provider(named: self.provider).keyAccount == account else { return }
                 guard ready else {
-                    self.notify(CompanionNotice(short: "Keychain unavailable", full: "Couldn’t read the saved key. Local commands still work."), state: .error)
+                    self.notify(CompanionNotice(short: "Keychain unavailable", full: AppState.unlockFailed), state: .error)
                     return
                 }
                 self.connect()
@@ -1169,10 +1178,6 @@ final class AppState: ObservableObject {
         s.events.liveState = { [weak self, weak s] l in
             guard let self, let s, self.session === s else { return }
             self.liveDetail = l.error ?? l.provider.map { "\($0.split(separator: ":").last ?? "") · \(Int((l.fps ?? 1).rounded())) fps" }
-            if self.waitingForWake && self.localLive && l.on && l.provider == "local:stream" {
-                self.waitingForWake = false
-                self.resultBanner?("Live is on. Turn off Live in Skyfall to stop listening.")
-            }
             if !l.on && self.live {
                 self.endLive(notify: false)
                 if let reason = l.error { self.showProblem(reason) }
@@ -1512,18 +1517,17 @@ final class AppState: ObservableObject {
 
     @Published private(set) var liveQueue: LiveQueueState?
     @Published private(set) var liveQueueError: String?
-    @Published private(set) var waitingForWake = false
     @Published private(set) var localLive = false
     @Published private(set) var liveHeard = ""
     func liveHealth(now: Date) -> String {
         guard let session, session.live?.provider == "local:stream" else { return "Starting Live…" }
         let screen = InputReadiness.framesSeen(lastFrame: session.lastScreenFrameAt, now: now)
-            ? (liveWatching ? "Watching your screen" : "Screen updating") : "Waiting for screen"
+            ? (liveWatching ? "Watching your screen, \(session.screenRate(now: now)) pictures/s" : "Screen updating") : "Waiting for screen"
         let mic = session.speaker?.suppressMic == true ? (session.echoCancelledLive ? "Speaking · Speak to interrupt" : "Speaking · Press the talk shortcut to interrupt") : "Listening"
         let voice = !voiceOn ? "Replies muted" : session.speaker == nil ? "Voice unavailable" : ""
         return [mic, screen, voice].filter { !$0.isEmpty }.joined(separator: " · ")
     }
-    func setHandsFree(_ on: Bool, waitForWake: Bool = false) {
+    func setHandsFree(_ on: Bool) {
         if !on { endLive(notify: true); return }
         guard !live, !listening, !speechModel.isEmpty, mode == .background,
               sharedApp == nil, disclosureAccepted, status == .connected, let session else { return }
@@ -1548,11 +1552,10 @@ final class AppState: ObservableObject {
         }
         liveHeard = ""
         lastLiveRecovery = nil
-        waitingForWake = waitForWake
         localLive = true
         live = true
         liveDetail = "Local speech"
-        session.startLive(provider: waitForWake ? "local:wake" : "local:stream", vision: liveVision)
+        session.startLive(provider: "local:stream", vision: liveVision)
         overlay.model.set(state: .listening)
     }
 
@@ -1599,7 +1602,6 @@ final class AppState: ObservableObject {
         liveQueueError = nil
         live = false
         liveWatching = false
-        waitingForWake = false
         localLive = false
         liveHeard = ""
         liveDetail = nil

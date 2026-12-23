@@ -147,8 +147,7 @@ utterance_timing = ContextVar("utterance_timing",default=None)
 class HandsFree:
     backend = SimpleNamespace(name="local:stream")
 
-    def __init__(self, s, *, waiting=False):
-        self.waiting = waiting
+    def __init__(self, s):
         self.unsure_t = -1e9
         self.missed = None  # (time, words) that were heard and not understood
         self.s = s
@@ -231,7 +230,7 @@ class HandsFree:
                               pending=list(self.panel_pending), note=note)
 
     async def edit_panel_queue(self, op, *, text="", items=None, expected=None):
-        if not allowed(self.s) or self.waiting or self.s.stopping:
+        if not allowed(self.s) or self.s.stopping:
             raise ValueError("Start Live before editing its queue.")
         if op == "stop":
             await self.s.stop()
@@ -262,7 +261,7 @@ class HandsFree:
         # A submission can arrive during the final status write. It saw a
         # running worker, but the worker had already exited its drain loop.
         if (self.panel_worker is worker and self.panel_pending and self.s.live is self
-                and allowed(self.s) and not self.s.stopping and not self.waiting):
+                and allowed(self.s) and not self.s.stopping):
             self.start_panel_worker()
 
     async def run_panel_queue(self):
@@ -376,16 +375,16 @@ class HandsFree:
             # Decode during the endpoint pause. Only a final frame with no
             # intervening speech can consume that result.
             elif (self.quiet == 6 and self.voiced >= 7 and not self.overlap
-                  and not self.waiting and not self.queue and (not self.worker or self.worker.done())):
+                  and not self.queue and (not self.worker or self.worker.done())):
                 self.submit(False, preview=True)
             elif self.quiet >= 18 or (self.quiet >= 12 and not self.overlap
-                  and not self.waiting and self.fast_focus == (self.turn, self.voiced)):
+                  and self.fast_focus == (self.turn, self.voiced)):
                 if self.voiced >= 7:
                     self.submit(True)
                 self.reset()
             # Re-decode a bounded growing window locally. Skip missed ticks
             # instead of queueing old snapshots ahead of a completed turn.
-            elif (not self.waiting and not self.interrupted and not self.quiet
+            elif (not self.interrupted and not self.quiet
                   and self.voiced >= self.next_decode and not self.queue
                   and (not self.worker or self.worker.done())):
                 self.next_decode = self.voiced + (12 if self.overlap else min(60, 25 + self.voiced // 10))
@@ -470,20 +469,6 @@ class HandsFree:
                     continue
                 if not final and (turn != self.turn or overlap != self.overlap):
                     continue
-                if self.waiting:
-                    # No partial, transcript event, planner call or history before wake.
-                    if not final or overlap:
-                        continue
-                    wake = re.match(r"^hey[\s,]+sky\s*fall(?:[\s,.!?:–—-]+|$)", text, re.I)
-                    if not wake:
-                        continue
-                    self.waiting = False
-                    await s.emit("live.state", on=True, provider=self.backend.name, fps=1, audio_rate=24000)
-                    if open_eyes := getattr(s, "open_eyes", None):
-                        open_eyes()
-                    text = text[wake.end():].strip()
-                    if not text or s.live is not self or not allowed(s):
-                        continue
                 # Never turn speaker leakage into a desktop action.
                 if overlap:
                     cue = re.sub(r"^(?:hey[, ]+)?sky *fall[, ]+", "", text, flags=re.I)
@@ -614,7 +599,7 @@ class HandsFree:
                 if s.live is self and allowed(s):
                     await self.deliver(text, submitted)
             except UnclearSpeech:
-                if final and not overlap and not self.waiting:
+                if final and not overlap:
                     self.notice("I heard conflicting words. Please repeat that request.")
             except Exception:
                 if final:

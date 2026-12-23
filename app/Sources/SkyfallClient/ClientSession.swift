@@ -991,6 +991,14 @@ public final class ClientSession {
     /// Called on the main queue for every captured screen frame.
     public func noteScreenFrame(at date: Date = Date()) {
         lastScreenFrameAt = date
+        recentFrames = recentFrames.suffix(63) + [date]
+    }
+    private var recentFrames: [Date] = []
+
+    /// Pictures a second over the last two seconds, counted, not configured.
+    /// macOS sends one only when something on the screen changed: 0 is a still screen.
+    public func screenRate(now: Date = Date()) -> Int {
+        Int((Double(recentFrames.filter { (0..<2).contains(now.timeIntervalSince($0)) }.count) / 2).rounded(.up))
     }
 
     func heldFrames(_ why: SecureFieldMask.Hold?, since: Double) {
