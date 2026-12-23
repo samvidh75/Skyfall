@@ -41,6 +41,8 @@ Closing and switching tabs, opening and quitting apps, scrolling, sound, windows
 | “Take a screenshot” | Saves it where your screenshots go. It is not sent anywhere |
 | “Force quit Spotify” | Always asks first, because unsaved work is lost |
 
+Two to four of these in one breath run in order: “Lower the sound and close the tab”. If one fails, the rest is not done.
+
 Deleting is never treated as closing: “Delete this file” goes to the planner, which asks first.
 
 If a wording is new, the model works out which command you mean. With Memory and Learning on, Skyfall remembers it once it worked, and the next time needs no model. Closing something has to work twice. Say “No, not that” right after a wrong action to forget the wording. “Reset learning” forgets all of them.

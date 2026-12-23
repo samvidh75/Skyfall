@@ -1,0 +1,38 @@
+# Skyfall, Freefall and Skydive
+
+Written 2026-12-23. **No benchmark here shows that Skyfall beats either one.** Neither app was run next to it: that needs a Mac, a Freefall install and a paid ChatGPT plan. Skyfall’s numbers come from a simulated Mac with a stand-in model ([BENCHMARKS.md](BENCHMARKS.md)). The columns about the other two come from public write-ups, listed below, some of which disagree.
+
+| | Skyfall | Freefall | Skydive | Better on paper |
+|---|---|---|---|---|
+| Price | Free app, your own key; free keys work within their limits | Free app, your own key or a local model | Pro or Business Premium plan, from about $100 a month | Skyfall, Freefall |
+| Acts on any app from what it sees | Yes, one screenshot at a time | Yes, one screenshot at a time | Yes, from a live video of the screen | **Skydive** |
+| Speed of long tasks | Limited by the model you choose; not measured on a Mac | Same design | OpenAI claims over 10× its earlier agent | **Skydive** |
+| Everyday commands | Without a model call: 2.5 ms median in the simulator, after speech recognition | Unknown | Goes through the plan’s weekly allowance | Skyfall |
+| Rate limits | Waits, tells you, and answers | Unknown | Weekly allowance; a few hours of use can exhaust it | Skyfall for light use |
+| Hinglish and misheard names | Built in; 69% of wordings never seen before | Unknown | Unknown | Not known |
+| Learns your wordings | Yes, on your Mac | Unknown | Unknown | Not known |
+| Research with checked citations | Yes; not yet tried on the live web | Unknown | ChatGPT has mature research tools | **Skydive** |
+| Unknown games | Told how to learn the rules; never measured | Unknown | Faster loop, so likely better | **Skydive** |
+| Local models | Yes | Yes | No | Skyfall, Freefall |
+| Asks before sending or deleting | Yes | Has confirmation controls | Yes, plus a published safety evaluation | **Skydive** (evidence) |
+| Tested by many people | No | Thousands of GitHub stars | Launched product | **Both others** |
+| Installs for anyone | Needs signing by you | Homebrew | In the ChatGPT app | **Both others** |
+
+## Where Skyfall can really win
+
+A free key, short commands and Indian English. The everyday commands need no model, so they are fast, private and never hit a limit.
+
+## Where it does not
+
+Long visual tasks. A single picture every second or more cannot match a live video model, and no code in this repository changes that.
+
+## What would settle it
+
+1. Install all three on one Mac.
+2. Say the same 50 requests to each: 20 everyday, 10 websites, 10 app tasks, 5 research, 5 games.
+3. Record success, time to the first action, wrong actions and cost.
+
+## Sources
+
+- Freefall: [overview](https://osrepos.com/repo/walidboulanouar-freefall.md), [model choice and Demo](https://magica.com/news/freefall-open-source-mac-agent-model-choice)
+- Skydive: [plans and limits](https://www.digitalapplied.com/blog/openai-skydive-mac-computer-control-plans-limits), [usage](https://www.pcworld.com/article/3313128/), [launch](https://magica.com/news/openai-december-14-livestream-skydive)

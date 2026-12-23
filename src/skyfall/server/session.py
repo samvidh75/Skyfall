@@ -18,7 +18,7 @@ from io import BytesIO
 from PIL import Image
 
 from .. import draw, instant, reason, research, workflows, projects
-from ..spoken import core as spoken_core, lesson as spoken_lesson, nearly, understand
+from ..spoken import core as spoken_core, lesson as spoken_lesson, nearly, understand, several as spoken_several
 from ..providers import limits
 from ..providers.base import ProviderError, blip_delay, next_step
 from ..app_notes import AppNotes
@@ -347,6 +347,7 @@ class Session:
         self.project_job = None
         self.project_jobs = set()
         self.audit_job = None
+        self.several_job = None  # several everyday commands said in one breath
         # Tasks whose last run ended on a question to the user (public #1164):
         # MCP reports them as needing input, not completed.
         self.asked = set()
@@ -1560,6 +1561,13 @@ class Session:
                 return
             if not said.control:
                 text = said.text
+        elif (user and self.owner and self.mode == "background" and (mode or "background") == "background" and not _routed
+                and not self.target_app and not self.stopping and not self.guard_tripped()
+                and key is None and provider is None and decider is None and resolve_platform(self.platform) == "macos"
+                and not routines.match(self.routines, text) and (parts := spoken_several(text, self.wordings))
+                and (self.several_job is None or self.several_job.done())):
+            self.several_job = asyncio.create_task(self.run_several(parts))
+            return
         if (user and self.owner and self.mode == "background" and (mode or "background") == "background" and not _routed
                 and not self.target_app and not self.local and not self.stopping and not self.guard_tripped()
                 and key is None and provider is None and decider is None and not routines.match(self.routines, text)
@@ -2424,6 +2432,24 @@ class Session:
         del self.conversation[:-10]
         await self.emit("conversation.remember",request=text[:200])
 
+    async def run_several(self, parts):
+        """Everyday commands in the order they were said. Each waits for the
+        one before; when one fails, the rest is not done."""
+        for i, part in enumerate(parts):
+            before = set(self.native_pending)
+            job = self.job
+            await self.start(part, user=True)
+            waits = [t for t in self.native_pending - before if not t.done()]
+            moving = self.job if self.job is not job and self.job and not self.job.done() else None
+            if waits or moving:
+                await asyncio.wait([*waits, *([moving] if moving else [])], timeout=40)
+            failed = any(not t.done() or t.cancelled() or t.exception() or t.result() is False for t in waits) or bool(moving and not moving.done())
+            if self.stopping:
+                return
+            if failed and i + 1 < len(parts):
+                await self.emit("answer.preview", text=f"“{part[:60]}” didn’t work, so I didn’t do the rest.")
+                return
+
     async def do_research(self, text, topic):
         """Search widely, then one cited verdict: a short answer and a report
         (research.py). What was read never reaches the planner or a tool."""
@@ -3285,6 +3311,8 @@ class Session:
             cancelled.extend(t for t in self.project_jobs if not t.done())
             if self.audit_job and not self.audit_job.done():
                 cancelled.append(self.audit_job)
+            if self.several_job and not self.several_job.done() and self.several_job != asyncio.current_task():
+                cancelled.append(self.several_job)
             for read in cancelled:
                 read.cancel()
             tools = []

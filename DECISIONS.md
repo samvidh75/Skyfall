@@ -4,6 +4,7 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | “Open Netflix and close this tab” is not run as two quick commands. | After the first step, “this tab” is another one. |
 | 2026-12-23 | No “Did you mean…?” question for speech that almost matches a command. | Tried and measured: it would have rescued 4 of 82 misses and interrupted ordinary talk 3 times. |
 | 2026-12-23 | Games are played move by move from a new picture each time. No claim about fast games. | One look takes a second or more with a free key. Skyfall says when a game is too fast. |
 | 2026-12-23 | Research shows a number only when a cited source contains it, and never claims high confidence about a share price. | A made-up figure about money is the worst failure here. |
