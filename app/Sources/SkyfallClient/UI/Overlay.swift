@@ -78,14 +78,14 @@ struct OverlayRootView: View {
                     for d in pose.trail {
                         let p = local(d.point)
                         ctx.fill(Path(ellipseIn: CGRect(x: p.x - d.size / 2, y: p.y - d.size / 2, width: d.size, height: d.size)),
-                                 with: .color(Theme.Palette.canopy.opacity(d.alpha)))
+                                 with: .color(Theme.Palette.pointerBlue.opacity(d.alpha)))
                     }
                 }
                 .allowsHitTesting(false)
             }
             if let r = model.ripple {
                 let k = max(0, (pose.time - r.time) / 0.6)
-                Circle().stroke(Theme.Palette.canopy, lineWidth: 2)
+                Circle().stroke(Theme.Palette.pointerBlue, lineWidth: 2)
                     .frame(width: 26, height: 26)
                     .scaleEffect(0.4 + 1.2 * k)
                     .opacity(max(0, 0.7 * (1 - k)))
@@ -95,9 +95,9 @@ struct OverlayRootView: View {
             if model.visible && onThisScreen {
                 BuddyView(state: model.state, micLevel: model.micLevel, time: pose.time, breath: pose.breath,
                           burst: model.burstStart.map { pose.time - $0 })
-                    .scaleEffect(pose.scale, anchor: UnitPoint(x: 16 / 28, y: 16 / 28))
-                    .rotationEffect(.degrees(pose.tilt), anchor: UnitPoint(x: 16 / 28, y: 16 / 28))
-                    .position(x: tip.x - 3 + 14 + pose.shake, y: tip.y - 3 + 14)
+                    .scaleEffect(pose.scale, anchor: UnitPoint(x: 0.5, y: 0.5))
+                    .rotationEffect(.degrees(pose.tilt), anchor: UnitPoint(x: 0.5, y: 0.5))
+                    .position(x: tip.x + pose.shake, y: tip.y)
                     .allowsHitTesting(false)
                 if let b = model.bubble {
                     let flip = center.x + 24 + 240 > size.width

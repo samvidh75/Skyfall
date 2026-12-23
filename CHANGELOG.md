@@ -1,6 +1,8 @@
 # Release history
 
-## Unreleased
+## 1.0.1
+
+Apple silicon DMG with bundled runtime. The blue dot is centered on each action target. The practice demo is available as a GIF and MP4.
 
 Fixed after the first test on a real Mac:
 

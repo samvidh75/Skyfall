@@ -1,35 +1,55 @@
 <p align="center">
-  <img src="docs/assets/skyfall.png" alt="Skyfall logo" width="128" height="128">
+  <img src="docs/assets/skyfall.png" alt="Skyfall logo" width="104" height="104">
 </p>
 
-<h1 align="center">Skyfall 1.0</h1>
-<p align="center"><strong>Control your Mac by voice or text. Ask questions about what’s on screen.</strong></p>
+<h1 align="center">Skyfall</h1>
+<p align="center"><strong>An open-source alternative to OpenAI Skydive for macOS.</strong><br>
+Tell Skyfall what you need. Follow the blue dot as it works on your screen.</p>
+
 <p align="center">
-  <a href="docs/SETUP.md"><strong>Build on macOS</strong></a> ·
-  <a href="docs/GUIDE.md">User guide</a> ·
-  <a href="SECURITY.md">Privacy</a> ·
+  <a href="https://github.com/samvidh75/Skyfall/raw/v1.0.1/docs/assets/Skyfall-demo.mp4"><img src="docs/assets/skyfall.gif" width="640" alt="Skyfall practice demo. The blue dot selects the search field, types Jev and finds Jev Lindqvist."></a><br>
+  <sub>Built-in practice demo · <a href="https://github.com/samvidh75/Skyfall/raw/v1.0.1/docs/assets/Skyfall-demo.mp4">Download the full practice demo (MP4)</a></sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/samvidh75/Skyfall/releases/download/v1.0.1/Skyfall-macOS.dmg"><img src="https://img.shields.io/badge/Download_Skyfall_for_Mac-1.0.1-155DFB?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download Skyfall 1.0.1 for Mac (DMG)"></a><br>
+  <sub>Apple silicon · macOS 14 or later · Ad-hoc signed, not notarized</sub>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> · <a href="docs/GUIDE.md">User guide</a> ·
+  <a href="SECURITY.md">Privacy</a> · <a href="docs/SETUP.md">Build from source</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-Skyfall is an open-source AI assistant that lives in your Mac’s menu bar. Switch Chrome tabs, control volume, or open apps with local commands in English or Hinglish. Connect a model such as Gemini for screen questions and web research.
+Skyfall is a voice and screen agent that lives in your Mac’s menu bar. Speak or type in English or Hinglish to switch Chrome tabs, open apps, or ask about the window in front of you. Choose OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter or a local model through Ollama. Screen questions need a vision-capable model.
+
+## Install
+
+1. [Download Skyfall-macOS.dmg](https://github.com/samvidh75/Skyfall/releases/download/v1.0.1/Skyfall-macOS.dmg) and [SHA256SUMS](https://github.com/samvidh75/Skyfall/releases/download/v1.0.1/SHA256SUMS) to Downloads. Verify them in Terminal with `cd ~/Downloads && shasum -a 256 -c SHA256SUMS`. Continue only if Skyfall-macOS.dmg passes.
+2. Open the disk image, drag **Skyfall** to **Applications**, then open it from there. The app includes its Python runtime.
+3. This build has no Apple Developer ID or notarization. If macOS blocks the first launch, review [Apple’s first-open guidance](https://support.apple.com/en-us/102445). Only if you trust this download, use **System Settings → Privacy & Security → Open Anyway**. Your Mac may request permissions again after an update.
+
+<details>
+<summary>Download, verify and open the disk image in Terminal</summary>
+
+```sh
+(cd "$(mktemp -d)" && curl -fL -o Skyfall-macOS.dmg https://github.com/samvidh75/Skyfall/releases/download/v1.0.1/Skyfall-macOS.dmg && echo '8af4e2877aba091b7fc2dc606b31694d5cb7bb07762978609104f5d578ff3bd7  Skyfall-macOS.dmg' | shasum -a 256 -c - && open Skyfall-macOS.dmg)
+```
+
+Drag Skyfall to Applications and follow the first-open instructions above.
+
+</details>
+
+## Try Skyfall without an API key
+
+Choose **Demo** during setup, then **Show me** on the practice screen. The sample directory runs inside Skyfall and leaves your apps untouched. The animation above uses rendered stages of that exercise.
+
+To use your own apps, choose a provider under **Settings → Models**. For voice input, download a speech model under **Settings → Voice**. Review [what gets shared](SECURITY.md) before enabling computer use. Once allowed, Skyfall can take actions including sending and deleting without another prompt.
 
 > “Switch to the Canva tab and calculate 29 times 31.”
 
 With Canva open in Chrome and browser control enabled, try that in **Background** mode. Check that the Canva tab becomes active and the answer is **899**.
-
-## Try Skyfall without an API key
-
-**Apple silicon · macOS 14+ · Build from source**
-
-You’ll need Swift 6, Xcode command line tools, Python 3.13, Git and OpenSSL. The latest changes are on `main`. The [1.0 source archive](https://github.com/samvidh75/Skyfall/releases/tag/v1.0.0) is older. There’s no prebuilt installer.
-
-1. Follow the [Mac setup guide](docs/SETUP.md) to build, sign and open Skyfall.
-2. Choose **Demo** during setup. On the practice screen, click **Show me** to watch Skyfall search a sample directory without touching your apps.
-3. To try your own commands, choose a provider in **Settings → Models** and review [what gets shared](SECURITY.md). For voice input, finish downloading a speech model in **Settings → Voice**.
-
-<p align="center">
-  <img src="docs/assets/practice.png" width="540" alt="Skyfall practice directory with a Show me button and a five-step dry run that clicked nothing">
-</p>
 
 ## Try it on your Mac
 
