@@ -14,9 +14,11 @@ struct AppClose {
     private var menu: ChromeMenuClose? = nil
     private var strip: (ChromeTabs, ChromeTabs.Tab, Bool)? = nil  // without Automation: the tab, and whether to only show it
     private var named: (NamedChromeTab, NSRunningApplication, String, Bool)? = nil
+    private var several: ([NamedChromeTab], NSRunningApplication, String)? = nil
     private(set) var closesVisibleTab = false
-    var available: Bool { strip != nil || named != nil || menu != nil || tab != nil || !targets.isEmpty }
+    var available: Bool { several != nil || strip != nil || named != nil || menu != nil || tab != nil || !targets.isEmpty }
     var summary: String {
+        if let several { return "Close \(several.0.count) Chrome tabs: " + several.0.map(\.host).joined(separator: ", ") }
         if menu != nil { return "Close the Chrome tab in front" }
         if let strip { return "Close Chrome tab “" + String(strip.1.name.prefix(80)) + "”" }
         if let named { return "Close Chrome tab “" + named.0.display + "”" }
@@ -92,6 +94,23 @@ struct AppClose {
                 failure = "Please name the tab you want me to close."
                 return
             }
+        }
+        if action == "namedTabs", names.count == 1 {
+            targets = []
+            guard let browser = NSRunningApplication.runningApplications(withBundleIdentifier:"com.google.Chrome").first,
+                  let rows = NamedChromeTab.read() else {
+                failure = "I couldn’t read Chrome’s tabs, so I closed none. Check Chrome and Automation access."
+                return
+            }
+            let matches = NamedChromeTab.all(names[0], in: rows)
+            guard (1...10).contains(matches.count) else {
+                failure = matches.isEmpty ? "No matching web tab in normal Chrome windows." :
+                    "I found " + String(matches.count) + " matching tabs. That is too many to close at once."
+                return
+            }
+            several = (matches, browser, names[0])
+            failure = ""
+            return
         }
         if (action == "namedTab" || action == "focusTab"), names.count == 1 {
             targets = []
@@ -182,6 +201,21 @@ struct AppClose {
     }
 
     @MainActor func perform(verified: () -> Void = {}) async -> String {
+        if let several {
+            var closed = 0
+            for tab in several.0 {
+                if Task.isCancelled { break }
+                var done = false
+                _ = await tab.apply(in:several.1, query:several.2, focus:false, among:several.0) { done = true }
+                if done { closed += 1 }
+            }
+            let label = several.2.prefix(1).uppercased() + several.2.dropFirst()
+            if closed == several.0.count {
+                verified()
+                return closed == 1 ? "Closed the " + label + " tab." : "Closed \(closed) " + label + " tabs."
+            }
+            return "Closed \(closed) of \(several.0.count) " + label + " tabs. Check Chrome for the rest."
+        }
         if let strip { return await strip.0.perform(strip.1, focus:strip.2, verified:verified) }
         if let named { return await named.0.apply(in:named.1, query:named.2, focus:named.3, requireSelected:closesVisibleTab, verified:verified) }
         if let menu { return await menu.close(verified:verified) }
@@ -404,6 +438,14 @@ struct NamedChromeTab: Equatable {
         return [host,title].contains { (" " + Self.words($0) + " ").contains(" " + key + " ") }
     }
 
+    /// Every tab of the site the user named. A page that only mentions the name,
+    /// such as a search for it, counts only when no tab is on the site itself.
+    static func all(_ query: String, in rows: [Self]) -> [Self] {
+        let found = rows.filter { $0.matches(query) }
+        let site = found.filter { (" " + words($0.host) + " ").contains(" " + words(query) + " ") }
+        return site.isEmpty ? found : site
+    }
+
     // Match the foreground page by its product name, never by words in a
     // search result. Keep explicit app/window requests on the app route.
     static func heardAdobe(_ query: String) -> Bool {
@@ -610,9 +652,9 @@ struct NamedChromeTab: Equatable {
         return Self.visibleMatch(title:title,url:url,window:window,document:document)
     }
 
-    @MainActor func apply(in browser: NSRunningApplication, query: String, focus: Bool, requireSelected: Bool = false, verified: () -> Void = {}) async -> String {
+    @MainActor func apply(in browser: NSRunningApplication, query: String, focus: Bool, requireSelected: Bool = false, among: [Self] = [], verified: () -> Void = {}) async -> String {
         guard !browser.isTerminated, let numeric = Int32(id),
-              focus || (requireSelected && browser.isActive && (query == "current" ? canCloseCurrent : matchesVisibleName(query))) || (!requireSelected && Self.read()?.filter({ $0.matches(query) }) == [self]) else {
+              focus || (requireSelected && browser.isActive && (query == "current" ? canCloseCurrent : matchesVisibleName(query))) || (!requireSelected && (among.contains(self) ? Self.read()?.contains(self) == true : Self.read()?.filter({ $0.matches(query) }) == [self])) else {
             return "That tab changed or disappeared. I left Chrome alone."
         }
         let event = NSAppleEventDescriptor(eventClass:AEEventClass(kASAppleScriptSuite),eventID:AEEventID(kASSubroutineEvent),targetDescriptor:nil,returnID:AEReturnID(kAutoGenerateReturnID),transactionID:AETransactionID(kAnyTransactionID))

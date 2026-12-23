@@ -1102,7 +1102,7 @@ public final class ClientSession {
         let count = names.components(separatedBy: "\n").count
         let directQuit = QuitPreference.allows(action:action, names:count,
             complete:request.targets.count == count && request.failure.isEmpty)
-        if action == "namedTab" || action == "focusTab" || request.closesVisibleTab || directQuit || !config.confirmations {
+        if ["namedTab", "namedTabs", "focusTab"].contains(action) || request.closesVisibleTab || directQuit || !config.confirmations {
             Task { @MainActor [weak self] in
                 guard let self, self.config.ownerToken != nil, self.brainVerified,
                       self.config.mode == .background, self.config.targetApp == nil,
@@ -1141,7 +1141,7 @@ public final class ClientSession {
             guard config.ownerToken != nil, brainVerified, config.mode == .background,
                   config.targetApp == nil, !stopped, let data = try? env.payload([String:String].self),
                   let names = data["names"], let action = data["action"] else { return }
-            withChrome(needed: ["namedTab", "focusTab", "tab"].contains(action)) { [weak self] in
+            withChrome(needed: ["namedTab", "namedTabs", "focusTab", "tab"].contains(action)) { [weak self] in
                 self?.closeApps(names: names, action: action, receipt: data["id"])
             }
         case EventType.systemControl:

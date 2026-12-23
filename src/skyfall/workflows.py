@@ -421,6 +421,9 @@ VISUAL_REFERENCE = re.compile(
     r"\b(?:what(?:'s| is| are) (?:currently )?(?:visible|displayed|selected|open) (?:here|right now)|"
     r"(?:this|these|those|that|the visible) (?:dialogue|modal|dropdown|checkbox|toolbar|sidebar|workspace|canvas|layer|heading|logo|color|colour|diagram|screenshot|result|section|highlight|notification|error message|alert|prompt|shape|circle|rectangle|symbol|drawing|screen|popup)s?|"
     r"on (?:my |the |this )?(?:screen|display|monitor)|in front of me|what (?:am i|are we) looking at"
+    r"|what (?:(?:app|application|website|site|page|file|document|video|song|game) )?am i (?:currently |even )?(?:doing|working on|using|watching|reading|playing|writing|editing|seeing)"
+    r"(?=\W*$| (?:now|right now|here|wrong|at the moment|currently)\b)"
+    r"|(?:this|that) (?:repository|repo|article|pull request)s?"
     r"|(?:this|these|that|those|visible|highlighted|selected) (?:app|application|tool|editor|popup|pop-up|picture|photo|button|menu|icon|warning|message|form|slide|table|graph|design|layout|dashboard|code|control|option|box|panel|field|banner|notification|error|chart|dialog|image|page|website|spreadsheet|document|window|text)s?"
     r"|this (?:video|clip|scene|thumbnail|link|product|map|animation|post|comment|profile)s?"
     r"|(?:in|on|from) (?:the|this) (?:video|clip|picture|photo|image|page|website)(?! (?:game|industry|call|editor|editing))"
@@ -465,8 +468,19 @@ GAME_HINT = (
 def observe_only(text):
     q = clean(text)
     return bool(needs_desktop(q) and re.match(
-        r"^(?:what|which|why|how|who|where|when|is|are|does|do|did|can you see|tell me|explain|read|summari[sz]e|describe|identify|check|analy[sz]e|compare|see|look at|inspect|help me understand|walk me through)\b",q,re.I)
+        r"^(?:what|which|why|how|who|where|when|is|are|does|do|did|can you see|tell me|explain|read|summari[sz]e|describe|identify|check|analy[sz]e|compare|see|look at|inspect|research|help me understand|walk me through)\b",q,re.I)
         and not re.search(r"(?:\b(?:and|then|also|afterwards)\b|[,;.!?])\s+(?:please |then |also )*(?:open|launch|close|type|edit|click|change|write|send|draft|create|fix|fill|press|save|search|download|export|move|reply|delete|post|upload|run)\b",q,re.I))
+
+
+ACTS = re.compile(
+    r"^(?:(?:can|could|will|would) you |please |now |just )*"
+    r"(?:(?:give|hand|show) (?!me\b|us\b)|(?:send|type|paste|put|write|enter|submit|copy|move|drag|click|press|tap|select|open|close|"
+    r"delete|remove|rename|save|export|upload|download|post|reply|forward|share|attach|insert|add|fill|run|start|stop|play|pause|quit)\b)", re.I)
+
+
+def acts(text):
+    """The user wants something done, so reading the screen aloud is no answer."""
+    return bool(ACTS.match(clean(text)))
 
 
 def finance_page_request(text):
@@ -855,8 +869,15 @@ def tab_operation(text):
             return None
         if label := named_tab_close("close " + target):
             return "focusTab",label
+    if m := re.fullmatch(r"(close|shut|dismiss) (?:both|all)(?: of)? (?:(?:the|my) )?(.+?) tabs((?: (?:in|on) (?:google )?chrome)?(?:,? please)?)", q):
+        if label := named_tab_close(f"{m[1]} the {m[2]} tab"):
+            return "namedTabs",label
     if label := named_tab_close(text):
         return "namedTab",label
+
+
+ALL_OF_THEM = re.compile(r"(?:(?:yes|yeah|ok|okay|close|shut)[, ]+)*(?:both|all|both of them|all of them|all of those|both of those|both tabs|all tabs|them both|them all"
+                         r"|(?:both|all)(?: of)?(?: (?:the|my|these|those))?(?: (?P<name>[\w .'-]{2,40}?))? tabs)(?:,? please)?", re.I)
 
 
 def named_tab_close(text):

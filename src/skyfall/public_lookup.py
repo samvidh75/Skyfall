@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 import httpx
 from .types import Message
 
-PRIVATE = re.compile(r"@|[/\\:=]|[\w-]{26,}|\d{7,}|\b(?:my|mine|our|your|passwords?|credentials?|private|confidential|screen|inbox|e-?mail|clipboard|addresses?|account|phone|medical|diagnosis|token|keys?|otp|pin|documents?|files?|portfolio|holdings|bank account|contacts?|calendar|chats?|saved|previous|buy|sell|trade|delete|post|send|type|click|open|launch|draft|calculate|upload|download|install|execute|run|then|instead|except|unless|never|not|don.t)\b",re.I)
+PRIVATE = re.compile(r"@|[/\\:=]|[\w-]{26,}|\d{7,}|\bam i\b|\b(?:my|mine|our|your|passwords?|credentials?|private|confidential|screen|inbox|e-?mail|clipboard|addresses?|account|phone|medical|diagnosis|token|keys?|otp|pin|documents?|files?|portfolio|holdings|bank account|contacts?|calendar|chats?|saved|previous|buy|sell|trade|delete|post|send|type|click|open|launch|draft|calculate|upload|download|install|execute|run|then|instead|except|unless|never|not|don.t)\b",re.I)
 LEAD = re.compile(r"^(?:(?:tell me|show me|give me|find out|check|what(?: is| are|'s)|how much is|the|latest|live|current|today's|right now) +)+",re.I)
 FRESH = re.compile(r"\b(?:weather|temperature (?:in|at)|forecast (?:in|for)|news|headlines|stock prices?|stock quote|share prices?|price of|exchange rate|trading at|current|latest|today|tonight|right now|this week|live score|who won|recent updates?|as of now)\b",re.I)
 

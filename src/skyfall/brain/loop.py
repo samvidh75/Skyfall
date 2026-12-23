@@ -178,6 +178,21 @@ def sends_keys(cmd: Command) -> bool:
     return cmd.verb == "hold" and cmd.args.get("key") != "mouse"
 
 
+def plain_answer(reply: str) -> str:
+    """The words of a screen answer that did not follow the `say "..."` form.
+    Empty when the reply holds a command, which must never be read out."""
+    from ..commands import VERBS
+
+    lines = [line.strip(" \t`") for line in reply.splitlines()]
+    words = " ".join(line for line in lines if line)
+    words = re.sub(r"^say\b[\s:]*", "", words, flags=re.I)
+    first = [re.split(r"[\s:(]", line, maxsplit=1)[0].lower() for line in lines if line]
+    if any(verb in VERBS and verb != "say" for verb in first):
+        return ""
+    words = words.replace("\\", " ").replace('"', "'").strip(" '")
+    return words[:600] if re.search(r"\w\s+\w", words) else ""
+
+
 @dataclass
 class BrainConfig:
     max_turns: int = 6
@@ -2126,6 +2141,16 @@ class Brain:
                     )
                 else:
                     handle(parser.flush(), self.clock.now(), line_start)
+                    if n_cmds == 0 and self.cfg.guide and getattr(self, "answer_only", False):
+                        words = plain_answer("".join(text_parts))
+                        if words:
+                            # An answer without its `say "..."`. Asking again
+                            # would only cost the user another ten seconds.
+                            if trace := getattr(self, "visual_trace", None):
+                                trace("Screen answer came as plain words; used as it is")
+                            rejected = False
+                            once = ahead.AheadParser(width=frame.width, height=frame.height, space=self.space, elements=None)
+                            handle(once.feed(f'say "{words}"\n'), self.clock.now(), line_start)
                     if not (rejected or done_queued):
                         self._later = parser.later
             queue.put_nowait(None)

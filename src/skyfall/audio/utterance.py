@@ -35,12 +35,19 @@ def heard_speech(pcm: bytes, rate: int) -> bool:
 _TAGS = re.compile(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[♪♫]+")
 
 
+_FILLER = re.compile(r"(?<=\w)[, ]+(?:uh|um|uhm|erm)\b(?![- ]*(?:huh|oh|uh)\b)[,.]?(?= +\w)", re.I)
+_CHROME = re.compile(r"^(?!.*\bbride\b)((?:please )?open [\w .]{2,40}?) (?:and|in|on|an|n) (?:groom|grome|crome|krome|chrom)(?=[.!?]*$)", re.I)
+
+
 def clean_transcript(text: str) -> str:
     """The spoken words only; "" when the transcript holds nothing but noise tags."""
     words = _TAGS.sub(" ", text or "")
     if not any(unicodedata.category(ch)[0] in "LN" for ch in words):
         return ""
-    return " ".join(words.split())
+    # Fillers carry nothing, and split a request that is otherwise clear.
+    words = " ".join(_FILLER.sub(" ", words).split())
+    # "Open Netflix in Chrome" is often heard as "and Groom".
+    return _CHROME.sub(r"\1 in Chrome", words)
 
 
 def _norm(text: str) -> str:

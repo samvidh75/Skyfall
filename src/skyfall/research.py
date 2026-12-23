@@ -141,6 +141,8 @@ def ask(text: str) -> Ask | None:
                 subject = re.sub(r"^(?:the|about) ", "", m["s"].strip(" .,"), flags=re.I)
                 if re.fullmatch(r"it|that|they|them|the (?:stock|company)", subject, re.I) and earlier:
                     return Ask(earlier, True)
+                if re.match(r"(?:this|these)\b", subject, re.I):
+                    return None  # what is on the screen, not a name to search for
                 if _NOBODY.match(subject) or not public_lookup.public(subject):
                     return None
                 sure = bool(earlier) or bool(re.search(r"\b(?:stocks?|shares?|share price|invest\w*)\b", part, re.I))

@@ -382,6 +382,7 @@ class Session:
         self.after_live = None  # (until, request): goes on once Live can see
         self.reel = Reel()
         self.last_work = None  # (when, request): what "continue" goes on with
+        self.tabs_left = None  # (until, name) after a tab name that matched several: "both of them"
         self.shot_at = None  # when a screenshot was last asked for: "open it"
         self.memory_epoch = 0
         self.answer_sequence = 0
@@ -658,7 +659,7 @@ class Session:
             result = await self.request(key, kind, 35, id=key, **data)
             status = "timeout" if result is None else "verified" if result else "unverified"
             operation = {"focusTab":"focus", "frontTab":"current-tab", "frontApp":"current-app",
-                         "frontItem":"current-item", "frontWindow":"current-window", "namedTab":"named-tab",
+                         "frontItem":"current-item", "frontWindow":"current-window", "namedTab":"named-tab", "namedTabs":"named-tabs",
                          "quit":"quit","visibleClose":"visible-close"}.get(data.get("action"),"other")
             log(f"Native result {kind} {status} elapsed_ms={round((time.monotonic()-start)*1000)} operation={operation} queue_ms={round((start-queued)*1000)}")
             if result is None and not self.stopping and self.live is live:
@@ -1988,7 +1989,13 @@ class Session:
                     if action == "list":
                         await self.emit("browser.inspect", action="tabs", field="0")
                     else:
+                        self.tabs_left = None
                         job = await self.native_action("apps.close", action=action, names=label)
+                        if action == "namedTab" and job is not None:
+                            def unclosed(done, label=label):
+                                if not done.cancelled() and done.exception() is None and done.result() is False:
+                                    self.tabs_left = (self.clock.now() + 60, label)
+                            job.add_done_callback(unclosed)
                         if job is not None and handsfree.panel_reads.get() is None:
                             if self.eyes is not None and self.eyes.ready:
                                 self.queue_read(self.tab_by_look, job, action, label, cloud=True)
@@ -2737,12 +2744,18 @@ class Session:
                 r"(?:please )?(?:continue|carry on|keep going|resume|finish it)(?: please)?", line)):
             self.last_work = (now, self.unfinished, None)
             return "continue"
+        if (self.tabs_left and now < self.tabs_left[0] and (m := workflows.ALL_OF_THEM.fullmatch(line))
+                and (not m["name"] or m["name"] == self.tabs_left[1])):
+            return "tabs"
         if self.shot_at is not None and now - self.shot_at < 120 and SHOW_IT.fullmatch(line):
             return "shot"
         return None
 
     async def answer_expected(self, kind, text):
         line = workflows.clean(text).strip(" .!?")
+        if kind == "tabs":
+            (_, label), self.tabs_left = self.tabs_left, None
+            return await self.native_action("apps.close", action="namedTabs", names=label)
         if kind == "shot":
             return await self.native_action("system.control", action="show_screenshot", value="")
         if kind == "continue":
@@ -3033,7 +3046,8 @@ class Session:
             try:
                 options = {}
                 if isinstance(response,reason.Route):
-                    options = {"_observe":True} if response.kind == "screen" else {"_approach":response.value}
+                    options = ({"_observe":True} if response.kind == "screen" and not workflows.acts(text)
+                               else {"_approach":response.value})
                 return await self.start(text, user=True, _routed=True, **options)
             except Exception:
                 await self.emit("answer.preview", text="I couldn’t start the desktop task. Check the active task and retry.")

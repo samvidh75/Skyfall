@@ -186,6 +186,12 @@ class Desktop:
             return True
         if action in ("frontWindow", "frontItem"):
             return bool(self.docs.pop(self.front, 0))
+        if action == "namedTabs":
+            key = f" {words(names[0])} "
+            kept = [t for t in self.tabs if key not in f" {words(t[1])} "]
+            closed, self.tabs = len(kept) < len(self.tabs), kept
+            self.selected = min(self.selected, max(0, len(kept) - 1))
+            return closed
         if action in ("namedTab", "focusTab", "tab"):
             key = " " + words(names[0]) + " "
             found = [i for i, t in enumerate(self.tabs)

@@ -112,6 +112,15 @@ import Testing
     #expect(ChromeCloseTarget.script(host:"netflix.com",approved:"changed") == nil)
 }
 
+@Test func bothOfThemMeansTheTabsOfThatSite() {
+    let one = NamedChromeTab(id:"1",title:"Netflix",url:"https://www.netflix.com/browse")
+    let two = NamedChromeTab(id:"2",title:"Home",url:"https://www.netflix.com/")
+    let search = NamedChromeTab(id:"3",title:"netflix - Google Search",url:"https://www.google.com/search?q=netflix")
+    #expect(NamedChromeTab.all("netflix",in:[one,search,two]) == [one,two])
+    #expect(NamedChromeTab.all("netflix",in:[search]) == [search])
+    #expect(NamedChromeTab.all("github",in:[one,search,two]).isEmpty)
+}
+
 @Test func streamDecodesPCMAndSkipsMetadata() throws {
     #expect(try GeminiSpeech.streamPCM("data: {}") == nil)
     let line = #"data: {"candidates":[{"content":{"parts":[{"inlineData":{"data":"AQIDBA=="}}]}}]}"#
