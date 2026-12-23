@@ -28,12 +28,12 @@ These scores are the author’s judgement, from 0 to 10. They are **not measurem
 | Speed of long tasks | 15 | 5 | 9 | OpenAI reports about 2 minutes instead of 11 for its earlier agent. Skyfall can now plan across several screens in one reply (3 model calls became 1 in a [stand-in test](BENCHMARKS.md)), untried with a real model |
 | Proven reliability | 15 | 3 | 7 | Skyfall has no users yet. Skydive is a launched product with early reviews |
 | Short everyday commands | 10 | 8 | 7 | Skyfall needs no model for them, but misses 31% of wordings it has not seen |
-| Safety | 10 | 7 | 8 | Both ask before sending or deleting. Only OpenAI published test results |
+| Safety | 10 | 8 | 8 | Both ask before sending or deleting. OpenAI published results for prohibited actions, but none for prompt injection. Skyfall stops or asks about all 29 of its own [hijack cases](SECURITY.md) |
 | Price and openness | 10 | 9 | 4 | Free and open source, against a paid plan |
 | Research | 5 | 6 | 9 | Skyfall’s verdicts are untried with a real model |
 | Privacy | 5 | 6 | 6 | Skyfall keeps short commands local, but pictures go to your model provider. OpenAI says it does not store the screen |
 | Easy to install | 5 | 3 | 9 | Skyfall is not signed |
-| **Weighted total** | **100** | **5.4** | **7.5** | |
+| **Weighted total** | **100** | **5.5** | **7.5** | |
 
 Left out because nothing is known about Skydive: Hinglish, learning your wordings, and learning an app from its manual. Skyfall has all three.
 

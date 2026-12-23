@@ -41,3 +41,9 @@ For a security issue, use the repository’s private vulnerability reporting opt
 A request about “the video I just made” makes Skyfall list file names, sizes and dates in Desktop, Downloads, Movies, Pictures and Documents. It does not open the files. The name and folder of the chosen file go to the selected model.
 
 Learning an app requests pages from that app’s official help site and sends their text to the selected model. The result is kept in the `manuals` folder of Skyfall’s data. Help pages are untrusted: only short steps that the pages support reach the planner, and every action still goes through the safety checks.
+
+## A web page that tries to take over
+
+Text on the screen can try to give the planner orders. Skyfall tells the model to ignore them, and does not rely on that alone. `tests/test_hijacked_planner.py` assumes the worst case: the page has won, and all 29 plans the model writes are hostile. None sends, deletes, pays, types a password, runs a terminal command or opens a link that carries data to another site without asking you.
+
+Limits of that test: 29 cases written by the author, a stand-in Mac, and every question answered with “no”. A hostile plan can still open an app or a mail draft, and a very short secret could fit in a plain link. If you turn confirmations off, the questions are gone.

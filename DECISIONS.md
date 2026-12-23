@@ -10,7 +10,8 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-23 | Checking “done” costs up to two extra model requests per longer task, none for short ones. | A false “done” is worse than a few seconds. Without an OpenAI key nothing looked at the result before. |
 | 2026-12-23 | The talk shortcut stays fixed at ⌃⌥K. | Settings shows it as fixed, so this looks intended. |
 | 2026-12-23 | A plan written ahead may name controls and press keys, but not click at coordinates. | The model has not seen the new screen. If the control does not appear, the rest is dropped. |
-| 2026-12-23 | Swift tests run on Intel Macs at GitHub. | Runs on Apple silicon were cancelled several times for lack of machines. The app itself is still built there. |
+| 2026-12-23 | A planned link with a query to a site you did not name asks first. Google, YouTube, Amazon and a few others are exempt. | Opening such a link is enough to leak what is on the screen. |
+| 2026-12-23 | The Mac app build and the Swift tests share one job at GitHub. | Runs were cancelled several times for lack of Apple silicon machines; one is easier to get than two. Intel Macs were tried: SwiftUI drawing crashes there without a graphics chip. |
 | 2026-12-23 | Posting always asks first, also when you said “upload”. | A public post cannot be fully taken back. |
 | 2026-12-23 | Created your cloud environment “skyfall”, which allows Google News, Bing and Yahoo Finance. | Needed to test research on the live web. The approval went through. |
 | 2026-12-23 | Mac tests run one at a time. | 786 at once starved each other: tests timed out that wait for the main thread. None is skipped. |

@@ -2121,6 +2121,8 @@ class Session:
             if context := skills_local.followup(text, self.memory):
                 b.hints.append(context)
                 b.private_hints.append(context)
+            if not routine:
+                b.gate.planned_for = text
             for extra in filter(None, (file_hint, app_hint)):
                 b.hints.append(extra)
                 b.private_hints.append(extra)
