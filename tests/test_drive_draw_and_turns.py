@@ -133,15 +133,15 @@ def test_the_app_session_gives_the_brain_the_modes_turn_limit(mode, cfg, turns):
 def test_the_repeat_detector_still_stops_a_ten_turn_run_at_turn_three():
     brain, provider, backend, _ = _live("click 746 519\n", max_turns=DRIVE_MAX_TURNS)
     result = asyncio.run(brain.run("open the video"))
-    assert result.status == "stuck" and result.turns == 3
-    assert len(provider.calls) == 3 and _clicks(backend) == 2
+    assert result.status == "unverified" and result.turns == 3
+    assert len(provider.calls) == 3 and _clicks(backend) == 1  # delivered once, never sent twice
 
 
 def test_a_run_that_keeps_changing_the_screen_stops_at_ten_turns():
     brain, _, backend, _ = _live("click 900 700\n", max_turns=DRIVE_MAX_TURNS)
     _screen_moves_after_each_action(brain)
     result = asyncio.run(brain.run("finish the setup wizard"))
-    assert result.status == "max_turns" and result.turns == 10 and _clicks(backend) == 10
+    assert result.status == "max_turns" and result.turns == 10 and _clicks(backend) == 9  # an unnamed place is held back once
 
 
 def test_esc_twice_stops_a_ten_turn_run():

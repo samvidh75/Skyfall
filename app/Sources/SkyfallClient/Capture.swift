@@ -35,7 +35,9 @@ public struct CapturedFrame: Sendable {
 
 public struct CaptureOptions: Sendable {
     public var maxFPS: Double = 4
-    public var maxEdge: Int = 1280
+    /// Small interface text stays readable at this size, and the models scale
+    /// anything larger down themselves.
+    public var maxEdge: Int = 1568
     public var jpegQuality: Double = 0.7
     /// Send at least one frame this often even when nothing changed (s).
     public var heartbeat: Double = 1.0

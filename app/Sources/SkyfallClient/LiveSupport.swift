@@ -10,7 +10,7 @@ extension AXNode: ContextNode {}
 /// "the second result") against these before it pays for a grounding model.
 public enum AXSearch {
     static let roles: Set<String> = AXNode.textRoles.union(AXNode.pressRoles).union([
-        "AXStaticText", "AXCell", "AXRow", "AXImage", "AXLink", "AXDisclosureTriangle",
+        "AXStaticText", "AXCell", "AXRow", "AXImage", "AXLink", "AXDisclosureTriangle", "AXSlider", "AXIncrementor",
     ])
 
     /// The app AX may read. With a target set, only that target: the process
@@ -57,6 +57,7 @@ public enum AXSearch {
         let root = AXNode.application(pid: a.processIdentifier)
         var out: [(AXNode, AXElementInfo)] = []
         let windows = root.allWindows
+        CoveredPage.refresh(a.processIdentifier, windows: windows)
         // Open menus, popovers, sheets and dialogs are walked first, so the
         // node and element caps never cut them for controls behind them.
         // Only this app's tree: the same root, the same secure-field rule.
@@ -80,7 +81,7 @@ public enum AXSearch {
             let role = n.role, subrole = n.subrole
             if isSecure(role: role, subrole: subrole) { continue }  // and nothing under it
             let layer = ElementContext.layer(role: role, subrole: subrole) ?? inherited
-            let title = n.title, label = n.label
+            let label = n.label, title = closing(n, role: role, subrole: subrole, name: n.title.isEmpty ? label : n.title) ?? n.title
             let included = mediaOnly ? ["AXWebArea", "AXSlider", "AXButton"].contains(role) : roles.contains(role)
             if included, let f = n.frame, f.width > 1, f.height > 1,
                let p0 = m.toShot(f.minX, f.minY), let p1 = m.toShot(min(f.maxX, m.display.x + m.display.widthPt - 0.5),
@@ -109,6 +110,17 @@ public enum AXSearch {
             }
         }
         return (a.localizedName, out)
+    }
+
+    /// What a close button closes, in its name. Apps call every one of them
+    /// "Close" or nothing, and a planner that cannot tell a tab from the
+    /// window closes the user's window.
+    static func closing(_ n: AXNode, role: String, subrole: String, name: String) -> String? {
+        guard role == "AXButton" else { return nil }
+        if subrole == "AXCloseButton" { return "Close window" }
+        guard name.lowercased().hasPrefix("close"), let tab = n.parent, tab.role == "AXRadioButton" || tab.subrole == "AXTabButton" else { return nil }
+        let title = tab.title.isEmpty ? tab.label : tab.title
+        return "Close tab: " + (title.isEmpty ? "untitled" : String(title.prefix(80)))
     }
 
     /// The app's open menus, popovers, sheets and dialogs, found cheaply

@@ -3,6 +3,9 @@
 ## Not released yet
 
 - **Works behind you.** Bossmouse clicks, types and looks in the window it works in, also in another app or full-screen space. Your pointer, your keys and your screen stay yours. (New, still being tried on real apps.)
+- **Works in a Chrome window that is completely covered.** It reads the page, presses, types, scrolls, picks from drop-downs and sets sliders and tick boxes there, and your own window stays in front. A page that was first opened while covered cannot be read until Chrome has shown it once, or was reopened with one button.
+- **What it types for you is never written to a log**, only its length. (From Freefall, MIT.)
+- A scroll that moves nothing is reported as that, not as done.
 - **Understands the request first.** Any request that is not a plain command is read once by the model, with the conversation, and becomes a few fixed steps. Wording is no longer matched.
 - **No “Clicked” without proof.** After a press it compares the screen before and after. If it cannot see the result, it says so.
 - **Keeps listening while it works.** A correction replaces the running task, a question is answered alongside it, and anything else is done next. Nothing expires.

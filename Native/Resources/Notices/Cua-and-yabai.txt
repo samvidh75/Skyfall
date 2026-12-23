@@ -1,7 +1,10 @@
 ## Cua Driver
 
 `app/Sources/SkyfallClient/SkyLight.swift` and the background part of `EventPoster.swift` follow the method and the
-event fields of Cua Driver (https://github.com/trycua/cua, `libs/cua-driver`), written again in Swift.
+event fields of Cua Driver (https://github.com/trycua/cua, `libs/cua-driver`), written again in Swift. So does
+`app/Sources/SkyfallClient/CoveredPage.swift`, which reads and scrolls a page behind another window,
+how `ControlValue.swift` chooses from a drop-down behind another window,
+and the part of `SecureFieldMask.swift` that asks Chrome for the controls of its pages.
 
     MIT License
 

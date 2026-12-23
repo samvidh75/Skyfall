@@ -26,11 +26,12 @@ import Testing
         return e
     }
 
-    @Test func anApprovedBackgroundOpenComesToTheFront() {
-        for (approved, front) in [(false, false), (true, true)] {
+    @Test func inBackgroundOnlyShowMeBringsAnAppForward() {
+        for (asked, front) in [(nil, false), (false, false), (true, true)] as [(Bool?, Bool)] {
             let opens = Opens()
             let e = executor(.background, opens: opens)
-            e.realClicks = approved
+            e.realClicks = true
+            if let asked { e.showNextOpen(asked) }
             #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
             #expect(opens.calls.count == 1 && opens.calls[0].1 == front)
         }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import asyncio
+from contextlib import suppress
 import time
 from typing import AsyncIterator, Collection, Sequence
 
@@ -110,7 +111,10 @@ def _drop_thinking_for_retry(payload: dict, exc: ProviderError) -> bool:
 
 # The small models Bossmouse may use in place of a rate-limited one.
 LITE = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
+# Asked only when both small ones are limited: slower, with a limit of its own.
+LAST_STAND_IN = "gemini-2.5-flash"
 SHORT_WAIT_S = 20.0
+RACE_S = 2.6  # a planner turn without a word for this long is asked of the sister model too
 
 
 class GeminiProvider:
@@ -157,8 +161,10 @@ class GeminiProvider:
             return None
         if self.model not in LITE and not self.used_up_today() and self.ready_in() <= SHORT_WAIT_S:
             return None
-        for model in LITE:
+        for model in (*LITE, LAST_STAND_IN):
             other = GeminiProvider(model, self._key, self.base_url)
+            if model == LAST_STAND_IN and not self.used_up_today():
+                break  # a limit per minute ends sooner than this model is worth
             if model != self.model and model not in skip and not other.ready_in():
                 return other
         return None
@@ -235,6 +241,63 @@ class GeminiProvider:
                 if wait > 4:
                     raise
                 await asyncio.sleep(max(.75 if index else .15,wait))
+
+    async def planned(self, messages, *, images=(), max_tokens=800):
+        """One planner turn. The small models usually answer in one or two
+        seconds and now and then in ten: after RACE_S without a word, or on a
+        busy error before one, the sister model gets the same turn too, and
+        whichever speaks first is used. Nothing has run before the first word."""
+        other = LITE[1 - LITE.index(self.model)] if self.model in LITE else ""
+        backup = GeminiProvider(other, self._key, self.base_url) if other else None
+        if backup is None or self.base_url != "https://generativelanguage.googleapis.com/v1beta":
+            async for piece in self.stream(messages, images=images, max_tokens=max_tokens):
+                yield piece
+            return
+
+        def begin(adapter):
+            it = adapter.stream(messages, images=images, max_tokens=max_tokens)
+            return asyncio.ensure_future(anext(it)), it, adapter
+
+        runs, failed = [begin(self)], None
+        try:
+            while True:
+                waiting = [r[0] for r in runs]
+                done, _ = await asyncio.wait(waiting, timeout=RACE_S if backup else None, return_when=asyncio.FIRST_COMPLETED)
+                for run in [r for r in runs if r[0] in done]:
+                    try:
+                        piece = run[0].result()
+                    except StopAsyncIteration:
+                        runs.remove(run)
+                        continue
+                    except ProviderError as exc:
+                        # A limit or a bad key is for the caller, who knows
+                        # how long to wait. The sister's own trouble is not.
+                        if run[2] is self and exc.status in (400, 401, 403, 429):
+                            raise
+                        runs.remove(run)
+                        failed = exc if run[2] is self or failed is None else failed
+                        continue
+                    self.timing, self.served_by = run[2].timing, run[2].model
+                    yield piece
+                    async for piece in run[1]:
+                        yield piece
+                    return
+                if backup and not backup.ready_in():
+                    runs.append(begin(backup))
+                    backup = None
+                elif not runs:
+                    if failed:
+                        raise failed
+                    return
+                else:
+                    backup = None
+        finally:
+            for task, it, _ in runs:
+                task.cancel()
+                with suppress(BaseException):
+                    await task
+                with suppress(Exception):
+                    await it.aclose()
 
     _search_resume = 0.0
 

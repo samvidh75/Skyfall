@@ -41,6 +41,8 @@ class ExecResult:
     opened_app: str | None = None
     # What an `open` opened, as the client reports it: app | folder | url | draft.
     opened_kind: str | None = None
+    # How it was delivered and to what kind of control, for the log: "ax-value slider".
+    how: str = ""
 
 
 class Executor:

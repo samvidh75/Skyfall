@@ -165,7 +165,7 @@ def test_empty_saved_memory_does_not_turn_learning_off(monkeypatch):
     assert asyncio.run(go()) == (True, True)
 
 
-@pytest.mark.parametrize("consent, words", [(True, "comes to the front"), (False, "stays behind the window in front")])
+@pytest.mark.parametrize("consent, words", [(True, "real mouse allowed. An app or page you open stays behind"), (False, "stays behind the window in front")])
 def test_the_planner_knows_whether_apps_come_forward(monkeypatch, consent, words):
     brain_host.as_brain_host(monkeypatch, "macos")
 

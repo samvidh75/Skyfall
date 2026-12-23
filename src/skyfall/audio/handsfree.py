@@ -158,11 +158,25 @@ UNFINISHED = re.compile(
     r"first|after that|next|uh|um|like|is|are)[,.… ]*$|[,…]$|\.\.\.$", re.I)
 
 
+# Words that go on with what was just said and are no request of their own:
+# "open YouTube" ... "in Safari", "draft an email" ... "I mean a message".
+CARRY = 4.0  # seconds after the last word in which they belong to it
+CARRIES_ON = re.compile(
+    r"^(?:(?:and|but) )?(?:in|on|at|for|with|from|to|of|about|into|by|using|called|named|which|who|whose|where|because|so that|"
+    r"the (?:one|first|second|third|last|other)|not the|but not|only the|as well|too|"
+    r"(?:no |sorry |wait |oh )*(?:i mean|i meant|sorry|rather|or rather|make (?:that|it)))\b", re.I)
+# Doing these a second time would do harm or do it twice.
+ONCE = re.compile(r"\b(?:close|quit|delete|remove|send|post|submit|publish|buy|pay|order|book|type|write|paste|reply|undo|redo|next|previous|skip|"
+                  r"duplicate|add|empty|discard|save|upload|download|call|text|message)\b", re.I)
+
+
 class HandsFree:
     backend = SimpleNamespace(name="local:stream")
 
     def __init__(self, s):
         self.unsure_t = -1e9
+        self.times = {}  # when each finished turn began and ended
+        self.said = None  # (words, when they ended): what may still go on after a pause
         self.missed = None  # (time, words) that were heard and not understood
         self.s = s
         self.reply_active = False
@@ -447,6 +461,10 @@ class HandsFree:
     def submit(self, final, preview=False):
         if final:
             self.queue = deque(item for item in self.queue if item[2])
+            now = time.monotonic()
+            while len(self.times) > 8:
+                self.times.pop(next(iter(self.times)))
+            self.times[self.turn] = (now - len(self.parts) * 0.02, now - self.quiet * 0.02)
         if len(self.queue) >= 8:
             if final:
                 self.notice("Live is catching up. Repeat the last command.")
@@ -490,6 +508,25 @@ class HandsFree:
         await s.emit("answer.preview", text="Next: " + text[:80])
         if not self.dispatcher or self.dispatcher.done():
             self.dispatcher = asyncio.create_task(self.drain())
+
+    def going_on(self, text, began):
+        """The whole request when `text`, begun at `began`, goes on with the
+        one before: people stop in the middle of a sentence for longer than
+        any pause that ends it. None when it is a request of its own, or when
+        what was asked first has been done and must not happen twice."""
+        if not self.said or not -0.5 <= began - self.said[1] <= CARRY:
+            return None
+        before = self.said[0]
+        if is_stop(before) or is_stop(text) or not (CARRIES_ON.match(text) or UNFINISHED.search(before)):
+            return None
+        if ONCE.search(before) and not UNFINISHED.search(before):
+            brain = getattr(self.s, "planning", None)
+            if not self.s.turn_busy() or getattr(brain, "_acted", True):
+                return None
+        before = before.rstrip(" .,!?…")
+        if re.match(r"I\b", text):
+            return before + ", " + text
+        return before + " " + text[:1].lower() + text[1:]
 
     async def aside(self, text, submitted):
         """Words said while a task runs: a change to it, something that can be
@@ -579,6 +616,13 @@ class HandsFree:
                 text = clean_transcript(text)
                 if not text:
                     continue
+                began, ended = self.times.pop(turn, (submitted, submitted))
+                if whole := self.going_on(text, began):
+                    raw = s.spoken_words = text = whole
+                    if s.turn_busy():
+                        await s.stop(notify=False)
+                    self.pending.clear()
+                self.said = (text, ended)
                 # An everyday command in any wording is for Bossmouse.
                 wrong = getattr(s, "called_wrong", lambda _: False)(text)
                 everyday = None if manual.learn_request(text) or replacement(text) or _LATE.search(text) or PLAY.match(text) else spoken.understand(text, getattr(s, "wordings", None))

@@ -185,8 +185,17 @@ struct ChromeTabs {
         return tab.selected || (!tab.name.isEmpty && front.title.hasPrefix(tab.name))
     }
 
-    /// Bring the tab to the front, and look whether it is there.
+    /// Select the tab, and look whether it is. While the user works in another
+    /// app Chrome stays behind it: their screen does not change.
     @MainActor func show(_ tab: Tab) async -> Bool {
+        if !browser.isActive {
+            if !tab.selected, !tab.node.perform(kAXPressAction) { return false }
+            for _ in 0..<15 {
+                if tab.selected { return true }
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+            return false
+        }
         if tab.window.attr(kAXMinimizedAttribute) as? Bool == true { tab.window.set(kAXMinimizedAttribute, kCFBooleanFalse) }
         tab.window.perform(kAXRaiseAction)
         if !tab.selected, !tab.node.perform(kAXPressAction) { return false }
@@ -288,13 +297,13 @@ struct ChromeTabs {
     @MainActor static func seek(_ amount: Int, from: SeekFrom = .now) async -> SystemControls.Outcome {
         guard let chrome = Self() else { return .init(done: false, say: "Play a video in Chrome first.") }
         // Chrome describes a page to other apps only once it is asked to.
-        let asked = (chrome.app.attr("AXManualAccessibility") as? Bool) != true && chrome.app.set("AXManualAccessibility", kCFBooleanTrue)
-        defer { if asked { _ = chrome.app.set("AXManualAccessibility", kCFBooleanFalse) } }
+        SecureFieldMask.enableManualAccessibility(pid: chrome.app.pid)
         var windows = [chrome.front].compactMap { $0 }
         windows += chrome.app.allWindows.filter { w in !windows.contains { CFEqual($0.element, w.element) } }
         windows = windows.filter { !ChromeMenuClose.isPrivate($0.title) }
         var found = windows.lazy.compactMap(seekBar).first
-        for _ in 0..<15 where found == nil {
+        // The first time Chrome takes a little over two seconds to describe its page.
+        for _ in 0..<35 where found == nil {
             try? await Task.sleep(for: .milliseconds(120))
             found = windows.lazy.compactMap(seekBar).first
         }

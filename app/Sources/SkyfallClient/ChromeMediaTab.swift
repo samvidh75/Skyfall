@@ -217,7 +217,7 @@ public enum ChromeMediaTab {
         return status
     }
 
-    static func selectionScript(_ value: String) -> String? {
+    static func selectionScript(_ value: String, forward: Bool = true) -> String? {
         let expression: String
         switch value {
         case "next": expression = "(currentIndex mod totalTabs) + 1"
@@ -240,7 +240,7 @@ public enum ChromeMediaTab {
                 if targetIndex > totalTabs then return "missing"
                 set targetID to id of tab targetIndex of w
                 set active tab index of w to targetIndex
-                activate
+                \(forward ? "activate" : "")
                 if (id of active tab of front window) is not targetID then return "unverified"
                 return targetIndex as text
             end tell
@@ -249,7 +249,8 @@ public enum ChromeMediaTab {
     }
 
     static func selectTab(_ value: String) -> String {
-        guard Thread.isMainThread, let source = selectionScript(value), syncBrowser() else {
+        guard Thread.isMainThread, let source = selectionScript(
+            value, forward: NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle), syncBrowser() else {
             return "Open a normal Chrome window first."
         }
         guard ChromePermission.shared.allowed() else {

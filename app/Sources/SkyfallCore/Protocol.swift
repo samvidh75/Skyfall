@@ -354,6 +354,23 @@ public struct AXResult: Codable, Equatable, Sendable {
 /// `ax.elements`: the target app's numbered element table, pushed after the
 /// frame it was read for. `unchanged: true` (no `elements`) says table
 /// `table` still holds for frame `frame_seq`.
+/// One line of text read from the picture on this Mac: canvases and drawn
+/// apps list no controls, but their words are on the screen.
+public struct SeenText: Codable, Equatable, Sendable {
+    public var s: String
+    public var x: Int
+    public var y: Int
+    public var w: Int
+    public var h: Int
+    public init(s: String, x: Int, y: Int, w: Int, h: Int) {
+        self.s = s
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+    }
+}
+
 public struct AXElements: Codable, Equatable, Sendable {
     public var table: String
     public var frame_seq: UInt32
@@ -361,7 +378,16 @@ public struct AXElements: Codable, Equatable, Sendable {
     public var elements: [AXElementInfo]?
     public var truncated: Bool?
     public var unchanged: Bool?
-    public init(table: String, frameSeq: UInt32, frame: [Int], elements: [AXElementInfo]?, truncated: Bool? = nil, unchanged: Bool? = nil) {
+    /// Text read in this same picture; nil when it was not read.
+    public var text: [SeenText]?
+    /// The app does not draw while it is behind: the picture is old, the elements are not.
+    public var frozen: Bool?
+    public var blank: Bool?
+    public init(table: String, frameSeq: UInt32, frame: [Int], elements: [AXElementInfo]?, truncated: Bool? = nil, unchanged: Bool? = nil,
+                text: [SeenText]? = nil, frozen: Bool? = nil, blank: Bool? = nil) {
+        self.text = text
+        self.frozen = frozen
+        self.blank = blank
         self.table = table
         frame_seq = frameSeq
         self.frame = frame

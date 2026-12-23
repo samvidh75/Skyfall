@@ -104,6 +104,10 @@ def stale(cmd, frame, latest, now):
         return True
     if frame.jpeg == latest.jpeg:
         return False
+    if latest.meta.get("changed_rect") is not None:
+        # This client knows what changed in each picture since and checks the
+        # target itself. Pixels alone would refuse every click on a video.
+        return False
     x, y = point["x"], point["y"]
     u, v = cmd.args.get("x2", x), cmd.args.get("y2", y)
     box = (min(x, u) - 8, min(y, v) - 8, max(x, u) + 9, max(y, v) + 9)
@@ -441,6 +445,8 @@ class WireSink(Executor):
         )
         result = ExecResult(cmd, posted_t=s.clock.now(), posted_client_t=client_t)
         observed = reply.get("observed")
+        seen = observed if isinstance(observed, dict) else {}
+        result.how = " ".join(str(v)[:24] for v in (seen.get("via"), seen.get("role"), seen.get("shows")) if v)
         if cmd.verb == "open" and isinstance(observed, dict) and observed.get("open") in OPEN_KINDS:
             result.opened_kind = observed["open"]
             status = observed.get("chrome_status")
@@ -468,6 +474,9 @@ RECOVERY_HINTS = {
     "task inside the shared app, or tell the user with say what you need them to share.",
     "password_field": "that is a password field, and Bossmouse never types into one. Ask the user with say to type it "
     "themselves, then stop.",
+    "option_not_chosen": "that menu does not show such an option. Use an option's exact name, or press the menu and pick from what it lists.",
+    "mac_locked": "the Mac is locked, so nothing can be done or seen. Tell the user with say to unlock it, then stop.",
+    "slider_not_set": "that slider takes no number. Drag its handle, or press it and use the arrow keys.",
     "element_disabled": "that element is disabled right now. Look at the screenshot for what must happen first.",
     "off_target_element": "that element is not in the app you are working in, or another window covers it. "
     "Use the elements listed this turn.",
@@ -668,6 +677,13 @@ class SessionBrain(Brain):
             # The repeat guard skipped it, or a stop landed while it was gated
             # and it was never sent: the stop or interrupt already in force
             # decides what happens next.
+            return
+        if timing.extra.get("closes_other"):
+            # Nothing was sent. The rest of the turn, its `done` too, counted
+            # on it; the next turn knows why (its feedback) and may go on.
+            self._done_summary = None
+            self._refused_turn = True
+            self.interrupt("command rejected")
             return
         error = timing.extra.get("error")
         if error and (cmd.verb in draw.ALL_DRAW_VERBS or cmd.verb in READS_ITS_FRAME):

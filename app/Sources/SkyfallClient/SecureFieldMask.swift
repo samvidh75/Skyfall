@@ -1,4 +1,6 @@
+import os
 import AppKit
+import os
 import ApplicationServices
 import Carbon
 import Foundation
@@ -34,7 +36,11 @@ import SkyfallCore
 /// check of that page alone (`checkPage`, in the background, cached clean
 /// for `pageTTL`) finds no password field in it.
 public final class SecureFieldMask: @unchecked Sendable {
-    public static let shared = SecureFieldMask()
+    public static let shared: SecureFieldMask = {
+        let mask = SecureFieldMask()
+        mask.isLocked = { ScreenLock.isOn }
+        return mask
+    }()
 
     /// What to do with one frame.
     public enum Verdict: Equatable, Sendable {
@@ -48,6 +54,7 @@ public final class SecureFieldMask: @unchecked Sendable {
         case noAccess = "frame held: Accessibility is off, so password fields cannot be hidden"
         case webFieldUnknown = "frame held: the focused field in a web page could not be checked"
         case webPageTooLarge = "frame held: the web page is too large to check for password fields"
+        case locked = "frame held: the Mac is locked"
         case webPageHidden = "frame held: the web page shows no content to Accessibility"
 
         /// What the overlay says: "a password field" only when one is focused.
@@ -58,6 +65,7 @@ public final class SecureFieldMask: @unchecked Sendable {
             case .focusedUnknown: return "Bossmouse can't check the focused field for a password. Click into the app to continue."
             case .webFieldUnknown: return "Bossmouse can't check this page for password fields. Click into the page to continue."
             case .webPageTooLarge: return "This page is too large to check for password fields. Click into a field to continue."
+            case .locked: return "Your Mac is locked. Unlock it to continue."
             case .webPageHidden: return "Bossmouse can't see this page's content, so it can't check it for password fields."
             }
         }
@@ -93,7 +101,10 @@ public final class SecureFieldMask: @unchecked Sendable {
     private var pageChecking = Set<Int>()
     private var trust: (at: Double, ok: Bool)?
 
+    var isLocked: () -> Bool = { false }
+
     public func verdict(_ scope: Scope) -> Verdict {
+        if isLocked() { return .hold(.locked) }
         guard isTrusted() else { return .hold(.noAccess) }
         var out: [CGRect]
         var webPage: Int?
@@ -820,6 +831,7 @@ public final class SecureFieldMask: @unchecked Sendable {
     enum FlagOutcome: Equatable {
         case flipped  // it was off and this app turned it on: ours to set back
         case alreadyOn  // another assistive app, or the user: not ours to turn off
+        case refused  // Chrome says no, yet builds its pages' trees soon after: ours to set back, asked again later
         case failed  // the set failed: asked again later
     }
 
@@ -834,7 +846,11 @@ public final class SecureFieldMask: @unchecked Sendable {
         /// Turned on by this app: set back when capture stops and when the app quits.
         var flipped: [ProcessIdentity] = []
         /// A process whose set failed is asked again after this many seconds.
-        static let retryAfter = 2.0
+        /// Longer than the two quiet seconds Chrome waits for: asking again
+        /// sooner starts them over, and its pages are never listed.
+        static let retryAfter = 5.0
+        /// When each process was asked first.
+        var began: [ProcessIdentity: Double] = [:]
 
         func due(_ id: ProcessIdentity, now: Double) -> Bool {
             guard !asked.contains(id) else { return false }
@@ -843,11 +859,17 @@ public final class SecureFieldMask: @unchecked Sendable {
 
         /// Record an answer. True when the flipped list changed.
         mutating func record(_ id: ProcessIdentity, _ outcome: FlagOutcome, now: Double) -> Bool {
+            if began[id] == nil { began[id] = now }
             switch outcome {
+            case .refused:
+                failedAt[id] = now
+                guard !flipped.contains(id) else { return false }
+                flipped.append(id)
+                return true
             case .flipped, .alreadyOn:
                 asked.insert(id)
                 failedAt[id] = nil
-                guard outcome == .flipped else { return false }
+                guard outcome == .flipped, !flipped.contains(id) else { return false }
                 flipped.append(id)
                 return true
             case .failed:
@@ -901,7 +923,11 @@ public final class SecureFieldMask: @unchecked Sendable {
     /// memory and CPU while on, so the value is read first, set only when off,
     /// and set back afterwards (`restoreManualAccessibility`). Once per
     /// process, or again after `ManualLedger.retryAfter` when the set failed.
-    /// (AXEnhancedUserInterface is never set: it changes window behaviour.)
+    /// Chrome and most browsers built on it refuse that name and take
+    /// AXEnhancedUserInterface instead, then build the page's tree once about
+    /// two seconds pass in which nobody asks again: so it is asked for once.
+    /// It is set for Chromium only: in other apps it changes how windows move.
+    /// (Method of Cua Driver, MIT, see Native/Resources/Notices/Cua-and-yabai.txt.)
     /// `force`: whatever the app (its focused page showed no content).
     static func enableManualAccessibility(pid: pid_t, force: Bool = false) {
         manualLock.lock()
@@ -915,21 +941,59 @@ public final class SecureFieldMask: @unchecked Sendable {
             guard wantsManualAccessibility(bundleID: running?.bundleIdentifier,
                                            electron: framework.map { FileManager.default.fileExists(atPath: $0.path) } ?? false)
             else {
+                // An app that is just starting has no bundle id yet: ask again.
+                guard running?.bundleIdentifier != nil else { return }
                 manual.skipped.insert(id)
                 return
             }
         }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, messagingTimeout)
-        let outcome = turnOn(app, read: { el in
+        func read(_ name: CFString) -> AXRead<Bool> {
             var current: CFTypeRef?
-            let err = AXUIElementCopyAttributeValue(el, manualAccessibility, &current)
+            let err = AXUIElementCopyAttributeValue(app, name, &current)
             return AXRead(err, current as? Bool)
-        }, set: { AXUIElementSetAttributeValue($0, manualAccessibility, kCFBooleanTrue) == .success })
+        }
+        let outcome = webTree(chromium: isChromium(pid), read: read, set: { AXUIElementSetAttributeValue(app, $0, kCFBooleanTrue) == .success })
+        treeLog.notice("page list of \(pid, privacy: .public): \(String(describing: outcome), privacy: .public)")
         if manual.record(id, outcome, now: now), let file = manualStateFile {
             let list = manual.flipped
             saveQueue.async { saveFlipped(list, to: file) }  // enqueued in order; written off the lock
         }
+    }
+
+    private static let treeLog = Logger(subsystem: "ai.skyfall.desktop", category: "pages")
+
+    /// Ask, and wait until the front window lists a page: only in the first
+    /// seconds after asking, so a page without content costs nothing later.
+    public static func describePages(_ pid: pid_t) async {
+        guard isChromium(pid) else { return }
+        enableManualAccessibility(pid: pid)
+        let app = AXNode.application(pid: pid)
+        let began = manualLock.withLock { ProcessIdentity.of(pid).flatMap { manual.began[$0] } } ?? 0
+        while ProcessInfo.processInfo.systemUptime < began + 4.5 {
+            let window = app.node(kAXFocusedWindowAttribute) ?? app.allWindows.first
+            if let page = window?.first(maxNodes: 400, where: { $0.role == "AXWebArea" }), !page.children.isEmpty { return }
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+    }
+
+    /// Ask for the page's tree by the first name the app takes. Chrome can
+    /// report that it refused the second one and yet read as on: it is.
+    static func webTree(chromium: Bool, read: (CFString) -> AXRead<Bool>, set: (CFString) -> Bool) -> FlagOutcome {
+        for name in chromium ? [manualAccessibility, enhancedInterface] : [manualAccessibility] {
+            let outcome = turnOn(name, read: read, set: set)
+            if outcome != .failed { return outcome }
+            if name == enhancedInterface { if case .value(true) = read(name) { return .flipped } else { return .refused } }
+        }
+        return .failed
+    }
+
+    private static func setOff(_ pid: pid_t) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, messagingTimeout)
+        AXUIElementSetAttributeValue(app, manualAccessibility, kCFBooleanFalse)
+        if isChromium(pid) { AXUIElementSetAttributeValue(app, enhancedInterface, kCFBooleanFalse) }
     }
 
     /// Turn AXManualAccessibility back off in every process this app turned
@@ -942,9 +1006,7 @@ public final class SecureFieldMask: @unchecked Sendable {
     public static func restoreManualAccessibility() {
         manualLock.lock()
         for id in manual.flipped where ProcessIdentity.stillBound(id, current: ProcessIdentity.of(id.pid)) {
-            let app = AXUIElementCreateApplication(id.pid)
-            AXUIElementSetMessagingTimeout(app, messagingTimeout)
-            AXUIElementSetAttributeValue(app, manualAccessibility, kCFBooleanFalse)
+            setOff(id.pid)
         }
         manual = ManualLedger()
         manualLock.unlock()
@@ -980,11 +1042,7 @@ public final class SecureFieldMask: @unchecked Sendable {
     /// then forgotten.
     public static func restoreAfterCrash() {
         guard let file = manualStateFile else { return }
-        restoreAfterCrash(file: file, current: { ProcessIdentity.of($0) }, setOff: { pid in
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, messagingTimeout)
-            AXUIElementSetAttributeValue(app, manualAccessibility, kCFBooleanFalse)
-        })
+        restoreAfterCrash(file: file, current: { ProcessIdentity.of($0) }, setOff: { setOff($0) })
     }
 
     static func restoreAfterCrash(file: URL, current: (pid_t) -> ProcessIdentity?, setOff: (pid_t) -> Void) {
@@ -995,6 +1053,7 @@ public final class SecureFieldMask: @unchecked Sendable {
     }
 
     static let manualAccessibility = "AXManualAccessibility" as CFString
+    static let enhancedInterface = "AXEnhancedUserInterface" as CFString
 }
 
 /// Runs one focused-element probe at a time on its own queue and waits at

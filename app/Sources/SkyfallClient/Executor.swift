@@ -334,12 +334,17 @@ public final class Executor {
     /// Marks the time this executor acts, so nothing it posts can approve
     /// the confirmation pill.
     var injected = InjectedInput.shared
+    /// The running app sets it (ClientSession): behind the lock screen nothing is posted.
+    var isLocked: () -> Bool = { false }
 
     public func execute(_ cmd: Command, mapping: Mapping?) -> ExecOutcome {
         injected.begin()
         defer { injected.end() }
         let selection = selectedAll
         selectedAll = nil
+        if mode != .dryRun, mode != .guide, !cmd.isGuideSafe, isLocked() {
+            return ExecOutcome(ok: false, error: "mac_locked", via: "none")
+        }
         // Guide never acts: refused before planning, so nothing is posted or held.
         if mode == .guide && !cmd.isGuideSafe {
             return ExecOutcome(ok: false, error: Self.guideRefusal, via: "none")
@@ -552,6 +557,15 @@ public final class Executor {
             if let out = axPress(keys[0], app: app, planned: planned) { return out }
         default:
             break
+        }
+
+        // A page Chrome does not draw does not take the wheel either.
+        if case .scroll(_, _, let dx, let dy) = cmd, let p = cursor, poster is CGEventPoster, ChromeDraw.frozen(pid) {
+            let t = clock.now()
+            if CoveredPage.scroll(pid, at: p, dx: dx, dy: dy, points: Double(max(abs(dx), abs(dy)))) {
+                return ExecOutcome(ok: true, via: "ax-scroll", postedAt: t, planned: planned, cursor: cursor)
+            }
+            return fail("nothing scrolled: there is no more in that direction, or that part does not scroll")
         }
 
         // Fallback: events to the process; the real pointer stays put.
@@ -837,6 +851,12 @@ public final class Executor {
     /// Returns an error string or nil. Replaceable in tests.
     public var performOpen: (OpenTarget, Bool) -> String? = { target, activate in
         let ws = NSWorkspace.shared
+        // A browser without a window, or an app that starts, comes forward by
+        // itself with its first window: then the user's app is put back.
+        let keeper = activate ? nil : FrontKeeper()
+        let stay: @Sendable (NSRunningApplication?) -> Void = { app in
+            if let app { keeper?.keep(whileActingOn: app.processIdentifier, for: 4) }
+        }
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.activates = activate
         let done = DispatchSemaphore(value: 0)
@@ -845,20 +865,27 @@ public final class Executor {
         case .link(let url, let browser):
             if let chrome = browser ?? ws.urlForApplication(toOpen: url),
                Bundle(url: chrome)?.bundleIdentifier == "com.google.Chrome", ChromeMediaTab.open(url,show:activate) { return nil }
+            stay(ws.urlForApplication(toOpen: url).flatMap { Bundle(url: browser ?? $0)?.bundleIdentifier }
+                .flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first })
+            if ChromeDraw.isBrowser(browser ?? ws.urlForApplication(toOpen: url)) { cfg.arguments = [ChromeDraw.option] }  // read only by a fresh start
             if let browser {
                 ws.open([url], withApplicationAt: browser, configuration: cfg) { launched, e in
+                    stay(launched)
                     failed = e != nil || launched?.isTerminated != false || (launched?.processIdentifier ?? 0) <= 0
                     done.signal()
                 }
             } else {
                 ws.open(url, configuration: cfg) { launched, e in
+                    stay(launched)
                     failed = e != nil || launched?.isTerminated != false || (launched?.processIdentifier ?? 0) <= 0
                     done.signal()
                 }
             }
         case .app(let path):
             let expected = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+            if ChromeDraw.isBrowser(expected) { cfg.arguments = [ChromeDraw.option] }
             ws.openApplication(at: expected, configuration: cfg) { launched, e in
+                stay(launched)
                 // Require a live process for this exact bundle. On a transient launch
                 // error reconcile against running processes before considering any retry.
                 let verified = launched.map { !$0.isTerminated && $0.processIdentifier > 0 &&
@@ -910,6 +937,9 @@ public final class Executor {
                         return fail("off_target_app")
                     }
                     browser = app
+                } else if let pid = workWindow?.pid, let app = NSRunningApplication(processIdentifier: pid)?.bundleURL,
+                          ChromeDraw.isBrowser(app) || NSWorkspace.shared.urlsForApplications(toOpen: url).contains(app) {
+                    browser = app  // the task works in this browser, which need not be the default one
                 }
                 target = .link(url: url, browser: browser)
             } else {
@@ -970,9 +1000,10 @@ public final class Executor {
         }
         let t = clock.now()
         let explicitBrowser = targetApp == nil && name.lowercased().hasSuffix(" in chrome")
-        // What the user asked for decides. Bringing Chrome forward swipes a
-        // full-screen app away, so a website can also open behind it.
-        let front = mode == .drive || (takeShowNextOpen() ?? (realClicks || explicitBrowser))
+        // In Background everything opens behind the user's window: they go on
+        // working there. Only "show me ..." brings it forward.
+        let asked = takeShowNextOpen()
+        let front = mode == .drive || asked == true
         if explicitBrowser, name.lowercased().hasSuffix(" in new tab in chrome"), case .link(let url, _) = target {
             // Without Automation, macOS opens the link in Chrome, which is a new tab too.
             if !ChromeMediaTab.open(url,show:front,newTab:true), let err = performOpen(target, front) { return fail(err) }
@@ -1088,6 +1119,9 @@ public final class Executor {
         func fail(_ why: String, _ detail: String? = nil) -> ExecOutcome {
             ExecOutcome(ok: false, error: why, via: "none", observed: detail.map { ["detail": $0] } ?? [:])
         }
+        if mode != .dryRun, mode != .guide, !cmd.isGuideSafe, isLocked() {
+            return ExecOutcome(ok: false, error: "mac_locked", via: "none")
+        }
         if mode == .guide && !cmd.isGuideSafe { return fail(Self.guideRefusal) }
         let pid: pid_t
         if let name = targetApp {
@@ -1153,6 +1187,42 @@ public final class Executor {
             return atCenter(.click(x: 0, y: 0, button: .left, count: 1))
         case .typeElement(_, let text):
             if refusesPasswords, node.isSecure { return fail(Self.passwordField) }
+            if ControlValue.sliders.contains(node.role), let wanted = ControlValue.number(text) {
+                let shown = ControlValue.slide(node, to: wanted) { share in
+                    guard let f = node.frame, f.width > f.height * 2, let m = mapping,
+                          let shot = m.toShot(Double(f.minX + 6 + (f.width - 12) * share), Double(f.midY)),
+                          targetApp != nil || clickReaches(CGPoint(x: f.midX, y: f.midY), pid) else { return false }
+                    return execute(.click(x: shot.x, y: shot.y, button: .left, count: 1), mapping: m).ok
+                }
+                guard let shown else { return fail("slider_not_set") }
+                return ExecOutcome(ok: true, via: "ax-value", postedAt: t, observed: node.summary.merging(["shows": String(format: "%g", shown)]) { $1 }, cursor: center)
+            }
+            if ControlValue.menus.contains(node.role) {
+                let away = workWindow.flatMap { $0.pid == pid && SkyLight.isFront(pid) != true && SecureFieldMask.isChromium(pid) ? $0 : nil }
+                let chosen = ControlValue.choose(node, text, behind: away.map { window in {
+                    guard SkyLight.focusWithoutRaise(pid: pid, window: window.id) else { return false }
+                    usleep(50_000)
+                    return true
+                } }, focused: {
+                    app.focused.map { CFEqual($0.element, node.element) } ?? false
+                }, listOpen: {
+                    ["AXMenu", "AXMenuItem"].contains(app.focused?.role ?? "") || node.children.contains { $0.role == "AXMenu" }
+                        || app.children.contains { $0.role == "AXMenu" }
+                }, type: {
+                    lastFocused = node
+                    // A page's own menu takes single keys, not a piece of text.
+                    if away != nil {
+                        return text.lowercased().allSatisfy { ch in
+                            let key = ch == " " ? "space" : String(ch)
+                            let known = ch == " " || ch.isASCII && (ch.isLetter || ch.isNumber)
+                            return execute(known ? .press(keys: [key]) : .type(text: key), mapping: mapping).ok
+                        }
+                    }
+                    return execute(.type(text: text), mapping: mapping).ok
+                }, press: { _ = execute(.press(keys: [$0]), mapping: mapping) })
+                guard chosen else { return fail("option_not_chosen", "the menu does not show that option") }
+                return ExecOutcome(ok: true, via: "ax-value", postedAt: t, observed: node.summary, cursor: center)
+            }
             if let selection {
                 var out = replaceSelection(selection, text: text, pid: pid, requested: node, planned: [])
                 if out.ok { out.cursor = center }

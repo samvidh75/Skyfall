@@ -579,9 +579,7 @@ extension AppState {
         let browser = AXNode.application(pid: pid)
         AXUIElementSetMessagingTimeout(browser.element, 1.0)
         var issue = missing
-        let enabledHere = (browser.attr("AXManualAccessibility") as? Bool) != true && browser.set("AXManualAccessibility", kCFBooleanTrue)
-        defer { if enabledHere { _ = browser.set("AXManualAccessibility", kCFBooleanFalse) } }
-        if enabledHere { try? await Task.sleep(for: .milliseconds(200)) }
+        await SecureFieldMask.describePages(pid)
         func current(editor: Bool = false) -> AXNode? {
             guard !Task.isCancelled, session === client, !client.stopped, mode == .background, sharedApp == nil, !firstLook else { return nil }
             guard let raw = browser.attr(kAXFocusedWindowAttribute),

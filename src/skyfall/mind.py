@@ -102,6 +102,30 @@ def app_of(value: str) -> str:
     return m[1].strip() if m else ""
 
 
+_NAMED = re.compile(
+    r"\b(?:in|on|inside|using|with|from|to|open)\s+(?:the\s+|my\s+)?(google chrome|chrome|safari|firefox|microsoft edge|edge|brave browser|brave|arc|finder|notes|"
+    r"mail|messages|calendar|reminders|spotify|music|photos|preview|slack|discord|whatsapp|telegram|zoom|notion|figma|obsidian|pages|numbers|keynote|"
+    r"microsoft word|microsoft excel|microsoft powerpoint|word|excel|powerpoint|visual studio code|vs code|xcode|terminal|system settings|maps|textedit)\b", re.I)
+_FULL = {"chrome": "Google Chrome", "edge": "Microsoft Edge", "brave": "Brave Browser", "word": "Microsoft Word", "excel": "Microsoft Excel",
+         "powerpoint": "Microsoft PowerPoint", "vs code": "Visual Studio Code"}
+
+
+def named_app(text: str) -> str:
+    """The one app the user's own words name: "in Chrome, …". Two or none: ""."""
+    found = {_FULL.get(m.lower(), m.title() if m.islower() else m) for m in _NAMED.findall(text)}
+    return found.pop() if len(found) == 1 else ""
+
+
+BROWSERS = frozenset(("Google Chrome", "Chrome", "Safari", "Arc", "Firefox", "Microsoft Edge", "Brave Browser", "Opera", "Vivaldi", "Dia", "Comet"))
+_WEB_THING = re.compile(r"\b(?:tabs?|web ?(?:site|page)s?|browser|url|youtube|netflix|videos?|channel|google (?:search|results?))\b", re.I)
+
+
+def browser_work(text: str, front: str) -> str:
+    """The browser, for a request about tabs, sites or videos made from another
+    app: "close the Netflix tab" said in a chat app is not about that app."""
+    return "Google Chrome" if front not in BROWSERS and _WEB_THING.search(text) else ""
+
+
 def parse(raw: str, text: str) -> tuple[Step, ...] | None:
     """The plan in a reply, or None when it is unusable. A step that is not
     valid by itself becomes work for the screen planner, never a guess."""

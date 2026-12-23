@@ -389,11 +389,11 @@ def test_the_same_actions_three_turns_running_stop_the_run():
     """#95: a click that does nothing used to be posted every turn until max_turns."""
     brain, provider, backend, _ = _live("click 746 519\n")
     result = asyncio.run(brain.run("open the video"))
-    assert result.status == "stuck" and result.turns == 3
-    assert len(provider.calls) == 3 and _clicks(backend) == 2  # the third copy never ran
+    # Delivered once: the app may have taken it, so it is never sent twice.
+    assert result.status == "unverified" and result.turns == 3 and "once" in result.summary
+    assert len(provider.calls) == 3 and _clicks(backend) == 1
     assert "click 746 519" in result.error
-    # The model was told before its third turn.
-    assert "exactly the same actions as last turn: click 746 519" in provider.calls[2]["messages"][1].content
+    assert "already delivered" in provider.calls[2]["messages"][1].content
 
 
 def test_doing_something_different_after_the_warning_continues():
@@ -402,7 +402,7 @@ def test_doing_something_different_after_the_warning_continues():
         scripts, decider=FakeDecider({"risk": 0, "step_done": 0.9}), early_done_threshold=None
     )
     result = asyncio.run(brain.run("open the video"))
-    assert result.status == "done" and result.turns == 4 and _clicks(backend) == 3
+    assert result.status == "done" and result.turns == 4 and _clicks(backend) == 2
 
 
 def test_a_repeated_line_is_skipped_but_the_rest_of_the_turn_runs():
@@ -411,9 +411,9 @@ def test_a_repeated_line_is_skipped_but_the_rest_of_the_turn_runs():
         scripts, decider=FakeDecider({"risk": 0, "step_done": 0.9}), early_done_threshold=None
     )
     result = asyncio.run(brain.run("search cats"))
-    assert result.status == "done" and _clicks(backend) == 2
+    assert result.status == "done" and _clicks(backend) == 1
     assert any(e.kind == "unicode" for e in backend.posted)
-    assert "click 746 519 (skipped: the same action already ran" in provider.calls[3]["messages"][1].content
+    assert "click 746 519 (not repeated: it was delivered before" in provider.calls[3]["messages"][1].content
 
 
 def _screen_moves_after_each_action(brain):
@@ -445,7 +445,8 @@ def test_the_same_click_that_keeps_changing_the_screen_is_not_stuck():
     brain, provider, backend, _ = _live("click 900 700\n", max_turns=5)
     _screen_moves_after_each_action(brain)
     result = asyncio.run(brain.run("finish the setup wizard"))
-    assert result.status == "max_turns" and result.turns == 5 and _clicks(backend) == 5
+    assert result.status == "max_turns" and result.turns == 5
+    assert _clicks(backend) == 4  # the first repeat is asked for once more, then each one goes through
     assert not any("exactly the same actions" in c["messages"][1].content for c in provider.calls)
 
 
@@ -466,10 +467,9 @@ def test_the_same_click_stops_once_the_screen_stops_changing():
 
     brain.executor.execute = execute
     result = asyncio.run(brain.run("finish the setup wizard"))
-    # Clicks 1-2 turn pages, click 3 changes nothing (warned), the 4th copy is skipped.
-    assert result.status == "stuck" and result.turns == 4 and _clicks(backend) == 3
-    assert "exactly the same actions as last turn: click 900 700" in provider.calls[3]["messages"][1].content
-    assert not any("exactly the same actions" in c["messages"][1].content for c in provider.calls[:3])
+    # Clicks 1-2 turn pages, click 3 changes nothing, and it is not sent again.
+    assert result.status == "unverified" and result.turns == 6 and _clicks(backend) == 3
+    assert "already delivered" in provider.calls[5]["messages"][1].content
 
 
 def test_scrolling_that_changes_nothing_is_stuck():

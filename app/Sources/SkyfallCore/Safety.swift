@@ -234,13 +234,27 @@ public struct FrameHistory: Sendable {
         let later = entries.filter { $0.seq > seq }
         guard !later.isEmpty else { return false }
         guard let p = point else { return true }
+        func hits(_ r: [Int]) -> Bool {
+            p.x + radius >= r[0] && p.x - radius <= r[0] + r[2] && p.y + radius >= r[1] && p.y - radius <= r[1] + r[3]
+        }
+        let usual = moving(before: base, where: hits)
         for e in later {
             guard let r = e.changedRect else { return true }  // unknown region: assume it changed
             if r.isEmpty { continue }  // heartbeat: nothing changed since the previous frame
             guard r.count == 4 else { return true }
-            let hit = p.x + radius >= r[0] && p.x - radius <= r[0] + r[2] && p.y + radius >= r[1] && p.y - radius <= r[1] + r[3]
-            if hit { return true }
+            if let u = usual, r[0] >= u[0] - 8, r[1] >= u[1] - 8, r[0] + r[2] <= u[2] + 8, r[1] + r[3] <= u[3] + 8 { continue }
+            if hits(r) { return true }
         }
         return false
+    }
+
+    /// The part of the picture (left, top, right, bottom) that was already in
+    /// motion around the target when it was chosen: a playing video, a
+    /// spinner. More of the same there does not mean that the target moved;
+    /// without this nothing on a playing video could ever be clicked.
+    private func moving(before base: Entry, where hits: ([Int]) -> Bool) -> [Int]? {
+        let seen = entries.filter { $0.seq <= base.seq && base.ts - $0.ts <= 2 }.compactMap(\.changedRect).filter { $0.count == 4 && hits($0) }
+        guard seen.count >= 3 else { return nil }
+        return [seen.map { $0[0] }.min()!, seen.map { $0[1] }.min()!, seen.map { $0[0] + $0[2] }.max()!, seen.map { $0[1] + $0[3] }.max()!]
     }
 }

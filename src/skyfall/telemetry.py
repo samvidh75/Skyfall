@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .clock import SessionClock
+from .typed_text import scrub, scrub_obj
 
 
 class Telemetry:
@@ -38,8 +39,8 @@ class Telemetry:
     def event(self, type_: str, **fields: Any) -> None:
         if not self._fh:
             return
-        rec = {"t": round(self.clock.now(), 4), "type": type_, **fields}
-        self._fh.write(json.dumps(rec, default=str) + "\n")
+        rec = {"t": round(self.clock.now(), 4), "type": type_, **scrub_obj(fields)}
+        self._fh.write(json.dumps(rec, default=lambda o: scrub(str(o))) + "\n")
         self._fh.flush()
 
     def close(self) -> None:

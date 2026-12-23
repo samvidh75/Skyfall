@@ -56,7 +56,10 @@ on one side and not here fails the tests.
   Background client may send `ax.elements` without one if it advertises
   `ax.elements.front`: the app the agent last acted in during the task, else the
   app in front, only while the label is `Thinking` or `Working`, and only
-  controls no other app's window covers. Secure text fields and everything
+  controls no other app's window covers. A table with `frozen` is from a window
+  that draws no new pictures because others cover it: the table, not the
+  picture, shows whether an action changed something. With `blank` as well, the
+  browser lists no page there at all. Secure text fields and everything
   under them are never read or listed. With a target app, another app's name never goes to the
   brain (`client.state.frontmost_app` is the target's name or null).
 - Esc twice stops everything (`computer.input.nack` with scope `escape`). A client

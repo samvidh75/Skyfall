@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -55,7 +56,7 @@ def seconds(value: Any) -> float | None:
 def parse(error: Any) -> Quota:
     """The quota details of a Google error object, or an empty Quota."""
     details = error.get("details") if isinstance(error, dict) else None
-    delay, daily, per_minute = None, False, None
+    delay, daily, per_minute, named = None, False, None, []
     for item in details if isinstance(details, list) else []:
         if not isinstance(item, dict):
             continue
@@ -66,11 +67,15 @@ def parse(error: Any) -> Quota:
             if not isinstance(v, dict):
                 continue
             quota = str(v.get("quotaId") or "")
+            where = v.get("quotaDimensions")
+            named.append(re.sub(r"[^\w=. -]", "", f"{quota}={v.get('quotaValue')} {where.get('model') if isinstance(where, dict) else ''}")[:120])
             if "PerDay" in quota:
                 daily = True
             elif "PerMinute" in quota and "Requests" in quota:
                 value = seconds(v.get("quotaValue"))
                 per_minute = int(value) if value and value >= 1 else per_minute
+    if named:  # which limit it was, for the log: names and numbers only
+        print(f"Model limit reached: {'; '.join(named[:4])}, wait {delay}", file=sys.stderr, flush=True)
     return Quota(delay, daily, per_minute)
 
 

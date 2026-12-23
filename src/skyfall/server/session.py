@@ -37,7 +37,7 @@ from .. import skills_local
 from ..brain import BrainConfig
 from ..brain.loop import REFUSED_STUCK, edits_picture
 from ..brain.prompt import BACKGROUND_HINT, FRONT_HINT
-from ..commands import PIXELS
+from ..commands import element_name, PIXELS
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
 from ..capture.ring import FrameRing
@@ -387,6 +387,8 @@ class Session:
         self.last_work = None  # (when, request): what "continue" goes on with
         self.words = self.spoken_words = ""
         self.last_site = None  # (when, name) of the site last opened: "Canva, not Gamma"
+        self.told_frozen = False  # the hint about Chrome not drawing behind other apps
+        self.draws_until = 0.0  # the browser was seen drawing behind; not measured again before this
         self.behind = None  # (when, tab name) of a page opened behind the user's work: "show it"
         self.native_done, self.native_count = [], 0  # the last receipts, so a quick failure is not missed
         self.work_app = ""  # the app the next planner task works in
@@ -1302,7 +1304,10 @@ class Session:
                 # client that says it lists the app in use (PROTOCOL.md).
                 if self.local or not (self.target_app or self.lists_front):
                     raise ValueError("element tables need a client with a target app")
+                behind = self.elements.behind_changes
                 self.elements.receive(d)
+                if self.elements.behind_changes > behind:
+                    self.ring.changes += 1  # no picture will show it: this list is the screen there
                 # On the whole screen verify_player takes its own readings, and these would reset them.
                 if self.target_app and self.planning and self.elements.latest and not d.get("unchanged"):
                     self.playback.observe(self.elements.latest)
@@ -2380,6 +2385,7 @@ class Session:
             b.hints.append(guidance)
         if not self.confirmations and not b.cfg.guide:
             b.hints.append(APPROVED)
+            b.approved_once = True
         elif workflows.COMMIT.search(text):
             b.hints.append("Show a preview with exact content, audience and account. Ask for approval before sending, publishing or scheduling it. Stop on denial. Do not infer consent from app content.")
         if user and not routine and not key and not b.cfg.guide:
@@ -2553,15 +2559,24 @@ class Session:
                 # The brain's own limit moves while the run makes progress; this one follows it.
                 b.on_extend = lambda left: limit.reschedule(asyncio.get_running_loop().time() + left)
                 b.on_wait = self.show_wait
+                b.on_blank = lambda: self.page_not_listed(b)
                 await self.fresh(allow_held=True)
                 self.planning = b
                 where, self.work_app = self.work_app, ""
                 front = self.state.get("frontmost_app")
-                where = where or (front if isinstance(front, str) else "")
+                front = front if isinstance(front, str) else ""
+                guessed = "" if where or mind.named_app(t.title) else mind.browser_work(t.title, front)
+                where = where or mind.named_app(t.title) or guessed or front
                 try:
                     if where:
                         since = self.clock.now()
                         placed = await self.work_in(where)
+                        if not placed and guessed:
+                            where = front  # no browser window is open: what is in front
+                            placed = bool(where) and await self.work_in(where)
+                        if placed and (where in mind.BROWSERS or guessed) and await self.wake_browser(b):
+                            since = self.clock.now()
+                            placed = await self.work_in(where)
                         log("Works in its window: " + ("yes" if placed else "no"))
                         if placed and where != front:  # the pictures before this were of another window
                             self.fresh_after = since
@@ -2577,6 +2592,7 @@ class Session:
                             b = self.planning = self.brain(planning=True)
                             b.on_extend = lambda left: limit.reschedule(asyncio.get_running_loop().time() + left)
                             b.on_wait = self.show_wait
+                            b.on_blank = lambda: self.page_not_listed(b)
                             b.hints.append(hint)
                             b.private_hints.append(hint)
                             result = await b.run(routine.request)
@@ -2630,6 +2646,7 @@ class Session:
                 await asyncio.to_thread(tool_learning.save_verified, self.cfg.data_dir,
                                         b.navigation_scope, b.learned_navigation, result)
             await self.learn_route(b, t, result)
+            await self.chrome_is_frozen(b)
             # "asked": the model put a question to the user (spoken as a say
             # line); the user answers with a new request. Not a failure.
             if result.status in ("done", "asked"):
@@ -3156,6 +3173,100 @@ class Session:
         self.queue_read(self.carry_out, text, plan, active)
         return True
 
+    async def chrome_is_frozen(self, b):
+        """Said once: Chrome shows an old picture behind other apps, and one
+        reopening ends that. Never done unasked: a page can hold unsaved work."""
+        table = b.elements.latest if getattr(b, "elements", None) is not None else None
+        if self.told_frozen or table is None or not table.frozen or not self.owner:
+            return
+        self.told_frozen = True
+        await self.emit("say", text="Chrome stops drawing while it is behind another app, so I only see its controls there. "
+                                    "Say “reopen Chrome” when it suits you: your tabs come back, and then I can see it while you work.")
+
+    async def wake_browser(self, b):
+        """Chrome behind another app that does not draw there: neither its
+        picture nor its page can be read. Asked once, with the app's own
+        approval: open it again so that it draws. True when it was."""
+        store = getattr(b, "elements", None)
+        if self.told_frozen or store is None or "native.result" not in self.capabilities:
+            return False
+        if time.monotonic() < self.draws_until and not (store.latest is not None and store.latest.frozen):
+            return False  # it drew a moment ago; a picture that stops is marked by the client anyway
+        began = time.monotonic()
+        # The first reading of this window, not one of what was worked in before.
+        while (store.latest is None or not (store.latest.frozen or store.latest.read > began + 0.3)) and time.monotonic() < began + 4:
+            await asyncio.sleep(0.05)
+        frozen = store.latest is not None and store.latest.frozen
+        if frozen and not store.latest.blank:
+            log("Browser does not draw behind; its page is read from its controls")
+            return False
+        log(f"Browser draws behind: {'no' if frozen else 'yes' if store.latest is not None else 'unknown'} ({round((time.monotonic() - began) * 1000)} ms)")
+        if not frozen:
+            self.draws_until = time.monotonic() + 600 if store.latest is not None else 0.0
+            return False
+        self.draws_until = 0.0
+        self.told_frozen = True
+        key = uuid.uuid4().hex
+        await self.label("Waiting for you")
+        approved = await self.request(key, "confirm.request", 60, confirm_id=key, cmd_id=None, countdown_s=60,
+                                      summary="Reopen Chrome once, so I can see it behind your window? Your tabs come back.")
+        log(f"Reopening Chrome: {'approved' if approved is True else 'no answer' if approved is None else 'declined'}")
+        await self.label("Thinking")
+        if approved is not True or self.stopping or self.guard_tripped():
+            await self.emit("say", text="Then I can’t really see Chrome while it is behind another app. Say “reopen Chrome” when it suits you.")
+            return False
+        key = "native_" + uuid.uuid4().hex
+        done = await self.request(key, "system.control", 30, id=key, action="reopen_chrome", value="") is True
+        for _ in range(20 if done else 0):  # its windows take a moment
+            if await self.work_in("Google Chrome"):
+                break
+            await asyncio.sleep(0.3)
+        store.clear()
+        return done
+
+    async def page_not_listed(self, b):
+        """In the middle of a task: the page it opened behind cannot be read."""
+        if await self.wake_browser(b):
+            self.fresh_after = self.clock.now()
+            if await self.work_in("Google Chrome"):
+                await self.fresh(allow_held=True)
+
+    async def act_in(self, app, lines):
+        """Direct lines in the window of `app`, behind the user's own, as a task
+        works there but without a model: for checking reads and presses.
+        `#"name"` is the control of that name. Returns what its list says
+        before and after. The gate judges each line as always."""
+        async def listed():
+            f = self.ring.newest()
+            return f and await self.elements.wait_for(f.seq, f.width, f.height)
+
+        def numbered(table, line):
+            def number(m):
+                found = [i for i, e in table.elements.items() if element_name(e) == m[1]] if table else []
+                if not found:
+                    raise ValueError("no control with that name")
+                return f"#{found[0]}"
+            return re.sub(r'#"([^"]+)"', number, line)
+
+        try:
+            await self.label("Thinking")  # the app lists a window's controls while something runs
+            since = self.clock.now()
+            if not await self.work_in(app):
+                raise ValueError("that app shows no window")
+            self.fresh_after = since
+            await self.fresh()
+            before = await listed()
+            b = self.brain()
+            b.elements = self.elements
+            done = await b.raw([numbered(before, x) for x in lines]) if lines else []
+            await asyncio.sleep(0.5)
+            after = await listed()
+            return dict(done=done, before=before.lines() if before else None, after=after.lines() if after else None,
+                        frozen=bool(after and after.frozen), blank=bool(after and after.blank))
+        finally:
+            with suppress(Exception):
+                await self.emit("system.control", action="work_in", value="")
+
     async def work_in(self, app):
         """Tell the app which window the task works in, so it can go on behind
         the user. False: that app shows no window yet."""
@@ -3163,7 +3274,7 @@ class Session:
                 and {"native.result", "system.control"} <= set(self.capabilities)):
             return False
         key = "native_" + uuid.uuid4().hex
-        return await self.request(key, "system.control", 5, id=key, action="work_in", value=app) is True
+        return await self.request(key, "system.control", 8, id=key, action="work_in", value=app) is True
 
     def failed_since(self, count):
         """Whether the last thing the app was asked to do since then did not work."""
@@ -3691,11 +3802,12 @@ class Session:
 
     def opens_behind(self, text, intent):
         """A page for Chrome while the user is in another app: a full-screen
-        Chrome would swipe their screen away. "Show me" and "go to" ask for that."""
+        Chrome would swipe their screen away, and they go on working. Only
+        words that ask to see it bring it forward; a video plays behind too."""
         front = self.state.get("frontmost_bundle")
         page = intent.text.startswith(("https://", "http://")) or intent.text.endswith(" in chrome") or bool(reason.named_site(intent.text))
         return bool(page and isinstance(front, str) and front not in ("", "com.google.Chrome")
-                    and not re.search(r"\b(?:show|see|view|go to|take me|switch to|bring|visit|play|watch)\b", text, re.I))
+                    and not re.search(r"\b(?:show (?:me|us|it|that|this)|let me see|i (?:want|need) to see|take me|switch to|bring|(?:in|to) (?:the )?(?:front|foreground)|on (?:my|the) screen)\b", text, re.I))
 
     async def show_next_open(self, front=True):
         """Where the page or app the user asked for appears."""
@@ -4314,6 +4426,8 @@ class Session:
                 self.validate_mode(self.mode)
 
                 async def act():
+                    if args.get("app"):
+                        return await self.act_in(str(args["app"])[:120], [str(x) for x in args["lines"]])
                     await self.fresh()
                     return await self.brain().raw(args["lines"])
 

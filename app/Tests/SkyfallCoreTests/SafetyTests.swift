@@ -158,4 +158,20 @@ import Testing
         h.record(seq: 4, ts: 2.5, changedRect: nil)  // unknown region still counts
         #expect(h.isStale(seq: 1, now: 3.0, point: (100, 100)))
     }
+
+    @Test func aPlayingVideoCanBeClicked() {
+        // The video was moving before the picture was taken, and still is.
+        var h = FrameHistory(staleMs: 1500)
+        for n in 1...5 { h.record(seq: UInt32(n), ts: Double(n) * 0.1, changedRect: [100, 100, 400, 300]) }
+        for n in 6...30 { h.record(seq: UInt32(n), ts: Double(n) * 0.1, changedRect: [100, 100, 400, 300]) }
+        #expect(!h.isStale(seq: 5, now: 3.0, point: (300, 200)))
+        // A change larger than the video, such as a new page, still counts.
+        h.record(seq: 31, ts: 3.1, changedRect: [0, 0, 1000, 800])
+        #expect(h.isStale(seq: 5, now: 3.2, point: (300, 200)))
+        // So does one where nothing moved before.
+        var quiet = FrameHistory(staleMs: 1500)
+        quiet.record(seq: 1, ts: 0, changedRect: [])
+        quiet.record(seq: 2, ts: 1, changedRect: [100, 100, 400, 300])
+        #expect(quiet.isStale(seq: 1, now: 2.0, point: (300, 200)))
+    }
 }

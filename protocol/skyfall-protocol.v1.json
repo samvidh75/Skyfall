@@ -418,6 +418,9 @@
         "frame": {"$ref": "#/$defs/Size"},
         "elements": {"type": "array", "maxItems": 150, "items": {"$ref": "#/$defs/AXElement"}},
         "truncated": {"type": "boolean"},
+        "text": { "type": "array", "maxItems": 120, "description": "Lines of text the client read in this same picture, on the Mac, with their boxes in the frame's pixels. Absent when it was not read.", "items": { "type": "object", "required": ["s", "x", "y", "w", "h"], "properties": { "s": { "type": "string" }, "x": { "type": "integer" }, "y": { "type": "integer" }, "w": { "type": "integer" }, "h": { "type": "integer" } } } },
+        "frozen": {"type": "boolean", "description": "The app is behind and does not draw there: its picture is old, these elements are not."},
+        "blank": {"type": "boolean", "description": "Its page has not been drawn since it was opened, so these elements are the window's own only."},
         "unchanged": {"type": "boolean"}
       },
       "examples": [{"table": "t1", "frame_seq": 17, "frame": [1280, 800], "elements": [{"n": 1, "role": "button", "title": "Search", "x": 700, "y": 130, "w": 68, "h": 28}]}]

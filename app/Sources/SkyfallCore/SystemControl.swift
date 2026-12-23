@@ -24,6 +24,8 @@ public struct SystemControl: Equatable, Sendable {
         case workIn = "work_in"
         /// A second tab with the page of the current one.
         case duplicateTab = "duplicate_tab"
+        /// Quit Chrome and open it again so that it draws behind other apps.
+        case reopenChrome = "reopen_chrome"
     }
 
     public static let capability = "system.control"

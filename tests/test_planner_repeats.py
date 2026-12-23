@@ -15,36 +15,35 @@ from test_brain import _clicks, _live, _screen_moves_after_each_action
 def test_a_failed_done_check_does_not_reset_repeated_clicks(limit):
     brain, provider, backend, _ = _live('click 746 519\ndone "opened"\n', max_turns=limit)
     result = asyncio.run(brain.run("open the video"))
-    assert result.status == "stuck" and result.turns == 3
-    assert _clicks(backend) == 2 and len(provider.calls) == 3
-    assert "click 746 519" in result.error
+    assert result.status == "unverified" and result.turns <= limit
+    assert _clicks(backend) == 1  # delivered once, never sent twice
     feedback = provider.calls[2]["messages"][1].content
     # The click changed nothing, so done was refused before the verifier (public #624).
-    assert "changed nothing on screen" in feedback and "exactly the same actions" in feedback
+    assert "already delivered" in feedback
 
 
 def test_a_failed_verifier_check_does_not_reset_repeated_actions():
     """Typing is outside the no-change check: the verifier refuses the done."""
     brain, provider, backend, _ = _live('type "video"\ndone "opened"\n', max_turns=6)
     result = asyncio.run(brain.run("open the video"))
-    assert result.status == "stuck" and result.turns == 3 and len(provider.calls) == 3
+    assert result.status == "unverified"
     feedback = provider.calls[2]["messages"][1].content
-    assert "Verifier thinks" in feedback and "exactly the same actions" in feedback
+    assert "Verifier thinks" in feedback and "already delivered" in feedback
 
 
 def test_shorter_third_attempt_reports_only_the_skipped_prefix():
     pair = "click 1 1\nclick 20 20\n"
     brain, _, backend, _ = _live([pair, pair, "click 1 1\n"])
     result = asyncio.run(brain.run("select"))
-    assert result.status == "stuck" and _clicks(backend) == 4
-    assert "third attempt" in result.error and "click 1 1" in result.error and "click 20 20" not in result.error
+    assert result.status == "unverified" and _clicks(backend) == 2
+    assert "click 1 1" in result.error and "click 20 20" not in result.error
 
 
 def test_retries_with_a_changed_screen_can_make_progress():
     brain, _, backend, _ = _live('click 746 519\ndone "finished"\n', max_turns=4)
     _screen_moves_after_each_action(brain)
     result = asyncio.run(brain.run("finish the setup wizard"))
-    assert result.status == "unverified" and _clicks(backend) == 4
+    assert result.status == "unverified" and _clicks(backend) == 3  # one repeat is held back
 
 
 def test_a_failed_done_check_does_not_settle_twice():
@@ -64,14 +63,14 @@ def test_stuck_error_omits_typed_text(verb):
     # Regression suggested by @5aranx in #274. Keep comparison on the original lines.
     brain, _, _, _ = _live(f'click 1 1\n{verb} "sample message"\n')
     result = asyncio.run(brain.run("fill the box"))
-    assert result.status == "stuck" and "click 1 1" in result.error
+    assert result.status == "unverified" and "click 1 1" in result.error
     assert "type [redacted]" in result.error and "sample message" not in result.error
 
 
 def test_different_text_after_two_attempts_is_still_a_new_action():
     brain, _, backend, _ = _live(['type "one"\n', 'type "one"\n', 'type "two"\n'], max_turns=3)
     asyncio.run(brain.run("fill the box"))
-    assert [e.text for e in backend.posted if e.kind == "unicode"] == ["one", "one", "two"]
+    assert [e.text for e in backend.posted if e.kind == "unicode"] == ["one", "two"]
 
 
 @pytest.mark.parametrize("rest", ["", 'click 30 10\ndone "selected"\n'])
@@ -106,3 +105,19 @@ def test_app_skips_just_the_repeated_line_and_finishes_the_check(rest):
             await s.close()
 
     asyncio.run(run())
+
+
+def test_the_model_cannot_close_the_users_task_in_passing():
+    """"task done 1" in the turn that acts called it finished before anyone looked."""
+    from skyfall.brain.loop import Brain
+    from skyfall.commands import parse_line
+    from skyfall.tasks.__init__ import TaskStore
+
+    b = Brain.__new__(Brain)
+    b.tasks, b.feedback, b.note_task_id = TaskStore(), [], None
+    mine, side = b.tasks.add("set the volume", activate=True), b.tasks.add("a part of it")
+    b._own_task = mine.id
+    b._task_cmd(parse_line(f"task done {mine.id}"))
+    assert b.tasks.get(mine.id).status == "active" and "write done" in b.feedback[-1]
+    b._task_cmd(parse_line(f"task done {side.id}"))
+    assert b.tasks.get(side.id).status == "done"

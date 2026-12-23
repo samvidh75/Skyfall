@@ -241,6 +241,7 @@ public final class ClientSession {
         speakLive = config.speakLive
         self.overlay = overlay
         executor = Executor(mode: config.mode, targetApp: config.targetApp, clock: clock)
+        executor.isLocked = { ScreenLock.isOn }
         executor.refusesPasswords = !config.confirmations
         executor.realClicks = config.driveConsent && !config.confirmations && config.usesRealMouse
         executor.restrictClicksToTarget = config.captureMode.restrictsClicks(targetApp: config.targetApp)
@@ -324,6 +325,7 @@ public final class ClientSession {
     // MARK: - Lifecycle
 
     public func start() {
+        if config.targetApp == nil, !config.isPrivate { TextReader.shared.prepare() }
         KeyboardLayout.shared.warmUp()
         connection.onOpen = { [weak self] in self?.opened() }
         connection.onEvent = { [weak self] in self?.handle($0) }
@@ -900,16 +902,18 @@ public final class ClientSession {
         frames[f.seq] = f.mapping
         if frames.count > 64, let oldest = frames.keys.min() { frames[oldest] = nil }
         latest = f.mapping
+        lastPicture = f.jpeg
         events.frame(f)
-        refreshElements(seq: f.seq, mapping: f.mapping)
+        refreshElements(seq: f.seq, mapping: f.mapping, jpeg: f.jpeg)
     }
 
     // MARK: element tables (ax.elements)
 
     var tables = ElementTableStore<AXNode>()
+    private var lastPicture: Data?
     var lastTable: (id: String, entries: [ElementEntry<AXNode>], size: [Int])?
     var readingElements = false
-    var pendingElements: (seq: UInt32, mapping: Mapping)?
+    var pendingElements: (seq: UInt32, mapping: Mapping, jpeg: Data?)?
     public private(set) var elementReads: [Double] = []  // ms per table read, for logs and benches
 
     /// After each frame, read the target app's element table for it and send
@@ -919,12 +923,12 @@ public final class ClientSession {
     /// the process instance the capture is bound to). On the whole screen
     /// only while a task runs, and only what shows of the app in use
     /// (`FrontElements`). One read at a time; the newest frame waiting goes next.
-    func refreshElements(seq: UInt32, mapping: Mapping) {
+    func refreshElements(seq: UInt32, mapping: Mapping, jpeg: Data? = nil) {
         guard config.targetApp != nil || readsFrontNow, !stopped else { return }
         let bound = capturer?.bound
         if config.isPrivate && bound == nil { return }
         if readingElements {
-            pendingElements = (seq, mapping)
+            pendingElements = (seq, mapping, jpeg)
             return
         }
         readingElements = true
@@ -933,13 +937,19 @@ public final class ClientSession {
         let pids = target == nil ? FrontElements.order(working: actedInTask ? executor.workingPID : nil,
                                                        front: Apps.frontmost?.processIdentifier,
                                                        own: ProcessInfo.processInfo.processIdentifier) : []
+        let reads = config.targetApp == nil && !config.isPrivate
         axWork.async { [weak self] in
             let t0 = Date()
+            // Behind another app Chrome stops drawing: its picture is old then.
+            let frozen = work.map { ChromeDraw.frozen($0.pid) } ?? false
+            // The words in the picture are read next to the controls.
+            let words = reads && !frozen ? jpeg.map { TextReader.shared.start($0) } : nil
             let (entries, truncated) = work != nil
                 ? ElementReader.table(of: work.flatMap { NSRunningApplication(processIdentifier: $0.pid) }, mapping: mapping)
                 : target == nil
                 ? ElementReader.front(pids, mapping: mapping)
                 : ElementReader.table(of: AXSearch.app(target: target, bound: bound), mapping: mapping)
+            let text = words?.wait(TextReader.patience)
             let ms = Date().timeIntervalSince(t0) * 1000
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -947,12 +957,25 @@ public final class ClientSession {
                 self.elementReads.append(ms)
                 if self.elementReads.count > 200 { self.elementReads.removeFirst(100) }
                 // The task may have ended during the read: then nothing is sent.
-                if target != nil || self.readsFrontNow {
-                    self.publishTable(seq: seq, mapping: mapping, entries: entries, truncated: truncated)
+                // Nor when it went on in another window: these are not its controls.
+                let moved = self.executor.workWindow?.pid != work?.pid
+                if moved, self.pendingElements == nil, let latest = self.latest {
+                    self.pendingElements = (self.lastFrameSeq, latest, nil)
+                }
+                if !moved, target != nil || self.readsFrontNow {
+                    self.publishTable(seq: seq, mapping: mapping, entries: entries, truncated: truncated, text: frozen ? [] : text, frozen: frozen,
+                                      blank: frozen && work.map { CoveredPage.blank($0.pid) } ?? false)
+                    if frozen, self.pendingElements == nil {
+                        // No new picture will come to say that something changed.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                            guard let self, self.readsFrontNow, !self.readingElements, let latest = self.latest else { return }
+                            self.refreshElements(seq: self.lastFrameSeq, mapping: latest)
+                        }
+                    }
                 }
                 if let next = self.pendingElements {
                     self.pendingElements = nil
-                    self.refreshElements(seq: next.seq, mapping: next.mapping)
+                    self.refreshElements(seq: next.seq, mapping: next.mapping, jpeg: next.jpeg)
                 }
             }
         }
@@ -982,7 +1005,12 @@ public final class ClientSession {
             nativeResult(receipt, true)
             return
         }
-        follow(window) { [weak self] ok in self?.nativeResult(receipt, ok) }
+        // Chrome lists what is on its pages a moment after it is first asked.
+        Task { @MainActor [weak self] in
+            await SecureFieldMask.describePages(window.pid)
+            guard let self, self.workName == name else { self?.nativeResult(receipt, false); return }
+            self.follow(window) { ok in self.nativeResult(receipt, ok) }
+        }
     }
 
     /// The user may go to another app or space in the middle of a task: the
@@ -1042,20 +1070,21 @@ public final class ClientSession {
     /// A task just started: list the controls for the frame it starts on.
     func readFrontElements() {
         guard readsFrontNow, lastFrameSeq > 0, let latest else { return }
-        refreshElements(seq: lastFrameSeq, mapping: latest)
+        refreshElements(seq: lastFrameSeq, mapping: latest, jpeg: lastPicture)
     }
 
-    func publishTable(seq: UInt32, mapping: Mapping, entries: [ElementEntry<AXNode>], truncated: Bool) {
+    func publishTable(seq: UInt32, mapping: Mapping, entries: [ElementEntry<AXNode>], truncated: Bool, text: [SeenText]? = nil, frozen: Bool = false, blank: Bool = false) {
         guard connection.isOpen else { return }
         let size = [mapping.shotW, mapping.shotH]
         if let last = lastTable, last.size == size, ElementOrdering.sameTable(last.entries, entries) {
-            send(EventType.axElements, AXElements(table: last.id, frameSeq: seq, frame: size, elements: nil, unchanged: true))
+            send(EventType.axElements, AXElements(table: last.id, frameSeq: seq, frame: size, elements: nil, unchanged: true, text: text, frozen: frozen ? true : nil,
+                                                  blank: blank ? true : nil))
             return
         }
         let id = tables.add(entries)
         lastTable = (id, entries, size)
         send(EventType.axElements, AXElements(table: id, frameSeq: seq, frame: size, elements: entries.map(\.info),
-                                              truncated: truncated ? true : nil))
+                                              truncated: truncated ? true : nil, text: text, frozen: frozen ? true : nil, blank: blank ? true : nil))
     }
 
     /// The label the overlay shows for the brain's `label`. "Listening" is
@@ -1571,7 +1600,8 @@ public final class ClientSession {
     func confirm(_ r: ConfirmRequest) {
         if let o = overlay {
             o.model.requestConfirm(id: r.confirm_id, summary: r.summary,
-                                   countdown: Self.confirmWait(requested: r.countdown_s, limit: confirmCountdown))
+                                   // A question that belongs to no command can wait for the user.
+                                   countdown: Self.confirmWait(requested: r.countdown_s, limit: r.cmd_id == nil ? 60 : confirmCountdown))
         } else {
             let ok = config.autoConfirm ?? false
             events.log("confirmation \(ok ? "approved" : "denied") by --confirm policy")

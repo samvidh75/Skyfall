@@ -57,3 +57,6 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-23 | Clicks go to one window through macOS calls that are not public (method from Cua Driver, MIT). Replaces “Background clicks move your real pointer”. | It took your Mac over. The old way can be turned on with the hidden setting `usesRealMouse`. A macOS update can break these calls; then the public way is used. |
 | 2026-12-23 | One model call reads every request that is not a plain command; one more looks at the screen after a press. Replaces “No extra model call checks whether a finished task really is finished”. | It said “Clicked” when it had not. A free key runs out of requests sooner. |
 | 2026-12-23 | “Close all the tabs” closes them without asking. | You said it plainly, and Chrome can reopen them. |
+| 2026-12-24 | For a covered window, the list of controls is the evidence that a press worked, not the picture. | Chrome draws no new pictures there, so every press looked as if it had failed. |
+| 2026-12-24 | A drop-down in a covered window is set with typed letters and never opened. (Method from Cua Driver, MIT.) | Opening it brings all of Chrome in front of your work. |
+| 2026-12-24 | Nothing is taken out of OpenAI’s closed app. Parts come only from open projects whose licence allows it, with their notice. | The rest would be someone else’s code. |
