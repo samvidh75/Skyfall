@@ -3,26 +3,37 @@
 </p>
 
 <h1 align="center">Skyfall 1.0</h1>
-<p align="center">Ask about the screen in front of you. Give your Mac a task by voice or text.</p>
+<p align="center"><strong>Control your Mac by voice or text. Ask questions about what’s on screen.</strong></p>
 <p align="center">
-  <a href="https://github.com/samvidh75/Skyfall/releases/tag/v1.0.0">Source release</a> ·
-  <a href="docs/SETUP.md">Installation</a> ·
+  <a href="docs/SETUP.md"><strong>Build on macOS</strong></a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
-  <a href="LICENSE">MIT license</a>
+  <a href="SECURITY.md">Privacy</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-Skyfall is a menu bar assistant for Apple silicon Macs running macOS 14 or later. It combines a Swift desktop client, local speech recognition and a Python planner. Connect a supported model such as Gemini to ask questions about a screen, plan tasks or research a topic.
+Skyfall is an open-source AI assistant that lives in your Mac’s menu bar. Switch Chrome tabs, control volume, or open apps with local commands in English or Hinglish. Connect a model such as Gemini for screen questions and web research.
 
-**Version 1.0 is a source release.** Build it on a Mac using the [setup instructions](docs/SETUP.md). No API keys, signed installer or speech model weights are included.
+> “Switch to the Canva tab and calculate 29 times 31.”
 
-## Try a first session
+With Canva open in Chrome and browser control enabled, try that in **Background** mode. Check that the Canva tab becomes active and the answer is **899**.
 
-1. Choose **Background** and open a Chrome window with two test tabs.
-2. Type “Switch to the Canva tab and calculate 29 times 31.” Check that Canva is selected and the answer is **899**.
-3. Ask “What application is visible behind Skyfall? Answer only.” Compare the answer with the window underneath the panel.
-4. Turn on **Live**, ask a question, then turn Live off. Check the microphone indicator.
+## Try Skyfall without an API key
 
-## What you can do
+**Apple silicon · macOS 14+ · Build from source**
+
+You’ll need Swift 6, Xcode command line tools, Python 3.13, Git and OpenSSL. The latest changes are on `main`. The [1.0 source archive](https://github.com/samvidh75/Skyfall/releases/tag/v1.0.0) is older. There’s no prebuilt installer.
+
+1. Follow the [Mac setup guide](docs/SETUP.md) to build, sign and open Skyfall.
+2. Choose **Demo** during setup. On the practice screen, click **Show me** to watch Skyfall search a sample directory without touching your apps.
+3. To try your own commands, choose a provider in **Settings → Models** and review [what gets shared](SECURITY.md). For voice input, finish downloading a speech model in **Settings → Voice**.
+
+<p align="center">
+  <img src="docs/assets/practice.png" width="540" alt="Skyfall practice directory with a Show me button and a five-step dry run that clicked nothing">
+</p>
+
+## Try it on your Mac
+
+Open the panel with **Shift + Command + Space**. Choose **Guide** for instructions, **Dry-run** to preview a plan, **Background** for supported app controls, or **Drive** for foreground clicks and typing.
 
 | Task | Example | What to check |
 | --- | --- | --- |
@@ -49,6 +60,12 @@ Anyone near the microphone can issue commands. Local speech recognition keeps au
 | [Architecture](docs/ARCHITECTURE.md) · [Protocol](protocol/README.md) | How requests, screen context and action results travel through the app |
 | [Contributing](CONTRIBUTING.md) · [Testing](docs/TESTING.md) | Development, automated checks and manual acceptance tests |
 | [Release history](CHANGELOG.md) | Version 1.0 changes and known limitations |
+
+## Help improve Skyfall
+
+If Skyfall saved you time, **star this repository** so you can find it again. If a command failed, [report it](https://github.com/samvidh75/Skyfall/issues/new) with a sample command, your macOS version, the mode and what happened. Leave out API keys and private screen content.
+
+Developers can start with the [Swift client and Python planner architecture](docs/ARCHITECTURE.md) or [add a regression test](CONTRIBUTING.md) for a command that failed.
 
 ## Credits and license
 
