@@ -8,6 +8,8 @@ public enum EventType {
     public static let liveReply = "live.reply"
     public static let conversationMemory = "conversation.memory"
     public static let videoResult = "video.result"
+    /// A named control the user pressed or a shortcut they used, for learning.
+    public static let userAction = "user.action"
     public static let sessionCreate = "session.create"
     public static let inputTextAppend = "input.text.append"
     public static let inputAudioEnd = "input.audio.end"

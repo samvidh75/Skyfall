@@ -955,7 +955,8 @@ public final class Executor {
         let t = clock.now()
         let explicitBrowser = targetApp == nil && name.lowercased().hasSuffix(" in chrome")
         if explicitBrowser, name.lowercased().hasSuffix(" in new tab in chrome"), case .link(let url, _) = target {
-            guard ChromeMediaTab.open(url,show:true,newTab:true) else { return fail("open_failed") }
+            // Without Automation, macOS opens the link in Chrome, which is a new tab too.
+            if !ChromeMediaTab.open(url,show:true,newTab:true), let err = performOpen(target, true) { return fail(err) }
         } else if let err = performOpen(target, mode == .drive || realClicks || explicitBrowser || takeShowNextOpen()) { return fail(err) }
         // Background opens without bringing the app forward, so nothing says
         // where the next keys go: a `press cmd+l` straight after `open

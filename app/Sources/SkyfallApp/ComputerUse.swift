@@ -8,7 +8,7 @@ import SwiftUI
 enum ComputerUse {
     static let title = "Computer use"
     static let why = "Quit apps, close windows, control Chrome, read buttons, and use your mouse and keyboard to do what you ask, without asking again."
-    static let limits = "This includes sending, posting, paying and deleting when you ask for them. Skyfall never enters passwords. Anyone heard during Live can use these. Press Esc twice to stop. macOS asks once about Chrome and your Desktop, Documents and Downloads folders."
+    static let limits = "This includes sending, posting, paying and deleting when you ask for them. Skyfall never enters passwords. Anyone heard during Live can use these. Press Esc twice to stop. macOS asks once about Chrome and your Desktop, Documents and Downloads folders; Chrome works either way."
 
     static let choices = [QuitPreference.key, QuitPreference.windows, QuitPreference.groups]
 
@@ -29,11 +29,9 @@ enum ComputerUse {
     /// and now, so none of it interrupts a task later.
     static func allow(_ state: AppState) {
         set(true, state)
+        // Chrome works whatever the answer is: without it Skyfall presses
+        // Chrome's tabs and menus through Accessibility (`ChromeTabs`).
         ChromeMediaTab.requestControl(launch: true) {
-            if ChromeMediaTab.controlRefused,
-               let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
-                DispatchQueue.main.async { NSWorkspace.shared.open(pane) }  // turn on Google Chrome under Skyfall
-            }
             let files = FileManager.default
             for folder in folders {  // reading a folder's list is what makes macOS ask
                 _ = try? files.contentsOfDirectory(atPath: files.homeDirectoryForCurrentUser.appendingPathComponent(folder).path)

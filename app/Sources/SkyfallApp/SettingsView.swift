@@ -519,9 +519,9 @@ struct SettingsView: View {
             Toggle("Learn from finished tasks and corrections", isOn:$learningEnabled)
                 .disabled(!state.companion.memoryEnabled)
                 .onChange(of:learningEnabled) { _ in state.updateLearning() }
-            Text("Requires Memory. Skyfall keeps answer length signals and tab aliases on this Mac. Verified control hints expire after 30 days. After a task you start, it also keeps the request, without quoted text, addresses or numbers, and an outline of the steps with how often they worked, for up to 90 days. It can send relevant hints to your model. No images or audio are saved as lessons.")
+            Text("Requires Memory. Skyfall keeps answer length signals and tab aliases on this Mac. Verified control hints expire after 30 days. After a task you start, it also keeps the request, without quoted text, addresses or numbers, and an outline of the steps with how often they worked, for up to 90 days. It also learns from what you do: names of buttons and menus you press and ⌘ shortcuts you use, never typed text or private windows. It can send relevant hints to your model. No images or audio are saved as lessons.")
                 .font(T.callout).foregroundStyle(P.ink2)
-            Text("Try “Remember tab name photo shop means photoshop”, “Show learned preferences”, “That didn’t work” after a task, or “Forget tab name photo shop”.")
+            Text("Try “Watch me export a PNG”, “Remember tab name photo shop means photoshop”, “Show learned preferences”, “That didn’t work” after a task, or “Forget tab name photo shop”.")
                 .font(T.callout).foregroundStyle(P.ink2)
             Button("Reset learning…") { resetLearning = true }
                 .disabled(state.status != .connected)
@@ -539,7 +539,7 @@ struct SettingsView: View {
             Toggle(isOn: $state.companion.memoryEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Remember my recent tasks and preferences")
-                    Text("Kept only on this Mac in ~/.skyfall/memory.json (readable by you alone). A short summary goes to the model you picked with each request, so it plans with your context. Nothing else leaves the Mac.")
+                    Text("Kept only on this Mac in ~/.skyfall (readable by you alone), with what you asked for in the last 30 days. A short summary goes to the model you picked with each request, so it plans with your context. Nothing else leaves the Mac.")
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }

@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import SkyfallCore
@@ -10,6 +11,9 @@ public final class UserInputTap {
     public var onDecision: ((InputArbiter.Decision, ObservedInput) -> Void)?
     /// Every Esc the user presses (not ours): stops speech and clears ink.
     public var onEscape: (() -> Void)?
+    /// What the user pressed themselves: a point, or a shortcut (`UserActions`).
+    public var onPress: ((CGPoint) -> Void)?
+    public var onShortcut: ((String) -> Void)?
     /// Whether the session is planning or running a command the user can interrupt.
     public var agentBusy: () -> Bool = { false }
     public private(set) var arbiter = InputArbiter()
@@ -70,6 +74,16 @@ public final class UserInputTap {
         return d
     }
 
+    private func report(_ type: CGEventType, _ event: CGEvent) {
+        if type == .leftMouseDown { onPress?(event.location) }
+        guard type == .keyDown, let onShortcut, event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
+              event.flags.contains(.maskCommand) || event.flags.contains(.maskControl),
+              let keys = UserActions.shortcut(code: UInt16(event.getIntegerValueField(.keyboardEventKeycode)),
+                                              characters: NSEvent(cgEvent: event)?.charactersIgnoringModifiers, flags: event.flags)
+        else { return }
+        onShortcut(keys)
+    }
+
     public func resetKillSwitch() { arbiter.killSwitch.reset() }
 
     /// Install on the main run loop. Needs Accessibility or Input Monitoring;
@@ -84,6 +98,7 @@ public final class UserInputTap {
                 if let t = me.tap { CGEvent.tapEnable(tap: t, enable: true) }
             } else if let o = UserInputTap.observe(type, event, time: me.clock.now()) {
                 me.handle(o)
+                if !o.isOurs { me.report(type, event) }
             }
             return Unmanaged.passUnretained(event)
         }

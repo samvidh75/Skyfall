@@ -266,9 +266,6 @@ public enum ChromeMediaTab {
         return "Couldn’t verify the Chrome tab."
     }
 
-    /// The user or an earlier version said no: macOS does not ask again.
-    public static var controlRefused: Bool { ChromeAccess.status(ask: false) == -1743 }
-
     /// Lets macOS ask, once, whether Skyfall may control Chrome. Off the main
     /// thread: the call waits for the answer. macOS can only ask while Chrome
     /// runs, so `launch` opens it behind the setup window first.
@@ -294,7 +291,7 @@ public enum ChromeMediaTab {
         guard syncBrowser(),
               !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty else { return false }
         let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
-        let ask = !attempted
+        let ask = !attempted && !ChromeTabs.available  // macOS opens the link without Automation: never interrupt a task to ask
         attempted = true
         guard AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, ask) == noErr,
               let source = script(url.absoluteString, previous: accepts(url.absoluteString) ? owned : nil,show:show,newTab:newTab),
@@ -360,14 +357,20 @@ extension ChromeMediaTab {
         """
     }
 
+    /// The page's buttons as Accessibility shows them, without Chrome's permission for scripts.
+    private static func pageControls() -> String? {
+        guard ChromeTabs.available, let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return nil }
+        return ElementReader.controls(pid: app.processIdentifier)
+    }
+
     static func inspect(_ operation:String, field:Int) -> String {
         guard let code = inspectionScript(operation,field:field),
               NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle else { return "Select the Chrome page first." }
         let target = NSAppleEventDescriptor(bundleIdentifier:bundle)
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else { return "Chrome automation is unavailable." }
+        guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else { return pageControls() ?? "Chrome automation is unavailable." }
         var error:NSDictionary?
         guard let result = NSAppleScript(source:code)?.executeAndReturnError(&error).stringValue,
-              error == nil else { return "Chrome didn’t allow page inspection." }
+              error == nil else { return (operation == "inspect" ? pageControls() : nil) ?? "Chrome didn’t allow page inspection." }
         if result == "focused" && field > 0 { return "Focused field \(field)." }
         if result == "loading" { return "Chrome is still loading the page." }
         if result == "missing" { return "That editable field isn’t visible." }

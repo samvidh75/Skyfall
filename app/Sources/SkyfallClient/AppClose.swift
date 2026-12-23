@@ -12,11 +12,13 @@ struct AppClose {
     private let force: Bool
     private var tab: ChromeCloseTarget? = nil
     private var menu: ChromeMenuClose? = nil
+    private var strip: (ChromeTabs, ChromeTabs.Tab, Bool)? = nil  // without Automation: the tab, and whether to only show it
     private var named: (NamedChromeTab, NSRunningApplication, String, Bool)? = nil
     private(set) var closesVisibleTab = false
-    var available: Bool { named != nil || menu != nil || tab != nil || !targets.isEmpty }
+    var available: Bool { strip != nil || named != nil || menu != nil || tab != nil || !targets.isEmpty }
     var summary: String {
         if menu != nil { return "Close the Chrome tab in front" }
+        if let strip { return "Close Chrome tab “" + String(strip.1.name.prefix(80)) + "”" }
         if let named { return "Close Chrome tab “" + named.0.display + "”" }
         if let tab { return "Close the " + tab.host + " tab in Chrome" }
         if force {
@@ -95,6 +97,12 @@ struct AppClose {
             targets = []
             guard let browser = NSRunningApplication.runningApplications(withBundleIdentifier:"com.google.Chrome").first,
                   let rows = NamedChromeTab.read() else {
+                if let chrome = ChromeTabs() {  // no Automation: press it like a person
+                    let (tab, why) = chrome.only(names[0])
+                    if let tab { strip = (chrome, tab, action == "focusTab") }
+                    failure = why
+                    return
+                }
                 failure = "I couldn’t read Chrome’s tabs. Check Chrome and Automation access."
                 return
             }
@@ -113,6 +121,12 @@ struct AppClose {
             tab = ChromeCloseTarget.find(names[0])
             // Not the selected tab: the one tab with that name, wherever it is.
             if tab == nil, let match = Self.onlyTab(named: names[0]) { named = (match.0, match.1, names[0], false) }
+            if tab == nil, named == nil, !ChromeAccess.granted, let chrome = ChromeTabs() {
+                let (found, why) = chrome.only(names[0])
+                if let found { strip = (chrome, found, false) }
+                failure = why
+                return
+            }
             failure = "Select the " + names[0] + " tab in a normal Chrome window and check Skyfall’s Chrome Automation access. No tabs closed."
             return
         }
@@ -142,6 +156,13 @@ struct AppClose {
             failure = ""
             return
         }
+        if action == "visibleClose", names.count == 1, found.isEmpty, !ChromeAccess.granted,
+           let chrome = ChromeTabs(), let match = chrome.only(names[0]).0 {
+            targets = []
+            strip = (chrome, match, false)
+            failure = ""
+            return
+        }
         targets = found
         failure = missing.isEmpty ? "" : "No unique running app matched " + missing.joined(separator: ", ") + "."
     }
@@ -161,6 +182,7 @@ struct AppClose {
     }
 
     @MainActor func perform(verified: () -> Void = {}) async -> String {
+        if let strip { return await strip.0.perform(strip.1, focus:strip.2, verified:verified) }
         if let named { return await named.0.apply(in:named.1, query:named.2, focus:named.3, requireSelected:closesVisibleTab, verified:verified) }
         if let menu { return await menu.close(verified:verified) }
         if let tab { return tab.close(verified:verified) }
@@ -291,8 +313,6 @@ struct ChromeMenuClose {
         guard let item = item(), AXUIElementPerformAction(item,kAXPressAction as CFString) == .success else {
             return "Chrome didn’t take Close Tab. Check Skyfall’s Accessibility permission."
         }
-        // Ask for Chrome control now, so names and lists of tabs work next time.
-        if ChromeAccess.undecided { ChromeMediaTab.requestControl() }
         for _ in 0..<12 {
             try? await Task.sleep(for:.milliseconds(80))
             let after = Self.value(window,kAXTitleAttribute) as? String

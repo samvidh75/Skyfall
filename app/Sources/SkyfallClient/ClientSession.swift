@@ -188,6 +188,11 @@ public final class ClientSession {
     public var inputUnfinished: Bool { inFlight != nil || !queue.isEmpty || !executor.held.isEmpty }
     let work = DispatchQueue(label: "skyfall.exec")
     let axWork = DispatchQueue(label: "skyfall.ax")
+    /// Names of controls the user presses are looked up here, never on the queues that act.
+    private let watchWork = DispatchQueue(label: "skyfall.watch", qos: .utility)
+    private var watching = 0
+    /// Memory and Learning are on: what the user does themselves teaches Skyfall.
+    private var learnsFromUser = false
     public private(set) var live: LiveState?
     /// Whether the app's microphone is capturing right now (push to talk
     /// held, or Live on). The app owns the microphone, so it answers; nil
@@ -304,7 +309,7 @@ public final class ClientSession {
 
     /// What this client tells the brain it can do.
     var capabilities: [String] {
-        var c = Skyfall.capabilities + ["native.result", "visible.close", SystemControl.capability]
+        var c = Skyfall.capabilities + ["native.result", "visible.close", SystemControl.capability, UserActions.capability]
         if config.listsFrontElements { c.append(FrontElements.capability) }
         if overlay != nil {
             c.append("draw")
@@ -338,6 +343,8 @@ public final class ClientSession {
             t.onEscape = { [weak self] in
                 DispatchQueue.main.async { self?.escapePressed() }
             }
+            t.onPress = { [weak self] point in DispatchQueue.main.async { self?.userDid { UserActions.pressed(at: point) } } }
+            t.onShortcut = { [weak self] keys in DispatchQueue.main.async { self?.userDid { UserActions.used(keys) } } }
             if !t.start() {
                 if config.mode == .drive {
                     events.disconnected("Drive requires Input Monitoring")
@@ -692,8 +699,25 @@ public final class ClientSession {
     public func taskAction(_ type: String, id: String) { send(type, ["task_id": id]) }
 
     /// Planner context from the local memory ("" clears it on the brain).
-    public func setConversationMemory(_ enabled: Bool, learning: Bool = false, resetLearning: Bool = false) {
-        send(EventType.conversationMemory, ["enabled": enabled, "learning": enabled && learning, "resetLearning": resetLearning])
+    public func setConversationMemory(_ enabled: Bool, learning: Bool = false, resetLearning: Bool = false, forgetHistory: Bool = false) {
+        learnsFromUser = enabled && learning
+        send(EventType.conversationMemory, ["enabled": enabled, "learning": enabled && learning, "resetLearning": resetLearning,
+                                            "forgetHistory": forgetHistory])
+    }
+
+    /// Main thread. Only with Memory and Learning on, in the user's own whole-screen session.
+    private func userDid(_ look: @escaping @Sendable () -> [String: String]?) {
+        guard learnsFromUser, brainVerified, !stopped, watching < 3, config.ownerToken != nil, config.mode == .background,
+              config.targetApp == nil, !config.isPrivate else { return }
+        watching += 1
+        watchWork.async { [weak self] in
+            let found = look()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.watching -= 1
+                if let found, self.learnsFromUser, self.brainVerified, !self.stopped { self.send(EventType.userAction, found) }
+            }
+        }
     }
 
     public func setMemory(_ text: String) {
@@ -1048,10 +1072,11 @@ public final class ClientSession {
         send(EventType.nativeResult, ["id": JSONValue.string(id), "ok": .bool(verified)])
     }
 
-    /// Chrome's tabs can only be named once macOS lets Skyfall ask Chrome.
-    /// The first time, macOS shows its question and the request goes on after it.
+    /// Without Automation, Chrome's tabs are read and pressed through
+    /// Accessibility (`ChromeTabs`). Only when neither is allowed does macOS
+    /// show its question, and the request goes on after it.
     private func withChrome(needed: Bool = true, _ work: @escaping () -> Void) {
-        guard needed, ChromeAccess.undecided else { work(); return }
+        guard needed, ChromeAccess.undecided, !ChromeTabs.available else { work(); return }
         Task { @MainActor [weak self] in
             _ = await ChromeAccess.ensure()
             guard let self, self.config.ownerToken != nil, self.brainVerified, self.config.mode == .background,
@@ -1137,7 +1162,13 @@ public final class ClientSession {
                   let value = data["value"], value.count <= 80 else { return }
             switch data["destination"] {
             case "history": searchHistory?(value)
-            case "tab": withChrome { [weak self] in self?.say(ChromeMediaTab.selectTab(value)) }
+            case "tab":
+                if !ChromeAccess.granted, ChromeTabs.available {
+                    Task { @MainActor [weak self] in
+                        let outcome = await ChromeTabs.select(value)
+                        if let self, !self.stopped { self.say(outcome) }
+                    }
+                } else { withChrome { [weak self] in self?.say(ChromeMediaTab.selectTab(value)) } }
             default: return
             }
         case EventType.browserInspect:
@@ -1145,7 +1176,8 @@ public final class ClientSession {
                   !stopped, let data = try? env.payload([String:String].self), let action=data["action"],
                   let field=Int(data["field"] ?? "0") else { return }
             if action == "tabs" {
-                if ChromeAccess.undecided {
+                if !ChromeAccess.granted, let tabs = ChromeTabs.list() { events.say(tabs); return }
+                if ChromeAccess.undecided, !ChromeTabs.available {
                     withChrome { [weak self] in if !ChromeAccess.undecided { self?.handle(env) } }
                     return
                 }

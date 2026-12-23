@@ -1756,9 +1756,9 @@ final class AppState: ObservableObject {
     /// The planner context for the brain: the memory when on, else "".
     var memoryContext: String { companion.memoryEnabled ? memory.context() : "" }
 
-    func updateLearning(reset: Bool = false) {
+    func updateLearning(reset: Bool = false, forgetHistory: Bool = false) {
         let enabled = defaults.object(forKey:"skyfall.learning") as? Bool ?? true
-        session?.setConversationMemory(companion.memoryEnabled, learning:enabled, resetLearning:reset)
+        session?.setConversationMemory(companion.memoryEnabled, learning:enabled, resetLearning:reset, forgetHistory:forgetHistory)
     }
 
     func sendMemory() {
@@ -1770,6 +1770,7 @@ final class AppState: ObservableObject {
     func clearMemory() {
         try? memory.clear()
         sendMemory()
+        updateLearning(forgetHistory: true)
         objectWillChange.send()
     }
 
