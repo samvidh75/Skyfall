@@ -89,8 +89,8 @@ struct PopoverView: View {
                 .disabled(!state.localLive && (state.listening || state.speechModel.isEmpty || state.status != .connected || !state.disclosureAccepted))
                 }
             }
-            if let note = state.talkMovedNote ?? state.shortcutNote {
-                shortcutNotice(note, dismissable: state.talkMovedNote != nil).padding(.horizontal, 14).padding(.top, 6)
+            if let note = state.shortcutNote {
+                shortcutNotice(note).padding(.horizontal, 14).padding(.top, 6)
             }
             if let note = state.updateNote {
                 updateNotice(note).padding(.horizontal, 14).padding(.top, 6)
@@ -344,18 +344,14 @@ struct PopoverView: View {
         .accessibilityLabel("Talk shortcut: hold \(state.companion.talk.words), from any app")
     }
 
-    /// Under the talk hint: the shortcut was changed for this Mac, or the
-    /// chosen one is held by macOS or another app (also in Settings > Shortcuts).
-    func shortcutNotice(_ note: String, dismissable: Bool) -> some View {
+    /// Under the talk hint: a shortcut is held by macOS or another app (also
+    /// in Settings > Shortcuts).
+    func shortcutNotice(_ note: String) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: "keyboard").font(.system(size: 10)).foregroundStyle(P.hold)
             Text(note).font(T.caption).foregroundStyle(P.ink2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            if dismissable {
-                Button("OK") { state.talkMovedNote = nil }.buttonStyle(LinkButton())
-            } else {
-                Button("Change") { openSettings() }.buttonStyle(LinkButton())
-            }
+            Button("Change") { openSettings() }.buttonStyle(LinkButton())
         }
     }
 

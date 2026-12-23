@@ -300,3 +300,53 @@ def test_done_without_doing_anything_is_not_believed(monkeypatch):
             assert "you have not done anything yet" in me.google.prompts[-1][0]
 
     asyncio.run(run())
+
+
+def look_again(monkeypatch, *plans, looks):
+    """A two-turn task; the model's answers to "is it finished?" are `looks`."""
+
+    async def run():
+        async with mac(monkeypatch, vision=False) as me:
+            replies, verdicts, seen = iter(plans), iter(looks), []
+
+            def plan(prompt, images):
+                if "You check whether a computer task is finished" in prompt:
+                    seen.append(images)
+                    verdict = next(verdicts)
+                    if isinstance(verdict, Exception):
+                        raise verdict
+                    return verdict
+                return next(replies)
+
+            me.google.plan = plan
+            at = await me.say("Rename the newest file on my desktop to report")
+            clicks = 0
+            while not (ended := [d for k, d in me.events[at:] if k == "task.updated" and d["state"] in ("done", "failed", "stopped")]):
+                if (now := sum(line.startswith("click") for line in me.lines(at))) > clicks:
+                    clicks = now
+                    await asyncio.sleep(0.1)
+                    await me.show(f"step {now}", ("red", "green", "blue")[now % 3])  # the screen reacts to a click
+                await asyncio.sleep(0.01)
+            return ended[-1], seen, [p for p, _ in me.google.prompts]
+
+    return asyncio.run(asyncio.wait_for(run(), 60))
+
+
+TWO_TURNS = ("click 10 10", 'click 20 20\ndone "Renamed."')
+
+
+def test_a_wrong_done_is_caught_by_looking_at_the_screen(monkeypatch):
+    task, seen, prompts = look_again(monkeypatch, *TWO_TURNS, 'click 30 30\ndone "Renamed."', looks=["MISSING: the file is still called draft", "DONE"])
+    assert task["state"] == "done" and len(seen) == 2 and all(seen)  # each look had the picture
+    assert any("the file is still called draft" in p and "a second time" in p for p in prompts)
+
+
+def test_a_result_missing_twice_is_not_called_done(monkeypatch):
+    task, seen, _ = look_again(monkeypatch, *TWO_TURNS, 'click 30 30\ndone "Renamed."', looks=["MISSING: still draft", "MISSING: still draft"])
+    assert task["state"] != "done" and len(seen) == 2
+
+
+@pytest.mark.parametrize("verdict", ["DONE", "UNSURE", "I think it went well", ""])
+def test_only_a_clear_no_sends_a_task_back(monkeypatch, verdict):
+    task, seen, _ = look_again(monkeypatch, *TWO_TURNS, looks=[verdict])
+    assert task["state"] == "done" and len(seen) == 1
