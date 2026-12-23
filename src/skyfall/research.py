@@ -206,7 +206,7 @@ def queries(a: Ask) -> list[tuple[str, bool]]:
     return [(s, False), (s, True), (f"{s} study evidence", False), (f"{s} review comparison", False), (f"{s} problems criticism", False)]
 
 
-async def _search(client, query: str, news: bool) -> list[Source]:
+async def _search(client, query: str, news: bool, max_age: int = 0) -> list[Source]:
     if news:
         raw = await public_lookup.fetch(client, "https://news.google.com/rss/search", q=query + " when:30d", hl="en-US", gl="US", ceid="US:en")
     else:
@@ -220,7 +220,10 @@ async def _search(client, query: str, news: bool) -> list[Source]:
         host = urlsplit(source.get("url", "") if news and source is not None else link).hostname or ""
         if stamp := item.findtext("pubDate"):
             try:
-                day = f"{parsedate_to_datetime(stamp):%d %b %Y}"
+                when = parsedate_to_datetime(stamp)
+                if max_age and (datetime.now(timezone.utc) - when.astimezone(timezone.utc)).days > max_age:
+                    continue
+                day = f"{when:%d %b %Y}"
             except (TypeError, ValueError):
                 day = ""
         body = title if news else " ".join((item.findtext("description") or "").split())
@@ -230,10 +233,23 @@ async def _search(client, query: str, news: bool) -> list[Source]:
     return out[:12]
 
 
+def _stems(text: str) -> set[str]:
+    return {w[:-1] if w.endswith("s") and len(w) > 4 else w for w in public_lookup.terms(text)} - {"versus", "compared"}
+
+
+def about(a: Ask, text: str) -> bool:
+    """Whether a result is about the subject. One shared word is not enough:
+    a search for "heat pumps" also returns the film "Heat"."""
+    wanted = _stems(a.subject)
+    if a.finance:  # headlines shorten "Reliance Industries" to "Reliance"
+        first = re.search(r"\w{3,}", a.subject)
+        wanted = _stems(first[0]) if first else wanted
+    return len(wanted & _stems(text)) >= min(2, len(wanted))
+
+
 async def collect(client, a: Ask) -> list[Source]:
     """Reports about the subject from as many sites as possible, best first."""
-    rows = await asyncio.gather(*(_search(client, q, news) for q, news in queries(a)), return_exceptions=True)
-    wanted = public_lookup.terms(a.subject)
+    rows = await asyncio.gather(*(_search(client, q, news, 200 if a.finance else 0) for q, news in queries(a)), return_exceptions=True)
     seen, sites, picked = set(), {}, []
     lists = [r for r in rows if isinstance(r, list)]
     for turn in range(12):  # one from each search in turn: no search fills the list
@@ -242,7 +258,7 @@ async def collect(client, a: Ask) -> list[Source]:
                 continue
             s = found[turn]
             key = re.sub(r"\W+", " ", s.title.rsplit(" - ", 1)[0].casefold()).strip()
-            if key in seen or sites.get(s.host, 0) >= 2 or (wanted and not wanted & public_lookup.terms(s.title + " " + s.text)):
+            if key in seen or sites.get(s.host, 0) >= 2 or not about(a, s.title + " " + s.text):
                 continue
             seen.add(key)
             sites[s.host] = sites.get(s.host, 0) + 1
@@ -342,15 +358,19 @@ async def gather(a: Ask, make_client: Callable[[], httpx.AsyncClient] = client) 
                 return await public_lookup.stock(c, a.subject) or ""
 
         async def known():
-            with suppress(Exception):
-                found = await price()
-                return found if "·" in found else ""
+            for _ in range(2):  # a quote can fail once and work the next moment
+                with suppress(Exception):
+                    if "·" in (found := await price()):
+                        return found
             return ""
 
         async with asyncio.timeout(28):
             quote = ""
             if a.maybe:
                 quote = await known()
+                # "Should I buy milk?": MILK is a ticker, but not what was meant.
+                if a.subject.islower() and re.search(rf"· {re.escape(a.subject.upper())} ·", quote):
+                    quote = ""
                 a = Ask(a.subject, bool(quote))
                 sources = await collect(c, a)
             else:

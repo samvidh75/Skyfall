@@ -17,7 +17,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, instant, reason, research, workflows, projects
+from .. import draw, instant, manual, reason, recent_files, research, workflows, projects
 from ..spoken import core as spoken_core, lesson as spoken_lesson, nearly, understand, several as spoken_several
 from ..providers import limits
 from ..providers.base import ProviderError, blip_delay, next_step
@@ -1059,6 +1059,8 @@ class Session:
                         cleared = await asyncio.to_thread(adaptive.update,self.cfg.data_dir,"clear")
                         if not await asyncio.to_thread(experience.Experience(self.cfg.data_dir).clear):
                             cleared = None
+                        if not await asyncio.to_thread(manual.forget, self.cfg.data_dir):
+                            cleared = None
                         await self.emit("answer.preview", text="Learning reset." if cleared else "Couldn’t clear learning.")
                     if enabled:
                         self.profile = await asyncio.to_thread(adaptive.update,self.cfg.data_dir,"load") or (0,{},0)
@@ -1537,7 +1539,7 @@ class Session:
         return False
 
     async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, _routed=False,
-                    _observe=False, _approach="", _look=False, _named=False):
+                    _observe=False, _approach="", _look=False, _named=False, _prepared=None):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
@@ -1551,7 +1553,8 @@ class Session:
         if (user and self.owner and self.mode == "background" and (mode or "background") == "background" and not _routed
                 and not self.target_app and not self.stopping and not self.guard_tripped()
                 and key is None and provider is None and decider is None and resolve_platform(self.platform) == "macos"
-                and not routines.match(self.routines, text) and (said := understand(text, self.wordings))):
+                and not routines.match(self.routines, text) and not (self.may_learn_apps() and manual.learn_request(text))
+                and (said := understand(text, self.wordings))):
             self.used_wording(text)
             if said.control and "system.control" in self.capabilities:
                 if said.control == "force_quit":  # the app asks first
@@ -1576,6 +1579,13 @@ class Session:
                 raise ValueError("The read queue is full.")
             self.require_key(self.cfg.provider)
             self.queue_read(self.do_research, text, topic, cloud=True)
+            return
+        if (user and not _routed and key is None and provider is None and decider is None and (mode or "background") == "background"
+                and self.may_learn_apps() and not routines.match(self.routines, text) and (app := manual.learn_request(text))):
+            if len(self.read_jobs) >= 24:
+                raise ValueError("The read queue is full.")
+            self.require_key(self.cfg.provider)
+            self.queue_read(self.learn_app, text, app, cloud=True)
             return
         if (user and self.owner and not self.target_app and not self.stopping and not self.guard_tripped()
                 and key is None and provider is None and decider is None and resolve_platform(self.platform) == "macos"):
@@ -2012,6 +2022,16 @@ class Session:
         # keys without looking at the screen: never let them reach a real app.
         if scripted(provider or self.cfg.provider) and not self.scripted_ok(mode or self.mode):
             raise DryRunOnly()
+        file_hint, app_hint = _prepared or ("", "")
+        if (user and not routine and not screen_read and self.owner and not self.local and key is None and _prepared is None
+                and provider is None and decider is None and resolve_platform(self.platform) == "macos"
+                and (mode or self.mode) in ("background", "drive") and not self.target_app):
+            want = recent_files.wanted(text)
+            app = manual.task_app(text) if self.may_learn_apps() else None
+            if want or app:  # reading takes a moment; "stop" must get through meanwhile
+                self.idle()
+                self.queue_read(self.prepare, text, mode, want, app, {"_routed": _routed, "_approach": _approach}, cloud=True)
+                return
         previous = self.mode
         self.mode = mode or self.mode
         try:
@@ -2097,6 +2117,11 @@ class Session:
             if context := skills_local.followup(text, self.memory):
                 b.hints.append(context)
                 b.private_hints.append(context)
+            for extra in filter(None, (file_hint, app_hint)):
+                b.hints.append(extra)
+                b.private_hints.append(extra)
+            if file_hint:
+                b.gate.confirmations = True
             if user and workflows.game(text):
                 b.hints.append(workflows.GAME_HINT)
             if movie_title or skills_local.media_request(text):
@@ -2449,6 +2474,86 @@ class Session:
             if failed and i + 1 < len(parts):
                 await self.emit("answer.preview", text=f"“{part[:60]}” didn’t work, so I didn’t do the rest.")
                 return
+
+    def may_learn_apps(self):
+        """Reading an app's manual: in the app that owns this brain, with
+        Memory and Learning on and a model that may see public text."""
+        return bool(self.learns_routes() and self.mode == "background" and not self.target_app and not self.stopping
+                    and not self.guard_tripped() and resolve_platform(self.platform) == "macos"
+                    and workflows.text_capable(self.cfg.provider))
+
+    async def learn_app(self, text, app):
+        """"Learn Photoshop": its table of contents and the essentials."""
+        name, epoch = app.title(), self.learning_epoch
+        use = manual.wants_open(text)
+        known = await asyncio.to_thread(manual.Manual, self.cfg.data_dir, app)
+        if known.fresh() and known.basic:
+            if use:
+                return await self.start("open " + name, user=True, _routed=True)
+            await self.emit("answer.preview", text=f"I already read {name}’s help. What should I do in {name}?")
+            return True
+        await self.emit("answer.preview", text=f"Reading {name}’s official help…")
+        try:
+            m, pages = await manual.learn(self.cfg.data_dir, app, lambda fn: self.when_allowed(text, fn))
+        except Exception as exc:
+            log("Manual failed: " + type(exc).__name__)
+            await self.emit("answer.preview", text=next_step(exc) or f"I couldn’t read {name}’s help. Check your connection and try again.")
+            return False
+        if epoch != self.learning_epoch:  # learning was turned off or reset meanwhile
+            await asyncio.to_thread(manual.forget, self.cfg.data_dir)
+            return False
+        if not m.tasks:
+            await self.emit("answer.preview", text=f"I saved the contents of {name}’s help, {len(m.index)} pages, but couldn’t learn the basics from it. "
+                            "I’ll read the right page when you give me a task.")
+            return False
+        await self.emit("answer.preview", text=f"I read {pages} pages of {name}’s help and learned {len(m.tasks)} basics. I also saved the list of all "
+                        f"{len(m.index)} pages, and read the right ones for each task. What should I do in {name}?")
+        if use and not self.turn_busy() and not self.stopping:
+            await self.start("open " + name, user=True, _routed=True)
+        return True
+
+    async def prepare(self, text, mode, want, app, options):
+        """Find the file and read the app's help that a task needs, then start it."""
+        file_hint = app_hint = ""
+        if want:
+            found, closed = await asyncio.to_thread(recent_files.find, want)
+            if found is None or (not want.name and time.time() - found.at > recent_files.RECENT_S):
+                said = (f"The newest {want.kind} I can find is “{found.path.name[:80]}”, from {found.age()}. If you mean that one, "
+                        f"say “the {want.kind} called” and its name." if found else
+                        f"I couldn’t find {'that' if want.name else 'a recent'} {want.kind}.")
+                if closed:
+                    said += f" macOS doesn’t let me read {', '.join(closed)}. Allow it in System Settings → Privacy & Security → Files & Folders."
+                await self.emit("answer.preview", text=said)
+                return False
+            file_hint = recent_files.hint(found, want)
+            await self.emit("say", text=f"Using {found.path.name[:80]}, from {found.age()}.")
+        if app:
+            app_hint = await self.manual_hint(text, app)
+        if self.stopping or self.guard_tripped():
+            return False
+        if self.turn_busy():
+            await self.emit("answer.preview", text="Another task started in the meantime. Say this one again when it is done.")
+            return False
+        await self.start(text, mode, user=True, _prepared=(file_hint, app_hint), **options)
+        return True
+
+    async def manual_hint(self, text, app):
+        """What the app's help says about this task, read now if needed.
+        Never blocks a task: without it the planner works from the screen."""
+        wanted, epoch = manual.topic(text), self.learning_epoch
+        try:
+            m = await asyncio.to_thread(manual.Manual, self.cfg.data_dir, app)
+            if not (m.fresh() and m.covers(wanted)):
+                await self.emit("answer.preview", text=f"Checking {app.title()}’s help for this…")
+                async with asyncio.timeout(40):
+                    m, _ = await manual.learn(self.cfg.data_dir, app, lambda fn: self.when_allowed(text, fn), wanted)
+        except Exception as exc:
+            log("Manual failed: " + type(exc).__name__)
+            return ""
+        if epoch != self.learning_epoch:
+            await asyncio.to_thread(manual.forget, self.cfg.data_dir)
+            return ""
+        return m.hint(wanted)
 
     async def do_research(self, text, topic):
         """Search widely, then one cited verdict: a short answer and a report

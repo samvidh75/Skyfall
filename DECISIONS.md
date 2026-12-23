@@ -4,6 +4,12 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | Skyfall learns apps only from a fixed list of official help sites, not from search results. | Text from any website could carry instructions. Search engines also ignored the filter for official sites. |
+| 2026-12-23 | It saves the whole list of help pages but reads only the pages a task needs. | All of Photoshop’s help does not fit in one model request, and a free key could not pay for it. |
+| 2026-12-23 | Posting always asks first, also when you said “upload”. | A public post cannot be fully taken back. |
+| 2026-12-23 | Created your cloud environment “skyfall”, which allows Google News, Bing and Yahoo Finance. | Needed to test research on the live web. The approval went through. |
+| 2026-12-23 | Mac tests run one at a time. | 786 at once starved each other: tests timed out that wait for the main thread. None is skipped. |
+| 2026-12-23 | Two older tests were changed: one because “close this tab” now works in Photoshop, one because “switch to Safari” no longer needs the planner. | You asked for the new behavior. |
 | 2026-12-23 | “Open Netflix and close this tab” is not run as two quick commands. | After the first step, “this tab” is another one. |
 | 2026-12-23 | No “Did you mean…?” question for speech that almost matches a command. | Tried and measured: it would have rescued 4 of 82 misses and interrupted ordinary talk 3 times. |
 | 2026-12-23 | Games are played move by move from a new picture each time. No claim about fast games. | One look takes a second or more with a free key. Skyfall says when a game is too fast. |
