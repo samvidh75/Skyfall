@@ -8,6 +8,7 @@ What Skyfall still lacks, most valuable first. Rank = impact × how often it com
 |---:|---|---:|---:|---:|---|
 | 25 | Never run by hand on a real Mac with a real Gemini key | 5 | 5 | 1 | Needs you: [NEEDS_SAM.md](NEEDS_SAM.md) |
 | 8 | About 3 in 10 new wordings are not understood without the model | 4 | 4 | 2 | Collect real misses from use, not more invented ones |
+| 8 | Long tasks are slow: one picture per step | 5 | 5 | 3 | Measure time per step on a Mac first; then send only the changed part of the screen |
 | 6.7 | Research quality is checked for support, not for being right | 5 | 4 | 3 | Judge 20 real reports by hand |
 | 6 | Uploads in Background mode depend on the file dialog accepting keys | 4 | 4 | 3 | Try Instagram and YouTube on a Mac |
 | 5.3 | Everyday jobs with no fixed skill: tidy Downloads, fill forms, join calls, compare prices, invoices | 4 | 4 | 3 | Add one scenario each, then fix what fails |
@@ -20,6 +21,7 @@ What Skyfall still lacks, most valuable first. Rank = impact × how often it com
 
 | Gap | Proof |
 |---|---|
+| A wrong “done” was believed for everyone without an OpenAI key | `tests/test_end_to_end.py` |
 | Everyday commands failed in most wordings | [BENCHMARKS.md](BENCHMARKS.md): 13% before; 69% on wordings never tuned on |
 | “Close this tab” in Photoshop or Safari | `tests/test_spoken.py`, `tests/test_reason.py` |
 | No volume, brightness, media, window or screenshot control | `SystemControlTests.swift`, simulator |

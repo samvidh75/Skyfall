@@ -7,6 +7,8 @@
 - New spoken controls: volume, mute, pause, next song, brightness, minimize, hide, full screen, screenshot, lock screen, show desktop, force quit.
 - “Close this tab” also closes the document in front in Photoshop and other apps.
 - “Open Calculator” brings the app to the front in Background mode.
+- “Done” is checked: after a longer task the model looks at the final screen, and continues if something is missing. It never sends or posts again because of this.
+- “Upload the video I just created” also works in Drive mode.
 - “I want you to use Photoshop” reads the app’s official help first and learns from it. Each task then reads the pages about it. Twenty-one apps.
 - Live now takes plain laptop requests such as “print this document”, “zip these files” and “turn on Do Not Disturb” without “Skyfall” first.
 - Reminders understand “at 8 in the evening”, and ask when morning or evening is missing.

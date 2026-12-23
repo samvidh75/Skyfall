@@ -343,8 +343,6 @@ final class AppState: ObservableObject {
     @Published var openShortcutNote: String?
     /// The open shortcut, only when it works on this Mac.
     var workingOpenShortcut: Shortcut? { openShortcutNote == nil ? companion.open : nil }
-    /// Set on the launch where a saved ⌃Space was changed to ⌃⇧Space.
-    @Published var talkMovedNote: String?
     /// The latest answer Skyfall gave in words (Copy / Insert).
     @Published var answer: String?
     @Published var answerNote: String?
@@ -494,10 +492,8 @@ final class AppState: ObservableObject {
         self.microphones = microphones
         self.mic = mic
         let d = store
-        // Not ⌃Space on a Mac where macOS switches the input source on it: the
-        // default, and a saved ⌃Space once (the popover says so). Sample and
-        // self-test settings keep the plain default.
-        var talkMoved = false
+        // The app always talks on ⌃⌥K (Settings shows it as fixed). Sample
+        // and self-test settings keep the plain default.
         if d === UserDefaults.standard {
             let loaded = CompanionSettings.load(from: d, symbolicHotKeys: AppState.symbolicHotKeys,
                                                 keyboardSources: AppState.keyboardSources)
@@ -580,7 +576,6 @@ final class AppState: ObservableObject {
             d.set(consent.stored, forKey: "disclosureRecipients")
             d.removeObject(forKey: "disclosureAccepted")
         }
-        if talkMoved { talkMovedNote = SystemShortcuts.movedNote() }
         Theme.Buddy.speed = cursorSpeed  // didSet does not run in init
         overlay.drawing.setVisibleToModel(drawingsVisible)
         if !drawingOn { overlay.drawing.store.setPaused(true) }

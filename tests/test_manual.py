@@ -202,3 +202,25 @@ def test_an_old_or_missing_file_is_not_guessed(monkeypatch, tmp_path):
     make(tmp_path / "home", "Movies/wedding.mov", 30 * 86400)
     (r,), prompts = say(monkeypatch, tmp_path, "upload my latest video to youtube", model=model)
     assert not prompts and "wedding.mov" in " ".join(r.said)
+
+
+def test_the_file_is_also_found_in_drive(monkeypatch, tmp_path):
+    """The read queue takes Background only: a Drive request vanished in it."""
+    make(tmp_path / "home", "Movies/beach.mov")
+    brain_host.as_brain_host(monkeypatch, "macos")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+    async def go():
+        async with Simulation() as sim, sim.client() as mac:
+            s, started = mac.session, []
+            s.mode, s.consent, start = "drive", True, s.start
+
+            async def again(text, mode=None, **options):
+                started.append(options["_prepared"][0])
+
+            s.start = again
+            await start("upload the video that I just created to youtube", user=True)
+            return started
+
+    started = asyncio.run(asyncio.wait_for(go(), 20))
+    assert len(started) == 1 and "~/Movies/beach.mov" in started[0]

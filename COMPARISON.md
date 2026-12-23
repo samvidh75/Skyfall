@@ -18,6 +18,34 @@ Written 2026-12-23. **No benchmark here shows that Skyfall beats either one.** N
 | Tested by many people | No | Thousands of GitHub stars | Launched product | **Both others** |
 | Installs for anyone | Needs signing by you | Homebrew | In the ChatGPT app | **Both others** |
 
+## Rating
+
+These scores are the author’s judgement, from 0 to 10. They are **not measurements**: Skydive was never run here, and Skyfall never ran by hand on a real Mac. Skyfall’s evidence is its tests; Skydive’s is OpenAI’s own claims and early reviews.
+
+| Area | Weight | Skyfall | Skydive | Why |
+|---|---:|---:|---:|---|
+| Finishing long tasks on screen | 25 | 4 | 8 | Skyfall works from single pictures. Skydive watches live video |
+| Speed of long tasks | 15 | 4 | 9 | OpenAI reports about 2 minutes instead of 11 for its earlier agent. Skyfall is unmeasured |
+| Proven reliability | 15 | 3 | 7 | Skyfall has no users yet. Skydive is a launched product with early reviews |
+| Short everyday commands | 10 | 8 | 7 | Skyfall needs no model for them, but misses 31% of wordings it has not seen |
+| Safety | 10 | 7 | 8 | Both ask before sending or deleting. Only OpenAI published test results |
+| Price and openness | 10 | 9 | 4 | Free and open source, against a paid plan |
+| Research | 5 | 6 | 9 | Skyfall’s verdicts are untried with a real model |
+| Privacy | 5 | 6 | 6 | Skyfall keeps short commands local, but pictures go to your model provider. OpenAI says it does not store the screen |
+| Easy to install | 5 | 3 | 9 | Skyfall is not signed |
+| **Weighted total** | **100** | **5.2** | **7.5** | |
+
+Left out because nothing is known about Skydive: Hinglish, learning your wordings, and learning an app from its manual. Skyfall has all three.
+
+OpenAI published no absolute accuracy score for Skydive and no prompt injection result, so “better than Skydive” cannot be settled from public numbers.
+
+### What would raise Skyfall’s score
+
+1. **A day of real use on a Mac**, with every failure fixed. Affects reliability and long tasks, 40% of the weight.
+2. **A faster look at the screen**: send only what changed, and plan several steps for each picture.
+3. **The 50-request test below**, so these scores become measurements.
+4. **Signing and a normal download.**
+
 ## Where Skyfall can really win
 
 A free key, short commands and Indian English. The everyday commands need no model, so they are fast, private and never hit a limit.
@@ -36,3 +64,4 @@ Long visual tasks. A single picture every second or more cannot match a live vid
 
 - Freefall: [overview](https://osrepos.com/repo/walidboulanouar-freefall.md), [model choice and Demo](https://magica.com/news/freefall-open-source-mac-agent-model-choice)
 - Skydive: [plans and limits](https://www.digitalapplied.com/blog/openai-skydive-mac-computer-control-plans-limits), [usage](https://www.pcworld.com/article/3313128/), [launch](https://magica.com/news/openai-december-14-livestream-skydive)
+- Skydive, read on 2026-12-23: [hands-on](https://www.androidauthority.com/chatgpt-skydive-hands-on-how-to-use-3748612/), [MacStories](https://www.macstories.net/stories/openais-skydive-redefines-computer-use-again/), [benchmarks and security](https://neuraltrust.ai/blog/chatgpt-skydive), [how it works](https://www.datacamp.com/blog/openai-skydive). These were read as search summaries, not in full.

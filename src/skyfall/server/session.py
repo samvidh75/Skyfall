@@ -2030,7 +2030,11 @@ class Session:
             app = manual.task_app(text) if self.may_learn_apps() else None
             if want or app:  # reading takes a moment; "stop" must get through meanwhile
                 self.idle()
-                self.queue_read(self.prepare, text, mode, want, app, {"_routed": _routed, "_approach": _approach}, cloud=True)
+                options = {"_routed": _routed, "_approach": _approach}
+                if self.mode == "background":
+                    self.queue_read(self.prepare, text, mode, want, app, options, cloud=True)
+                else:  # the queue takes Background only; this is just the file search (MAX_SECONDS)
+                    await self.prepare(text, mode, want, None, options)
                 return
         previous = self.mode
         self.mode = mode or self.mode
