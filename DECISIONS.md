@@ -20,6 +20,10 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-23 | Created your cloud environment “skyfall”, which allows Google News, Bing and Yahoo Finance. | Needed to test research on the live web. The approval went through. |
 | 2026-12-23 | Mac tests run one at a time. | 786 at once starved each other: tests timed out that wait for the main thread. None is skipped. |
 | 2026-12-23 | Two older tests were changed: one because “close this tab” now works in Photoshop, one because “switch to Safari” no longer needs the planner. | You asked for the new behavior. |
+| 2026-12-23 | The last 20 messages are kept for an hour, in memory only. | You asked for 10 to 20. Older turns cost time and rarely matter. |
+| 2026-12-23 | “It” becomes the app only when nothing else in the request could be meant. | “Make a folder and put the file in it” is about the folder. |
+| 2026-12-23 | With Computer use allowed, Background clicks move your real pointer and apps opened by a task come to the front. Replaces “Opens by the planner stay behind”. | A click that does nothing is worse than a pointer that moves. Turn Computer use off to get the old way. |
+| 2026-12-23 | A short task that visibly changed the screen counts as a success for learning, until you say “that didn’t work”. | The offline checker cannot see, so otherwise nothing is ever learned with only a Gemini key. |
 | 2026-12-23 | “Open Netflix and close this tab” is not run as two quick commands. | After the first step, “this tab” is another one. |
 | 2026-12-23 | No “Did you mean…?” question for speech that almost matches a command. | Tried and measured: it would have rescued 4 of 82 misses and interrupted ordinary talk 3 times. |
 | 2026-12-23 | Games are played move by move from a new picture each time. No claim about fast games. | One look takes a second or more with a free key. Skyfall says when a game is too fast. |

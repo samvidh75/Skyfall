@@ -150,6 +150,15 @@ BACKGROUND_HINT = (
     "the front), and keys go to it all the same: never open it again to bring it forward."
 )
 
+# The user allowed their real mouse too (Computer use at setup).
+FRONT_HINT = (
+    "Mode: background, with the user's real mouse allowed. An app or page you open comes to the front, and a click or drag at a "
+    "position uses the real pointer, so it works on web pages and drawn canvases too. Keys go to the app you last opened or "
+    "clicked in, so system-wide shortcuts (Spotlight, the app switcher, Mission Control) do nothing: open an app with "
+    'open "Name", and click inside a window before typing or pressing keys there. If press #N changes nothing, click the '
+    "middle of that control by its position."
+)
+
 GRID_NOTE = "coordinates are on a 0-1000 grid over the attached screenshot: 0 0 is top-left, 1000 1000 bottom-right"
 
 POINT_PROMPT = """

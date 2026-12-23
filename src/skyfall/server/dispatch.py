@@ -478,6 +478,11 @@ RECOVERY_HINTS = {
 # The client looks the name or the element up before it touches any input, and
 # the rest of the turn is skipped, so nothing can land in the wrong app.
 DRIVE_RECOVERABLE = frozenset({"open_not_found", "element_disabled", "password_field"})
+# macOS drops the clicks and keys of an app without Accessibility: no other route helps.
+INPUT_NOT_ALLOWED = (
+    "macOS is not letting Skyfall click or type. In System Settings > Privacy & Security > Accessibility, turn Skyfall on "
+    "(if it is already on, turn it off and on again), then ask again"
+)
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it
 
@@ -674,6 +679,8 @@ class SessionBrain(Brain):
                 # planner why and let it try another way on the next turn.
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
+            elif isinstance(error, str) and error.startswith("input_not_allowed"):
+                self.killswitch.trigger(INPUT_NOT_ALLOWED)
             else:
                 self.killswitch.trigger("command failed or denied")
         elif cmd.verb == "note":

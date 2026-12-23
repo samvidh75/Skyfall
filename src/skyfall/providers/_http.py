@@ -32,6 +32,7 @@ def timeout_for(url: str) -> httpx.Timeout:
 
 
 USER_AGENT = "skyfall/0.1"
+KEEP_OPEN_S = 90.0
 
 # base URL -> (event loop, pooled client). An httpx.AsyncClient belongs to
 # the loop that first used it (its pool holds loop-owned sockets and locks),
@@ -56,11 +57,23 @@ def client(base_url: str = "") -> httpx.AsyncClient:
             timeout=timeout_for(base_url),
             headers={"user-agent": USER_AGENT},
             trust_env=not _is_loopback(httpx.URL(base_url).host),
+            # The default closes an idle connection after 5 s, so nearly every
+            # spoken request paid for a new one.
+            limits=httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=KEEP_OPEN_S),
         )
         _clients[base_url] = (loop, c)
     else:
         c = entry[1]
     return c
+
+
+async def preconnect(base_url: str) -> None:
+    """Open the connection a request will need while the user still speaks.
+    Asks for the bare origin: no key, no text and no picture is sent."""
+    try:
+        await client(base_url).head(_origin(base_url), timeout=5)
+    except (httpx.HTTPError, ValueError):
+        pass  # the request itself reports what is wrong
 
 
 async def aclose_all() -> None:

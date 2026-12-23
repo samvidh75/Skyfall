@@ -83,6 +83,14 @@ public enum Command: Equatable, Sendable {
         }
     }
 
+    /// Letting go of keys or the mouse: never refused.
+    public var isRelease: Bool {
+        switch self {
+        case .release, .releaseMouse: return true
+        default: return false
+        }
+    }
+
     /// Point and ink lines: drawn on the overlay, nothing else.
     public var isShow: Bool {
         switch self {

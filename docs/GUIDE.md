@@ -5,7 +5,7 @@
 | Mode | Behavior |
 | --- | --- |
 | Dry-run | Preview a plan without executing clicks. Your chosen provider may still receive screen context. |
-| Background | Use supported app and browser controls while leaving your pointer available. A requested switch can change focus. |
+| Background | Use app and browser controls. With Computer use allowed, clicks and drags move your real pointer and opened apps come to the front. Without it, your pointer stays free, but some web pages and canvases ignore the clicks. |
 | Drive | Allow foreground clicks and typing when enabled. Keep the target visible and avoid typing during the action. |
 | Guide | Ask for an explanation or visual guidance and perform the steps yourself. |
 

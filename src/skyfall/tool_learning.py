@@ -61,7 +61,8 @@ def load(directory, scope):
 
 def save_verified(directory, scope, routes, result):
     if (result.status != "done" or result.commands < 1
-            or result.verified_p is None or not .75 <= result.verified_p <= 1):
+            or not (getattr(result, "seen", False)
+                    or result.verified_p is not None and .75 <= result.verified_p <= 1)):
         return
     valid = [
         (scope, control, json.dumps(sorted(values)[:8]))

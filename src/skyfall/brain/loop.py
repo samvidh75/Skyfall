@@ -342,6 +342,9 @@ class RunResult:
     timings: list[ActionTiming] = field(default_factory=list)
     error: str | None = None
     verified_p: float | None = None  # step_done probability when the model said done
+    # The offline checker cannot see (it always answers 0.5): the model's second
+    # look found the result, or a short task visibly changed the screen.
+    seen: bool = False
     # status "error": the provider's name ("openai:gpt-6-luna") when the model
     # call itself failed (bad key, rate limit, network, a reply that could not
     # be read); "" for any other failure.
@@ -496,6 +499,7 @@ class Brain:
         self._script: list[str] | None = None  # those lines, once it has
         self._first_frame: Frame | None = None  # the screen before the task did anything
         self._looks = 0  # second looks at the finished screen (_look_again)
+        self._look: str | None = None  # what the last one said: done, unsure; None: none was due
         self.pending_control = None
         # Hints that go to the model but stay out of run logs (the user's memory).
         self.private_hints: list[str] = []
@@ -503,6 +507,7 @@ class Brain:
         self.extra_images: list[Frame] = []
         # During Live: (frame, since) -> one picture of the moments before it (live/eyes.py Reel).
         self.clip = None
+        self.opens_in_front = False  # Computer use is allowed: a Background open comes to the front
         self._clip_t = float("-inf")
         self.interrupted = asyncio.Event()
         # A terminal confirmation is open, and when the last one opened and
@@ -1557,7 +1562,7 @@ class Brain:
                 self._opened = None
             else:
                 self._opened = res.opened_app or cmd.args["text"]
-            if self.cfg.background and res.opened_kind == "app":
+            if self.cfg.background and res.opened_kind == "app" and not self.opens_in_front:
                 # Background never brings an app forward, so the next
                 # screenshot still shows the old app in front. Without this a
                 # model opened the app again and again ("switch to safari"
@@ -1719,6 +1724,11 @@ class Brain:
             if chain:
                 self.feedback.append(f"AX at inspect {box} center: " + " < ".join(e.label() for e in chain[:3]))
 
+    def _still_moving(self) -> bool:
+        """Several pictures changed since the last turn: a video, a game or an
+        animation. A page that changed once and stopped is in the newest frame."""
+        return len({f.t for f in self.ring.latest(16) if f.changed and f.t > self._clip_t}) >= 4
+
     # -------------------------------------------------------------- app watch
     async def _watch_app_response(self, timing: ActionTiming) -> None:
         if timing.dispatched_t is None:
@@ -1867,7 +1877,8 @@ class Brain:
                 and t.extra.get("app_frame_seq", 1 << 30) <= frame.seq
             ):
                 t.feedback_t = request_t
-        if self.clip is not None and self._script is None and getattr(self.provider, "supports_images", False):
+        if (self.clip is not None and self._script is None and getattr(self.provider, "supports_images", False)
+                and (self._clip_t == float("-inf") or self._still_moving())):
             clip = await asyncio.to_thread(self.clip, frame, self._clip_t)
             self._clip_t = frame.t
             if clip is not None:
@@ -2466,6 +2477,7 @@ class Brain:
             or (frame := self.ring.newest()) is None
         ):
             return None
+        self._look = "unsure"
         ready_in = getattr(self.provider, "ready_in", None)
         if ready_in and ready_in():
             return self._unseen_edit()
@@ -2496,8 +2508,16 @@ class Brain:
         if not m or m[1] == "UNSURE":
             return self._unseen_edit()
         if m[1] == "DONE":
+            self._look = "done"
             return None
         return " ".join(m[2].split())[:200] or "the result is not on the screen"
+
+    def _result_seen(self) -> bool:
+        """Evidence that a claimed result is real where the checker cannot see."""
+        if getattr(self.decider, "name", "") != "local" or self.cfg.dry_run or not self._acted or self._look == "unsure":
+            return False
+        first, now = self._first_frame, self.ring.newest()
+        return self._look == "done" or bool(first and now and first.display == now.display and first.jpeg != now.jpeg)
 
     def _unseen_edit(self) -> str | None:
         """An edit to a picture must be seen to be believed: when nobody could
@@ -2919,6 +2939,7 @@ class Brain:
                     break
                 p = await self._verify_done(summary) if self.cfg.verify_done else None
                 result.verified_p = p
+                result.seen = self._result_seen()
                 if self.cfg.verify_done and not self.cfg.dry_run and p is None:
                     # The action may have succeeded. A missing verdict is no reason to repeat it.
                     result.status, result.summary = "unverified", summary

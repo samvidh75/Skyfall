@@ -27,13 +27,14 @@ State on 2026-12-23. **First test on a real Mac:** the install, the setup, “Op
 
 The 69% is the honest one: it is closest to what you will see. Details: [BENCHMARKS.md](BENCHMARKS.md).
 
-Full Python suite: 6,168 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 failures and all 22 errors also happen without these changes, because files are missing from this snapshot or the tests need a Mac. The other one, `test_gate_backtracking`, measures time; see the open issues.
+Full Python suite: 6,208 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 failures and all 22 errors also happen without these changes, because files are missing from this snapshot or the tests need a Mac. The other one, `test_gate_backtracking`, measures time; see the open issues.
 
 ## Open issues
 
 - On GitHub’s Mac the full app builds, passes its self-test, and all 786 Swift tests passed on 2026-12-23 (commit `1015062`). Newer commits: see [Actions](https://github.com/samvidh75/Skyfall/actions).
 - Skyfall read the real help of Photoshop (847 pages listed), Blender, iMovie, Figma, Premiere Pro and Illustrator. How well a real model uses it is unknown. The other help sites in the list were not opened.
-- Uploading to Instagram was tested only up to the plan. The file dialog in Background mode is the riskiest step.
+- Uploading to Instagram was tested only up to the plan. The file dialog is the riskiest step.
+- Real pointer clicks, apps coming to the front and the missing-permission message were tested only in code. No real app was clicked.
 - Research finds real reports: 24 from 17 sites, plus the price, for NVIDIA in about a second. The verdict itself was tested only with a stand-in model.
 - “Reliance” finds the American Reliance (RS). Say “Reliance Industries”.
 - `test_gate_backtracking` fails since the test machine restarted. It allows 10 ms per pattern, and this work did not change those patterns.
@@ -67,6 +68,9 @@ Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
    | “Close this tab”, with a test image open in Photoshop | That document closes, or Photoshop asks to save |
    | “Lower the sound and take a screenshot” | Both, in that order |
    | “Open Calculator” | It comes to the front |
+   | “Open Photoshop”, then “Create a new file in it” | A new document in Photoshop, without a question |
+   | “Now close it”, without saying Skyfall | Photoshop closes, or asks to save |
+   | “Click the first video”, with YouTube open | Your pointer moves there and the video opens |
    | “Force quit Calculator” | It quits at once |
    | “What do you think will happen to NVIDIA?” | A short verdict, then a report with sources |
    | “I want you to use Photoshop” | It reads the help, then says what it learned |

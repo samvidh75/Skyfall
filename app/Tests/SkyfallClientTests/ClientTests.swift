@@ -371,6 +371,75 @@ import Testing
         #expect(poster.log.allSatisfy { $0.1 != .system })
     }
 
+    // MARK: real clicks in Background (Computer use allowed)
+
+    static let screen = Mapping(shotW: 1000, shotH: 500, display: DisplayGeometry(id: 1, x: 0, y: 0, widthPt: 1000, heightPt: 500, scale: 1))
+
+    /// Background with the one approval given; process 42 owns the point.
+    func approved(front: @escaping () -> pid_t? = { 42 }, reaches: Bool = true) -> (Executor, RecordingPoster) {
+        let poster = RecordingPoster()
+        let e = Executor(mode: .background, poster: poster)
+        e.realClicks = true
+        e.frontmostPID = front
+        e.frontmostWait = 0
+        e.userPressing = { false }
+        e.clickReaches = { _, _ in reaches }
+        e.bringForward = { _ in }
+        return (e, poster)
+    }
+
+    func realMouse(_ e: Executor, _ cmd: Command) throws -> ExecOutcome? {
+        var held = HeldState()
+        let planned = try EventPlanner.plan(cmd, mapping: Self.screen, held: &held)
+        return e.realMouse(cmd, planned: planned, pid: 42, cursor: CGPoint(x: 10, y: 20))
+    }
+
+    @Test func anApprovedClickUsesTheRealPointer() throws {
+        for cmd in [Command.click(x: 10, y: 20, button: .left, count: 1), .click(x: 10, y: 20, button: .right, count: 1),
+                    .double(x: 10, y: 20), .drag(x1: 10, y1: 20, x2: 90, y2: 60)] {
+            let (e, poster) = approved()
+            let out = try realMouse(e, cmd)
+            #expect(out?.ok == true && out?.via == "hid-events", "\(cmd)")
+            #expect(poster.log.contains { $0.0.kind == .mouseDown } && poster.log.allSatisfy { $0.1 == .system })
+            #expect(e.held.isEmpty)
+        }
+    }
+
+    @Test func anAppBehindComesForwardBeforeItsClick() throws {
+        var front: pid_t = 7
+        let (e, poster) = approved(front: { front })
+        e.bringForward = { front = $0 }
+        #expect(try realMouse(e, .click(x: 10, y: 20, button: .left, count: 1))?.ok == true)
+        #expect(front == 42 && !poster.log.isEmpty)
+        // It never comes forward: no real click, the caller posts to the process instead.
+        let (stuck, none) = approved(front: { 7 })
+        #expect(try realMouse(stuck, .click(x: 10, y: 20, button: .left, count: 1)) == nil && none.log.isEmpty)
+    }
+
+    @Test func theRealPointerIsLeftAloneWhenItMustBe() throws {
+        let click = Command.click(x: 10, y: 20, button: .left, count: 1)
+        let (off, _) = approved()
+        off.realClicks = false  // not approved at setup
+        #expect(try realMouse(off, click) == nil)
+        let (covered, _) = approved(reaches: false)  // another app's window is on top there
+        #expect(try realMouse(covered, click) == nil)
+        let (inUse, _) = approved()
+        inUse.userPressing = { true }  // the user is dragging something
+        #expect(try realMouse(inUse, click) == nil)
+        let (e, poster) = approved()
+        for other in [Command.scroll(x: 10, y: 20, dx: 0, dy: 3), .type(text: "x")] { #expect(try realMouse(e, other) == nil) }
+        #expect(poster.log.isEmpty)
+    }
+
+    @Test func withoutAccessibilityNothingIsReportedAsDone() {
+        let poster = RecordingPoster()
+        let e = Executor(mode: .drive, poster: poster)
+        e.inputAllowed = { false }
+        let out = e.execute(.click(x: 10, y: 20, button: .left, count: 1), mapping: Self.screen)
+        #expect(!out.ok && out.error == Executor.inputNotAllowed && poster.log.isEmpty)
+        #expect(e.execute(.say(text: "hi"), mapping: nil).ok && e.execute(.release(key: "all"), mapping: nil).ok)
+    }
+
     @Test func dryRunSessionChecksElementsAgainstItsTarget() {
         var config = SessionConfig()
         config.targetApp = "FixtureApp"

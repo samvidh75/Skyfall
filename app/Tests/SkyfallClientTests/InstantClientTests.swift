@@ -26,6 +26,16 @@ import Testing
         return e
     }
 
+    @Test func anApprovedBackgroundOpenComesToTheFront() {
+        for (approved, front) in [(false, false), (true, true)] {
+            let opens = Opens()
+            let e = executor(.background, opens: opens)
+            e.realClicks = approved
+            #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
+            #expect(opens.calls.count == 1 && opens.calls[0].1 == front)
+        }
+    }
+
     @Test func webAndDraftUseOnlyTheWorkspace() throws {
         let opens = Opens()
         for (address, kind) in [("https://example.com", "url"), ("http://example.com/a", "url"),

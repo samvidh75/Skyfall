@@ -234,6 +234,7 @@ public final class ClientSession {
         self.overlay = overlay
         executor = Executor(mode: config.mode, targetApp: config.targetApp, clock: clock)
         executor.refusesPasswords = !config.confirmations
+        executor.realClicks = config.driveConsent && !config.confirmations
         executor.restrictClicksToTarget = config.captureMode.restrictsClicks(targetApp: config.targetApp)
         simulation.targetApp = config.targetApp  // element commands check the target even in dry-run
         executor.actsOnFrontElements = config.listsFrontElements
@@ -464,8 +465,10 @@ public final class ClientSession {
     /// Live was started with "Watch the screen during Live" on.
     private var liveWatches = false
     static let liveFPS = 8.0
+    private var askedForInput = false
     private var captureRate: Double {
-        live?.on == true && liveWatches ? max(Self.liveFPS, config.capture.maxFPS) : config.capture.maxFPS
+        // While a task runs too: the change after a click then arrives sooner.
+        busy || planning || (live?.on == true && liveWatches) ? max(Self.liveFPS, config.capture.maxFPS) : config.capture.maxFPS
     }
 
     /// A capturer for this session. A restart (Private mode retry) continues
@@ -1265,6 +1268,7 @@ public final class ClientSession {
                    l.label == "Listening" || l.label == "Idle" { return }
                 let wasPlanning = planning
                 planning = l.label == "Thinking" || l.label == "Working"
+                capturer?.setRate(captureRate)
                 if planning && !wasPlanning { readFrontElements() }
                 if l.label == "Listening" || l.label == "Idle" { actedInTask = false }
                 if l.label == "Paused" || l.label == "Listening" {
@@ -1720,6 +1724,14 @@ public final class ClientSession {
         if let note = out.localNote {
             events.log("cmd \(cmd.cmd_id): \(note)")
             if let o = overlay { o.model.showError(o.visibleToCapture ? "Blocked by another app" : note) }
+        }
+        if out.error == Executor.inputNotAllowed, !askedForInput {
+            askedForInput = true  // once per session: open the switch that is off
+            events.log("Accessibility is off for this copy of Skyfall: clicks and keys are dropped by macOS")
+            overlay?.model.showError("Allow Accessibility for Skyfall")
+            if let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                NSWorkspace.shared.open(pane)
+            }
         }
         events.commandDone(cmd, out)
         if !queue.isEmpty {

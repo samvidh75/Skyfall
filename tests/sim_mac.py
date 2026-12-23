@@ -32,7 +32,7 @@ from skyfall.server.session import HEADER, Session
 
 BUNDLES = {CHROME: "com.google.Chrome", SAFARI: "com.apple.Safari", SHOP: "com.adobe.Photoshop", "Notes": "com.apple.Notes"}
 INSTALLED = {"calculator": "Calculator", "spotify": "Spotify", "safari": SAFARI, "google chrome": CHROME, "chrome": CHROME,
-             "notes": "Notes", "finder": "Finder", "adobe photoshop 2026": SHOP, "calendar": "Calendar"}
+             "notes": "Notes", "finder": "Finder", "adobe photoshop 2026": SHOP, "photoshop": SHOP, "calendar": "Calendar"}
 SPEECH = b"\x00\x10" * 480 * 15 + bytes(960 * 32)
 _JPEG = BytesIO()
 Image.new("RGB", (1280, 800), "white").save(_JPEG, "JPEG")
@@ -204,7 +204,7 @@ class Desktop:
             self.close_selected()
             return True
         if action in ("quit", "visibleClose"):
-            apps = [next((a for a in self.running if words(a) == words(n)), None) for n in names]
+            apps = [next((a for a in self.running if f" {words(n)} " in f" {words(a)} "), None) for n in names]
             if not any(apps) and action == "visibleClose":
                 return self.close("namedTab", names)
             for app in filter(None, apps):

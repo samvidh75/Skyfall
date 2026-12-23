@@ -188,7 +188,7 @@ def outcome(result) -> bool | None:
     if result.commands < 1:
         return None
     if result.status == "done":
-        return True if p is not None and p >= MIN_VERIFIED else None
+        return True if (p is not None and p >= MIN_VERIFIED) or getattr(result, "seen", False) else None
     if result.status in ("stuck", "max_turns", "timeout") or (result.status == "unverified" and p is not None):
         return False
     return None

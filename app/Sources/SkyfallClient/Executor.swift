@@ -223,6 +223,8 @@ public final class Executor {
     public init(mode: InputMode, targetApp: String? = nil, poster: EventPoster? = nil, clock: SessionClock = SessionClock()) {
         self.mode = mode
         self.targetApp = targetApp
+        // macOS drops input from an app without Accessibility and says nothing.
+        if poster == nil, mode == .background || mode == .drive { inputAllowed = { AXPermission.trusted } }
         // Dry-run and Guide never get a poster that can reach the OS.
         self.poster = poster ?? (mode == .dryRun || mode == .guide ? RecordingPoster() : CGEventPoster())
         self.clock = clock
@@ -260,6 +262,53 @@ public final class Executor {
     }
 
     // MARK: - Execute
+
+    /// macOS lets this copy of Skyfall click and type. Read before every line
+    /// that posts input: the grant can go while Skyfall runs.
+    public var inputAllowed: () -> Bool = { true }
+    public static let inputNotAllowed = "input_not_allowed: Accessibility is off for Skyfall, so macOS drops its clicks and keys"
+
+    /// Background: the user allowed their real mouse too (Computer use). Clicks
+    /// and drags then go through the real pointer, because web pages and drawn
+    /// canvases often ignore a click that is only posted to their process.
+    public var realClicks = false
+    /// The user is holding a mouse button right now.
+    public var userPressing: () -> Bool = {
+        CGEventSource.buttonState(.hidSystemState, button: .left) || CGEventSource.buttonState(.hidSystemState, button: .right)
+    }
+    /// Brings an app in front, so the click acts instead of only waking its window.
+    public var bringForward: (pid_t) -> Void = { pid in
+        _ = AXNode.application(pid: pid).set(kAXFrontmostAttribute, kCFBooleanTrue)
+        NSRunningApplication(processIdentifier: pid)?.activate()
+    }
+
+    /// The real click or drag, or nil when the click to the process is the
+    /// right one: not allowed, a key or button is held, the user is pressing
+    /// the mouse, or another window is on top at a point of it.
+    func realMouse(_ cmd: Command, planned: [OSEvent], pid: pid_t, cursor: CGPoint?) -> ExecOutcome? {
+        guard realClicks, mode == .background, targetApp == nil, held.isEmpty, let cursor else { return nil }
+        switch cmd {
+        case .click, .double, .drag: break
+        default: return nil
+        }
+        let points = planned.compactMap { e in e.x.flatMap { x in e.y.map { CGPoint(x: x, y: $0) } } }
+        let ends = [points.first, points.last].compactMap { $0 }
+        let own = OwnWindows.snapshot().takingClicks
+        guard !userPressing(), !ends.isEmpty, ends.allSatisfy({ p in !own.contains { $0.contains(p) } }),
+              clickReaches(ends[0], pid) else { return nil }
+        if frontmostPID() != pid {
+            bringForward(pid)
+            // Its other windows can come up with it: look again before pressing.
+            guard waitFrontmost(pid), clickReaches(ends[0], pid) else { return nil }
+        }
+        let t = clock.now()
+        do {
+            try postAll(planned, to: .system)
+        } catch {
+            return ExecOutcome(ok: false, error: "\(error)", via: "hid-events", planned: planned, cursor: cursor)
+        }
+        return ExecOutcome(ok: true, via: "hid-events", postedAt: t, observed: ["pid": String(pid)], planned: planned, cursor: cursor)
+    }
 
     /// Without approvals no person looks at what is typed, so a password field
     /// is refused here, where its role is read at the moment of typing.
@@ -326,6 +375,9 @@ public final class Executor {
             return ExecOutcome(ok: true, via: cmd.isMutating || cursor != nil ? "dry-run" : "noop", postedAt: clock.now(),
                                planned: planned, cursor: cursor)
         case .drive:
+            if !planned.isEmpty, !cmd.isRelease, !inputAllowed() {
+                return ExecOutcome(ok: false, error: Self.inputNotAllowed, via: "none", planned: planned, cursor: cursor)
+            }
             if refusesPassword(cmd, pid: frontmostPID()) {
                 return ExecOutcome(ok: false, error: Self.passwordField, via: "none", planned: planned, cursor: cursor)
             }
@@ -453,6 +505,7 @@ public final class Executor {
         }
 
         guard let pid = targetPID(at: cursor) else { return fail("no_target_app") }
+        if !cmd.isRelease, !inputAllowed() { return fail(Self.inputNotAllowed) }
         if !held.isEmpty && lastPID != pid {
             releaseAll()
             return fail("target_changed")
@@ -464,6 +517,7 @@ public final class Executor {
         }
         let app = AXNode.application(pid: pid)
         if refusesPassword(cmd, pid: pid) { return fail(Self.passwordField) }
+        if let out = realMouse(cmd, planned: planned, pid: pid, cursor: cursor) { return out }
 
         // AX first.
         switch preferAX ? cmd : .wait(ms: 0) {
@@ -902,7 +956,7 @@ public final class Executor {
         let explicitBrowser = targetApp == nil && name.lowercased().hasSuffix(" in chrome")
         if explicitBrowser, name.lowercased().hasSuffix(" in new tab in chrome"), case .link(let url, _) = target {
             guard ChromeMediaTab.open(url,show:true,newTab:true) else { return fail("open_failed") }
-        } else if let err = performOpen(target, mode == .drive || explicitBrowser || takeShowNextOpen()) { return fail(err) }
+        } else if let err = performOpen(target, mode == .drive || realClicks || explicitBrowser || takeShowNextOpen()) { return fail(err) }
         // Background opens without bringing the app forward, so nothing says
         // where the next keys go: a `press cmd+l` straight after `open
         // "Safari"` came back as no_target_app, or went to the app used before.

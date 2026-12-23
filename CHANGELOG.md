@@ -2,6 +2,12 @@
 
 ## Not released yet
 
+- **Skyfall remembers the conversation**: the last 20 messages, for an hour. “Open Photoshop”, then “create a new file in it” means Photoshop. “Now close it” works during Live without saying Skyfall. Before, a fresh install kept nothing. Nothing is kept with Memory off, or for messages about passwords.
+- **Clicks use the real pointer** once Computer use is allowed. Before, the default Background mode only posted clicks to the app, which web pages and drawn canvases such as Photoshop’s often ignore. If another window covers the spot, or you are holding the mouse button, the old way is used.
+- An app that a task opens comes to the front once Computer use is allowed, so the task can see it and click in it.
+- If macOS is not letting Skyfall click or type, Skyfall says so and opens the Accessibility settings. Before, the click was reported as done.
+- **Learning works with only a Gemini key.** Before, no finished task was ever counted as a success there. A success now counts when the model’s second look confirms it, or when a short task changed the screen.
+- Faster: the connection to Google opens while you speak and stays open for 90 seconds, the screen is watched at up to 8 pictures a second during a task, and later steps send the extra moments only when something keeps moving.
 - **Live follows motion at up to 8 pictures a second** with the same Google key. Google takes one image a second, so the moments in between go under it as a numbered strip. A question still gets the plain, sharp screen. Each step of a task gets nine earlier moments instead of three.
 
 ## 1.0.1
