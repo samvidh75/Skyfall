@@ -1,13 +1,16 @@
 # Release history
 
+## Not released yet
+
+- **Live follows motion at up to 8 pictures a second** with the same Google key. Google takes one image a second, so the moments in between go under it as a numbered strip. A question still gets the plain, sharp screen. Each step of a task gets nine earlier moments instead of three.
+
 ## 1.0.1
 
 Apple silicon DMG with bundled runtime. The blue dot is centered on each action target. The practice demo is available as a GIF and MP4.
 
 Fixed after the first test on a real Mac:
 
-- **During Live, tasks get your screen as a short video**, not one picture: up to nine moments from the last 15 seconds with each step. Before, only questions used the live feed; clicking and closing did not.
-- **Live follows motion at up to 8 pictures a second** with the same Google key. Google takes one image a second, so the moments in between go under it as a numbered strip. A question still gets the plain, sharp screen.
+- **During Live, tasks get your screen as a short video**, not one picture: the last 15 seconds, up to three earlier moments with each step. Before, only questions used the live feed; clicking and closing did not.
 - “Close my tab” with Live off closes the tab in front. If Skyfall cannot tell which tab you mean, it asks to turn on Live, with a button, and then closes it.
 - If Live cannot watch your screen, Skyfall says why once. Before, it only wrote it to the log.
 - The setup asks for Chrome access again, also after an earlier “Don’t Allow”, and opens the right settings page if macOS refuses.
