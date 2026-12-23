@@ -96,7 +96,7 @@ public enum ChromeMediaTab {
         address.range(of: #"\Ahttps://www\.youtube\.com/watch\?v=[a-zA-Z0-9_-]{11}(&autoplay=1)?\z"#, options: .regularExpression) != nil
     }
 
-    static func script(_ address: String, previous: (id: String, address: String)?, show: Bool = false, newTab: Bool = false) -> String? {
+    static func script(_ address: String, previous: (id: String, address: String)?, show: Bool = false, newTab: Bool = false, forward: Bool = true) -> String? {
         guard let url=URL(string:address), trackable(url) else { return nil }
         var reuse = ""
         if let old = previous, accepts(old.address),
@@ -116,13 +116,16 @@ public enum ChromeMediaTab {
             end repeat
             """
         }
+        // Without `forward` the tab is selected in its window and Chrome stays
+        // behind: the user's screen does not change.
+        let raise = forward ? "set index of w to 1\n        activate" : ""
+        let shown = forward ? "front window" : "w"
         // Search the front normal window only. Existing tabs stay user-owned.
         let select = show ? """
         set targetID to id of tab n of w
         set active tab index of w to n
-        set index of w to 1
-        activate
-        if (id of active tab of front window) is not targetID then return "unverified"
+        \(raise)
+        if (id of active tab of \(shown)) is not targetID then return "unverified"
         """ : ""
         let reveal = show ? """
         repeat with n from 1 to (count of tabs of w)
@@ -131,9 +134,8 @@ public enum ChromeMediaTab {
                 exit repeat
             end if
         end repeat
-        set index of w to 1
-        activate
-        if (id of active tab of front window) is not createdID then return "unverified"
+        \(raise)
+        if (id of active tab of \(shown)) is not createdID then return "unverified"
         """ : "set originalTab to originalTab"
         let prior = !newTab && !show && accepts(address) ? reuse : ""
         return """
@@ -280,17 +282,17 @@ public enum ChromeMediaTab {
         NSWorkspace.shared.openApplication(at: app, configuration: options) { _, _ in ask() }
     }
 
-    public static func open(_ url: URL, show: Bool = false, newTab: Bool = false) -> Bool {
+    public static func open(_ url: URL, show: Bool = false, newTab: Bool = false, forward: Bool = true) -> Bool {
         guard trackable(url) else {return false}
         if !Thread.isMainThread {
-            return DispatchQueue.main.sync { open(url,show:show,newTab:newTab) }
+            return DispatchQueue.main.sync { open(url,show:show,newTab:newTab,forward:forward) }
         }
         guard syncBrowser(),
               !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty else { return false }
         let ask = !attempted && !ChromeTabs.available  // macOS opens the link without Automation: never interrupt a task to ask
         attempted = true
         guard ChromePermission.shared.allowed(ask: ask),
-              let source = script(url.absoluteString, previous: accepts(url.absoluteString) ? owned : nil,show:show,newTab:newTab),
+              let source = script(url.absoluteString, previous: accepts(url.absoluteString) ? owned : nil,show:show,newTab:newTab,forward:forward),
               let script = NSAppleScript(source: source) else { return false }
         var error: NSDictionary?
         let result = script.executeAndReturnError(&error)

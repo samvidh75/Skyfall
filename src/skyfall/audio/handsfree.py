@@ -174,6 +174,7 @@ class HandsFree:
         self.floor = -60.0
         self.recent = 0
         self.pending = deque()
+        self.asides = set()  # requests said during a task, being understood
         self.dispatcher = None
         self.panel_pending = deque()
         self.panel_worker = None
@@ -233,7 +234,7 @@ class HandsFree:
         self.panel_pending.clear()
         self.panel_running = ""
         cancelled = []
-        for task in (self.worker, self.dispatcher, self.panel_worker):
+        for task in (self.worker, self.dispatcher, self.panel_worker, *self.asides):
             if task and task is not asyncio.current_task() and not task.done():
                 task.cancel()
                 cancelled.append(task)
@@ -465,11 +466,7 @@ class HandsFree:
         """Keep transcription free for corrections while the desktop is busy."""
         s = self.s
         while self.pending and s.live is self and allowed(s):
-            deadline, text, submitted = self.pending[0]
-            if time.monotonic() >= deadline:
-                self.pending.popleft()
-                await s.emit("error", code="audio", message="Previous task took too long. Please repeat the waiting request.")
-                continue
+            text, submitted = self.pending[0]
             if s.turn_busy():
                 if s.job and not s.job.done():
                     await asyncio.wait([s.job], timeout=.2)
@@ -481,6 +478,29 @@ class HandsFree:
                 await self.deliver(text, submitted)
             except Exception:
                 await s.emit("error", code="audio", message="Couldn’t start the waiting request. Please repeat it.")
+
+    async def after_this(self, text, submitted):
+        """Keep the request until the running task is done. Nothing that was
+        said is dropped because the task took long."""
+        s = self.s
+        if len(self.pending) >= 8:
+            self.notice("Eight requests are waiting. Please repeat the last one later.")
+            return
+        self.pending.append((text, submitted))
+        await s.emit("answer.preview", text="Next: " + text[:80])
+        if not self.dispatcher or self.dispatcher.done():
+            self.dispatcher = asyncio.create_task(self.drain())
+
+    async def aside(self, text, submitted):
+        """Words said while a task runs: a change to it, something that can be
+        done alongside, or the next task."""
+        try:
+            if not await self.s.while_busy(text):
+                await self.after_this(text, submitted)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            await self.after_this(text, submitted)
 
     async def run(self):
         s = self.s
@@ -555,6 +575,7 @@ class HandsFree:
                         self.recent = time.monotonic() + 30
                     continue
                 raw = s.spoken_words = text
+                s.overheard = False
                 text = clean_transcript(text)
                 if not text:
                     continue
@@ -608,8 +629,12 @@ class HandsFree:
                 ):
                     text = re.sub("^(and |then )?", "", text, flags=re.I) + " on YouTube and verify playback"
                 elif not everyday and not wrong and not getattr(s, "wrong_site", lambda _: None)(text) and not getattr(s, "follows", lambda _: False)(text) and not getattr(s, "expects", lambda _: False)(raw) and not spoken.several(text, getattr(s, "wordings", None)) and not research.ask(text) and not workflows.game(text) and not workflows.laptop_job(text) and not manual.learn_request(text) and not manual.task_app(text) and not recent_files.wanted(text) and not self_settings.request(text) and not is_stop(text) and not replacement(text) and not COMMAND.match(text) and not workflows.length_followup(text) and not workflows.FOLLOWUP.match(text) and not workflows.tab_operation(text) and not workflows.foreground_close(text) and not workflows.fresh_request(text) and not workflows.learn_tools(text) and not adaptive.corrected_tab(text) and not adaptive.command(workflows.clean(text)) and not workflows.observe_only(text) and not adaptive.correction(text) and not getattr(s, "visual_followup", lambda _: None)(text):
+                    if not is_local(s.cfg.stt) and len(text.split()) >= 2 and getattr(s, "thinks", lambda _: False)(text):
+                        # The sound was understood by a hosted service anyway:
+                        # the model judges whether it was for Bossmouse.
+                        s.overheard = not ADDRESSED.match(clean_transcript(raw))
                     # "Don't ..." is never handed on: guessing could do the opposite.
-                    if NEGATIVE.search(text) or not (ADDRESSED.match(clean_transcript(raw)) or ADDRESSED.match(text)):
+                    elif NEGATIVE.search(text) or not (ADDRESSED.match(clean_transcript(raw)) or ADDRESSED.match(text)):
                         self.missed = (time.monotonic(), raw)
                         # Overheard speech starts nothing and goes to no planner, but never
                         # looks like Bossmouse broke: say what was heard.
@@ -634,14 +659,12 @@ class HandsFree:
                              (workflows.text_capable(s.cfg.provider) and workflows.drafts(text))))
                     or text.lower() in {"cancel that", "actually stop", "stop that"}
                 ):
-                    if len(self.pending) >= 4:
-                        self.notice("Four requests are waiting. Please repeat the last one later.")
-                        continue
-                    self.pending.append((submitted + 12, text, submitted))
-                    if len(self.pending)==1:
-                        await s.emit("answer.preview",text="Waiting for the current desktop task. Say ‘stop’ to cancel.")
-                    if not self.dispatcher or self.dispatcher.done():
-                        self.dispatcher = asyncio.create_task(self.drain())
+                    if hasattr(s, "while_busy") and s.turn_busy() and s.thinks(text):
+                        task = asyncio.create_task(self.aside(text, submitted))
+                        self.asides.add(task)
+                        task.add_done_callback(self.asides.discard)
+                    else:
+                        await self.after_this(text, submitted)
                     continue
                 if s.live is self and allowed(s):
                     await self.deliver(text, submitted)

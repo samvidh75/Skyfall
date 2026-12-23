@@ -168,6 +168,11 @@ struct ChromeTabs {
         if tabs.isEmpty { return (nil, "I couldn’t see any tabs in a normal Chrome window.") }
         let names = tabs.map(\.name)
         let found = Self.matches(Self.meant(name, in: names), in: names)
+        // "The YouTube tab" while a YouTube page is open: that page, not
+        // another one that happens to be titled "YouTube".
+        if let front, let current = tabs.first(where: { $0.selected && CFEqual($0.window.element, front.element) }),
+           found.count > 1 || found.isEmpty || !CFEqual(tabs[found[0]].node.element, current.node.element),
+           Self.confirms(Self.meant(name, in: names), title: current.name, host: Self.host(in: current.window)) { return (current, "") }
         if found.count == 1 { return (tabs[found[0]], "") }
         return (nil, found.isEmpty ? "No Chrome tab is called " + name + "." + Self.inventory(names) :
             "I found \(found.count) matching tabs. Please give a more specific title.")
@@ -218,6 +223,38 @@ struct ChromeTabs {
         return false
     }
 
+    /// Close every tab, or every one but the page being looked at, and count
+    /// what is really left. Chrome is not brought forward.
+    @MainActor static func closeAll(keepingCurrent: Bool) async -> (closed: Int, left: Int)? {
+        guard let chrome = Self() else { return nil }
+        let front = chrome.front
+        func targets() -> [Tab] {
+            chrome.all().filter { t in !(keepingCurrent && t.selected && front.map { CFEqual($0.element, t.window.element) } ?? false) }
+        }
+        let start = targets().count
+        guard start > 0 else { return nil }
+        // A page can ask before it closes, and a tab strip redraws under the
+        // pointer: look again and press what is still there.
+        for _ in 0..<4 {
+            let open = targets()
+            if open.isEmpty { break }
+            for tab in open.reversed() {
+                _ = tab.node.children.first(where: { $0.role == "AXButton" })?.perform(kAXPressAction)
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            for _ in 0..<10 where !targets().isEmpty { try? await Task.sleep(for: .milliseconds(80)) }
+        }
+        let left = targets().count
+        return (start - left, left)
+    }
+
+    static func closedAll(_ r: (closed: Int, left: Int)?, keepingCurrent: Bool) -> String {
+        guard let r else { return keepingCurrent ? "There are no other tabs to close." : "I couldn’t see any tabs in a normal Chrome window." }
+        let count = "\(r.closed) tab" + (r.closed == 1 ? "" : "s")
+        if r.left == 0 { return "Closed " + (keepingCurrent ? "the other " : "all ") + count + "." }
+        return "Closed \(count). \(r.left) \(r.left == 1 ? "is" : "are") still open: a page may be asking whether to leave it."
+    }
+
     /// Presses an item of Chrome's Tab menu.
     @MainActor private func press(menuItem title: String) -> Bool {
         guard let bar = app.node(kAXMenuBarAttribute) else { return false }
@@ -246,24 +283,37 @@ struct ChromeTabs {
 
     /// Skip in the YouTube video of the selected tab with its own seek bar,
     /// and read the bar again: said only when it moved.
-    @MainActor static func seek(_ seconds: Int) async -> SystemControls.Outcome {
+    enum SeekFrom { case now, start }
+
+    @MainActor static func seek(_ amount: Int, from: SeekFrom = .now) async -> SystemControls.Outcome {
         guard let chrome = Self() else { return .init(done: false, say: "Play a video in Chrome first.") }
+        // Chrome describes a page to other apps only once it is asked to.
+        let asked = (chrome.app.attr("AXManualAccessibility") as? Bool) != true && chrome.app.set("AXManualAccessibility", kCFBooleanTrue)
+        defer { if asked { _ = chrome.app.set("AXManualAccessibility", kCFBooleanFalse) } }
         var windows = [chrome.front].compactMap { $0 }
         windows += chrome.app.allWindows.filter { w in !windows.contains { CFEqual($0.element, w.element) } }
-        guard let bar = windows.lazy.filter({ !ChromeMenuClose.isPrivate($0.title) }).compactMap(seekBar).first,
-              let start = position(bar) else {
+        windows = windows.filter { !ChromeMenuClose.isPrivate($0.title) }
+        var found = windows.lazy.compactMap(seekBar).first
+        for _ in 0..<15 where found == nil {
+            try? await Task.sleep(for: .milliseconds(120))
+            found = windows.lazy.compactMap(seekBar).first
+        }
+        guard let bar = found, let start = position(bar) else {
             return .init(done: false, say: "I can’t find a video I can skip in. This works in the YouTube tab that is showing in Chrome.")
         }
+        let seconds = from == .now ? amount : amount - Int(start.rounded())
+        if from == .start, abs(seconds) < 4 { return .init(done: true, say: "It is already there.") }
         // One step is what an arrow key does there: five seconds.
-        for _ in 0..<min(180, max(1, Int((Double(abs(seconds)) / 5).rounded()))) {
+        for _ in 0..<min(2_000, max(1, Int((Double(abs(seconds)) / 5).rounded()))) {
             guard bar.perform(seconds > 0 ? kAXIncrementAction : kAXDecrementAction) else { break }
-            try? await Task.sleep(for: .milliseconds(15))
+            try? await Task.sleep(for: .milliseconds(abs(seconds) > 600 ? 3 : 15))
         }
         for _ in 0..<12 {
             try? await Task.sleep(for: .milliseconds(80))
             // Playing on moves the bar too: a second or two is no skip.
             if let now = position(bar), seconds > 0 ? now - start >= 4 : start - now >= 2 || now < 1 {
                 let moved = Int(abs(now - start).rounded())
+                if from == .start { return .init(done: true, say: "Now at \(Int(now) / 60):" + String(format: "%02d", Int(now) % 60) + ".") }
                 return .init(done: true, say: (seconds > 0 ? "Skipped ahead " : "Went back ") + "\(moved) seconds.")
             }
         }
@@ -293,7 +343,8 @@ struct ChromeTabs {
         let query = query.map { Self.meant($0, in: [tab.name]) }
         if !focus, let closed = await closeBehind(tab, query: query) {
             if closed { verified() }
-            return closed ? "Closed “" + String(tab.name.prefix(60)) + "”." : "Chrome hasn’t confirmed the tab closed. Check for a save prompt."
+            let more = closed ? query.map { named($0).count } ?? 0 : 0
+            return closed ? "Closed “" + String(tab.name.prefix(60)) + "”." + (more > 0 ? " \(more) more \(more == 1 ? "is" : "are") open." : "") : "Chrome hasn’t confirmed the tab closed. Check for a save prompt."
         }
         guard await show(tab) else { return "I couldn’t confirm that Chrome is showing “" + String(tab.name.prefix(60)) + "”." }
         if !focus, let query, !Self.confirms(query, title: tab.name, host: Self.host(in: tab.window)) {

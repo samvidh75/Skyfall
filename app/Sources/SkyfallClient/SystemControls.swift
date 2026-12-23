@@ -25,6 +25,8 @@ import SkyfallCore
         case .showScreenshot: return showScreenshot()
         case .lockScreen: return lock()
         case .seek: return await ChromeTabs.seek(Int(control.value) ?? 0)
+        case .workIn: return .init(done: false, say: "")  // the session does this one
+        case .seekTo: return await ChromeTabs.seek(Int(control.value) ?? 0, from: .start)
         case .duplicateTab: return await ChromeTabs.duplicate()
         case .showNextOpen, .openNextBehind: return failed("")  // ClientSession: the executor does it
         case .showDesktop, .missionControl:

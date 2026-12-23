@@ -17,6 +17,11 @@ public struct SystemControl: Equatable, Sendable {
         case openNextBehind = "open_next_behind"
         /// Skip in the video on the page: "10" ahead, "-30" back.
         case seek
+        /// Go to a moment of that video: "70" is 1:10.
+        case seekTo = "seek_to"
+        /// Work in this app's window wherever it is, without bringing it to
+        /// the front ("" is back to what is on the screen).
+        case workIn = "work_in"
         /// A second tab with the page of the current one.
         case duplicateTab = "duplicate_tab"
     }
@@ -38,7 +43,8 @@ public struct SystemControl: Equatable, Sendable {
         case .volumeSet:
             guard !value.isEmpty, value.allSatisfy({ $0.isASCII && $0.isNumber }), let level = Int(value), level <= 100 else { return nil }
         case .seek: guard let seconds = Int(value), String(seconds) == value, seconds != 0, abs(seconds) <= 900 else { return nil }
-        case .minimize, .hide, .fullScreen, .exitFullScreen: break
+        case .seekTo: guard let seconds = Int(value), String(seconds) == value, (0...86_400).contains(seconds) else { return nil }
+        case .minimize, .hide, .fullScreen, .exitFullScreen, .workIn: break
         default: guard value.isEmpty else { return nil }
         }
         self.action = action

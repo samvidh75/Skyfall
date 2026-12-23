@@ -1047,6 +1047,7 @@ final class AppState: ObservableObject {
         }
         cfg.mode = effectiveMode
         cfg.driveConsent = driveConsent
+        cfg.usesRealMouse = defaults.bool(forKey: "usesRealMouse")
         cfg.captureMode = captureMode
         cfg.readsFrontElements = readsControls
         cfg.targetApp = captureMode == .app ? sharedApp : nil  // Private mode: input and capture stay in that app

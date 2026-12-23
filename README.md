@@ -91,4 +91,4 @@ Developers can start with the [Swift client and Python planner architecture](doc
 
 ## Credits and license
 
-Bossmouse is available under the [MIT license](LICENSE). See the [third-party notices](Native/Resources/Notices) for bundled components.
+Bossmouse is available under the [MIT license](LICENSE). It is built on [Freefall](https://github.com/walidboulanouar/freefall), and it clicks behind your window with the method of [Cua Driver](https://github.com/trycua/cua). See the [third-party notices](Native/Resources/Notices) for bundled components.

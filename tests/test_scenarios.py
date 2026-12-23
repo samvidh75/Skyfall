@@ -58,10 +58,10 @@ def test_an_unknown_game_is_played_move_by_move(monkeypatch, tmp_path):
 
     async def go():
         async with bench_scenarios.Simulation() as sim:
-            sim.google.plan = lambda prompt, images: "DESKTOP" if "PLAN <JSON" in prompt else next(turns, 'done "won"')
+            sim.google.plan = lambda prompt, images: "APP Game: play it" if not images else next(turns, 'done "won"')
             async with sim.client() as mac:
                 r = await sim.say(mac, "beat this level for me", timeout=20)
-            return r, [(p, n) for p, n in sim.google.prompts if "PLAN <JSON" not in p]
+            return r, [(p, n) for p, n in sim.google.prompts if n]
 
     r, prompts = asyncio.run(asyncio.wait_for(go(), 30))
     assert "I won." in r.said

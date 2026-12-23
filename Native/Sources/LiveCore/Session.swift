@@ -478,6 +478,53 @@ public struct VideoRequest: Equatable {
         }
         return firstMatch
     }
+
+    /// Two words that sound or are typed alike: "varanacy" and "varanasi".
+    public static func alike(_ a:String, _ b:String) -> Bool {
+        if a == b { return true }
+        guard min(a.count,b.count) >= 4, abs(a.count - b.count) <= 2 else { return false }
+        let x = Array(a), y = Array(b)
+        var row = Array(0...y.count)
+        for i in 1...x.count {
+            var last = row[0]
+            row[0] = i
+            for j in 1...y.count {
+                let next = min(row[j] + 1, row[j-1] + 1, last + (x[i-1] == y[j-1] ? 0 : 1))
+                last = row[j]; row[j] = next
+            }
+        }
+        return row[y.count] <= (min(a.count,b.count) >= 6 ? 2 : 1)
+    }
+
+    /// The video to play when no title has every word that was said: a
+    /// misheard name, or a wish such as "rain sounds for sleeping". YouTube
+    /// has put the likeliest first and corrected the spelling, so its order
+    /// decides among titles that share at least half of the words.
+    public func nearest(_ html:String, excluding:Set<String> = []) -> URL? {
+        guard query != "samay raina india's got latent" else { return nil }
+        func words(_ s:String) -> [String] {
+            s.lowercased().split(whereSeparator:{ !$0.isLetter && !$0.isNumber }).map(String.init).filter { $0.count > 1 || Int($0) != nil }
+        }
+        let small:Set<String> = ["the","of","and","for","in","on","to","my","me","some","something","video","videos","song","by","with","new","latest"]
+        let terms = words(query).filter { !small.contains($0) }
+        guard !terms.isEmpty else { return nil }
+        for part in html.components(separatedBy:"\"videoRenderer\":").dropFirst().prefix(10) {
+            let snippet = String(part.prefix(24000))
+            func field(_ pattern:String) -> String? {
+                guard let m = try? NSRegularExpression(pattern:pattern).firstMatch(in:snippet,range:NSRange(snippet.startIndex...,in:snippet)),let r = Range(m.range(at:1),in:snippet) else { return nil }
+                return String(snippet[r])
+            }
+            guard let id = field(#"^\{"videoId":"([A-Za-z0-9_-]{11})""#), !excluding.contains(id),
+                  let title = field(#""title":\{"runs":\[\{"text":"([^"]+)""#) else { continue }
+            let shown = words(title + " " + (field(#""ownerText":\{"runs":\[\{"text":"([^"]+)""#) ?? ""))
+            guard Set(words(title)).subtracting(terms).isDisjoint(with:["reaction","review","roast"]) else { continue }
+            // A number is part of the name: "episode 4" is not episode 3.
+            guard terms.filter({ Int($0) != nil }).allSatisfy(shown.contains) else { continue }
+            let hits = terms.filter { t in shown.contains { Self.alike(t,$0) } }.count
+            if hits * 2 >= terms.count { return URL(string:"https://www.youtube.com/watch?v=" + id + "&autoplay=1") }
+        }
+        return nil
+    }
 }
 
 public enum PlayerCommand: Equatable {

@@ -249,6 +249,81 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         SCContentFilter(display: d, including: [app], exceptingWindows: [])
     }
 
+    // MARK: The window being worked in
+
+    /// The one window frames show, when Bossmouse works behind the user or in
+    /// another Space; nil: the display. Read and set on the capture queue.
+    private(set) var working: WorkWindow?
+    private var wanted: WorkWindow?
+    private var screenGeometry: DisplayGeometry?
+
+    static func geometry(of window: WorkWindow, on d: DisplayGeometry) -> DisplayGeometry {
+        DisplayGeometry(id: d.id, x: window.frame.minX, y: window.frame.minY,
+                        widthPt: window.frame.width, heightPt: window.frame.height, scale: d.scale)
+    }
+
+    /// Show only `window` from now on (nil: the display again). Screen mode
+    /// only. No picture of the old view goes out once this was asked.
+    func work(in window: WorkWindow?, done: @escaping (Bool) -> Void = { _ in }) {
+        queue.async { [self] in
+            guard options.mode == .screen, let s = stream, !stopped else { return done(window == nil) }
+            guard window != working || window != wanted else { return done(true) }
+            wanted = window
+            let screen = screenGeometry ?? fullDisplay
+            screenGeometry = screen
+            regionPending = true
+            filterGeneration &+= 1
+            let includeOwn = options.includeOwnWindows
+            Task {
+                var filter: SCContentFilter?
+                if let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) {
+                    if let window {
+                        filter = content.windows.first { $0.windowID == window.id && $0.owningApplication?.processID == window.pid }
+                            .map { SCContentFilter(desktopIndependentWindow: $0) }
+                    } else if let d = content.displays.first(where: { $0.displayID == screen.id }) ?? content.displays.first {
+                        filter = Self.displayFilter(d, content: content, includeOwn: includeOwn, me: ProcessInfo.processInfo.processIdentifier)
+                    }
+                }
+                let area = window.map { Self.geometry(of: $0, on: screen) } ?? screen
+                var worked = false
+                if let filter {
+                    do {
+                        try await s.updateContentFilter(filter)
+                        try await s.updateConfiguration(self.configuration(for: area, full: area))
+                        worked = true
+                    } catch {}
+                }
+                let applied = mach_absolute_time()
+                self.queue.async {
+                    guard self.wanted == window else { return done(false) }  // asked for something else since
+                    self.regionPending = false
+                    guard worked else {
+                        self.wanted = self.working
+                        self.onLog?("capture: could not show the window being worked in")
+                        return done(false)
+                    }
+                    self.working = window
+                    self.fullDisplay = area
+                    self.display = area
+                    self.snapshotFilter = filter
+                    self.filterGeneration &+= 1
+                    self.regionSince = applied
+                    self.gate.reset()
+                    self.onLog?("capture shows " + (window == nil ? "the display" : "one window \(Self.describe(area))"))
+                    done(true)
+                }
+            }
+        }
+    }
+
+    /// The window was moved or resized: follow it.
+    private func followWindow() {
+        guard let working, !regionPending, clock.now() - lastRegionCheck >= 1 else { return }
+        lastRegionCheck = clock.now()
+        guard let now = WorkWindow.all().first(where: { $0.id == working.id && $0.pid == working.pid }), now.frame != working.frame else { return }
+        work(in: WorkWindow(pid: working.pid, id: working.id, frame: now.frame))
+    }
+
     /// The display the shared app moved to, or nil. A move only when every
     /// normal window has left the original display and all of them fit on
     /// one other display: a hidden, straddling or split app is not a move.
@@ -454,7 +529,7 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         let includeOwn = options.includeOwnWindows
         drawObserver = NotificationCenter.default.addObserver(forName: DrawOverlayController.windowsChanged, object: nil,
                                                               queue: .main) { [weak self] _ in
-            guard let self, let s = self.stream else { return }
+            guard let self, let s = self.stream, self.queue.sync(execute: { self.wanted == nil }) else { return }
             Task {
                 guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
                 else { return }
@@ -628,6 +703,7 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     /// a complete frame.
     func process(_ pb: CVPixelBuffer, status: SCFrameStatus?, displayTime: UInt64?, captured: Double?) {
         refreshRegionIfDue()
+        followWindow()
         // This frame's own geometry: masking and mapping never use another config's.
         guard let area = geometry(of: pb, displayTime: displayTime) else { return }
         // Only complete frames carry new pixels; idle/blank/suspended do not.
@@ -676,7 +752,7 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
             // The process may have exited while encoding: drop the frame.
             guard boundAlive(id) else { return }
         } else {
-            guard let fields = maskFields(.screen(front: Apps.frontmost?.processIdentifier)) else { return }
+            guard let fields = maskFields(working.map { .app($0.pid) } ?? .screen(front: Apps.frontmost?.processIdentifier)) else { return }
             let image = Self.redacted(CIImage(cvPixelBuffer: pb), fields: fields, width: width, height: height, area: area)
             jpeg = Self.jpeg(image, quality: options.jpegQuality, context: ci)
         }

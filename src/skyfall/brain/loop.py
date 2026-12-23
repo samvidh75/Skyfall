@@ -513,6 +513,7 @@ class Brain:
         self._extended = False  # said once that the run goes past max_turns
         self._turn_ran = False  # an action line of this turn ran without an error
         self._acted = False  # an action line of this run ran without an error
+        self._pressed = False  # it clicked, typed or pressed something: only the screen can tell whether that worked
         self._doubted = False  # this run's "done" was already sent back for doing nothing
         self._later: list[str] = []  # lines waiting for a control to appear (ahead.py)
         self._script: list[str] | None = None  # those lines, once it has
@@ -1570,6 +1571,7 @@ class Brain:
         self.confirmed.append(f"{cmd.as_written} ({status})")
         if res.error is None and cmd.verb in MUTATING:
             self._turn_ran = self._acted = True
+            self._pressed = self._pressed or cmd.verb in PRESSES
             if self.trail is not None:
                 at = cmd.args if cmd.verb in ("click", "double") and "x" in cmd.args else None
                 self.trail.add(cmd, self._hit(at["x"], at["y"]) if at else None)
@@ -2224,7 +2226,7 @@ class Brain:
         text = cmd.args["text"]
         if self.cfg.routes and claims.gives_up(text):
             self._withheld = ("blocked", text)
-        elif self.cfg.proof and claims.lasting(self.task) and claims.claims(text):
+        elif self.cfg.proof and (claims.lasting(self.task) or self._pressed or self._turn_verbs & PRESSES) and claims.claims(text):
             self._withheld, self.claimed = ("claim", text), True
         else:
             return False
@@ -2551,15 +2553,18 @@ class Brain:
     async def _look_again(self, summary: str, turn: int, commands: int) -> str | None:
         """What the finished screen says is still missing, or None. Where the
         offline checker judges, which cannot see: the planner's own model
-        looks at the last screenshot with a question of its own. Only for
-        longer runs, and never a reason to wait: no answer in time, a rate
-        limit or "cannot tell" leaves the claim as it is."""
+        looks at the last screenshot with a question of its own, next to the
+        one from before the task. A run that pressed something is always
+        looked at: a changed picture is no proof, since a pointer over a
+        video already changes it. No answer in time, a rate limit or "cannot
+        tell" is never a reason to press again, but then it is not said to be
+        done either (`_honest`)."""
         if (
             self._looks >= 2
             or not (self.cfg.verify_done and (self._acted or (self._doubted and self._needs_proof())))
             or self.cfg.dry_run
             or self.cfg.guide
-            or (turn < 2 and commands <= 3 and not self._needs_proof())
+            or (turn < 2 and commands <= 3 and not (self._needs_proof() or self._pressed))
             or getattr(self.decider, "name", "") != "local"
             or not getattr(self.provider, "supports_images", False)
             or str(getattr(self.provider, "name", "")).startswith("fake")
@@ -2581,9 +2586,9 @@ class Brain:
         images = [frame]
         compare = ""
         first = self._first_frame
-        if edits_picture(self.task) and first is not None and first.display == frame.display and first.seq != frame.seq:
+        if first is not None and first.display == frame.display and first.seq != frame.seq and (edits_picture(self.task) or self._pressed):
             images = [first, frame]
-            compare = "\n" + COMPARE
+            compare = "\n" + (COMPARE if edits_picture(self.task) else BEFORE_AFTER)
         messages = [Message("system", LOOK_AGAIN), Message(
             "user", f"Task: {self.task}\nClaimed result: {summary}{completion_checks(self.task)}{compare}")]
         reply = ""
@@ -2615,6 +2620,13 @@ class Brain:
             return False
         first, now = self._first_frame, self.ring.newest()
         return self._look == "done" or bool(first and now and first.display == now.display and first.jpeg != now.jpeg)
+
+    def _honest(self, summary: str) -> str:
+        """The result in words that are true when nobody could see it."""
+        if self._pressed and self._look == "unsure" and not (self.cfg.dry_run or self.cfg.guide):
+            self.claimed = True
+            return "I did the steps, but I couldn’t see whether it worked."
+        return summary
 
     def _needs_proof(self) -> bool:
         return edits_picture(self.task) or (self.cfg.proof and claims.lasting(self.task))
@@ -2797,7 +2809,7 @@ class Brain:
         self.task = task
         self._limited, self._limit_waited = 0, 0.0
         self._chosen, self._no_stand_in = None, set()
-        self._acted = self._doubted = self.claimed = False
+        self._acted = self._pressed = self._doubted = self.claimed = False
         self._routes, self._reason, self._withheld = 0, "", None
         self.budget = RunBudget(
             self.cfg.max_turns,
@@ -3103,7 +3115,7 @@ class Brain:
                         f"(the latest screenshot does not show the claimed effect; {why})"
                     )
                     break
-                result.status, result.summary = "done", summary
+                result.status, result.summary = "done", self._honest(summary)
                 break
             # Let the screen react before the next observation.
             await self._settle()
@@ -3179,6 +3191,11 @@ def observe_design(routes, pending, table, observed=None):
 
 
 LOOK_AGAIN_S = 12.0
+# After these only the screen can tell whether the task worked.
+PRESSES = frozenset(MUTATING - {"open", "scroll", "copy", "hold"})
+BEFORE_AFTER = ("Two screenshots: the first is from before the task, the last is from now. DONE only if the last one shows the state the task asks "
+                "for. A highlight, a tooltip, a preview that plays under the pointer or a small change is not the result: a video that should "
+                "play must be open in its player. If both look the same, reply MISSING.")
 LOOK_WAIT_S = 20.0  # a result that needs proof waits this long for the model's limit
 LOOK_AGAIN = (
     "You check whether a computer task is finished. You see the last screenshot, the task and the result that was claimed. "

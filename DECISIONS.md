@@ -54,3 +54,6 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-23 | Its “smart” mode is off; fillers and repeats are removed on the Mac. | It also obeys spoken edits: “make it shorter” would change your words instead of reaching Bossmouse. |
 | 2026-12-23 | Websites open behind the app you are using; videos and “show me” come to the front. | Full-screen Chrome swiped your screen away. |
 | 2026-12-23 | Research reads pages directly instead of opening tabs. | It is quicker, and leaves nothing to close. |
+| 2026-12-23 | Clicks go to one window through macOS calls that are not public (method from Cua Driver, MIT). Replaces “Background clicks move your real pointer”. | It took your Mac over. The old way can be turned on with the hidden setting `usesRealMouse`. A macOS update can break these calls; then the public way is used. |
+| 2026-12-23 | One model call reads every request that is not a plain command; one more looks at the screen after a press. Replaces “No extra model call checks whether a finished task really is finished”. | It said “Clicked” when it had not. A free key runs out of requests sooner. |
+| 2026-12-23 | “Close all the tabs” closes them without asking. | You said it plainly, and Chrome can reopen them. |

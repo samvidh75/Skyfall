@@ -884,6 +884,12 @@ def tab_operation(text):
             return None
         if label := named_tab_close("close " + target):
             return "focusTab",label
+    every = re.sub(r"(?:,? please)?(?: (?:in|on|from) (?:google )?chrome)?(?:,? please)?$", "", q)
+    if re.fullmatch(r"(?:close|shut|dismiss) (?:all|every|each)(?: of)?(?: (?:the|my|these|those))?(?: (?:open|chrome|browser))* tabs?(?: (?:that are |which are )?open)?", every):
+        return "allTabs", "all"
+    if re.fullmatch(r"(?:close|shut|dismiss) (?:(?:all|every)(?: of)?(?: the| my)? )?(?:the )?(?:other|rest of the) tabs?|"
+                    r"(?:close|shut|dismiss) (?:all|every)(?: of)?(?: the| my)? tabs? (?:but|except)(?: for)? (?:this|this one|the current one|this tab|the current tab)", every):
+        return "otherTabs", "other"
     if m := re.fullmatch(r"(close|shut|dismiss) (?:both|all)(?: of)? (?:(?:the|my) )?(.+?) tabs((?: (?:in|on) (?:google )?chrome)?(?:,? please)?)", q):
         if label := named_tab_close(f"{m[1]} the {m[2]} tab"):
             return "namedTabs",label

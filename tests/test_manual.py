@@ -198,10 +198,10 @@ def test_upload_the_video_i_just_made(monkeypatch, tmp_path):
 
 def test_an_old_or_missing_file_is_not_guessed(monkeypatch, tmp_path):
     (r,), prompts = say(monkeypatch, tmp_path, "upload my latest video to youtube", model=model)
-    assert not prompts and "couldn’t find a recent video" in " ".join(r.said)
+    assert not any(n for _, n in prompts) and "couldn’t find a recent video" in " ".join(r.said)
     make(tmp_path / "home", "Movies/wedding.mov", 30 * 86400)
     (r,), prompts = say(monkeypatch, tmp_path, "upload my latest video to youtube", model=model)
-    assert not prompts and "wedding.mov" in " ".join(r.said)
+    assert not any(n for _, n in prompts) and "wedding.mov" in " ".join(r.said)
 
 
 def test_the_file_is_also_found_in_drive(monkeypatch, tmp_path):

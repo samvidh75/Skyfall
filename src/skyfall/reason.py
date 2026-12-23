@@ -224,6 +224,9 @@ def everyday(command: str, request: str):
     given = re.sub(r"[^\w ]", " ", request.casefold())
     squashed = given.replace(" ", "")
     for word in re.findall(r"\w+", said.text.casefold()):
+        # A level or a number of seconds is a judgement ("too loud", "thirty"), and easily changed back.
+        if word.isdigit() and said.control in ("volume_set", "seek"):
+            continue
         if concepts.known(word) is None and word not in {"youtube", "google"} and word not in squashed:
             return None
     return said

@@ -137,7 +137,9 @@ struct AppClose {
             }
             let name = NamedChromeTab.meant(names[0], in: rows)
             let matches = rows.filter { $0.matches(name) }
-            guard matches.count == 1, let match = matches.first else {
+            // The page in front counts first, then the only one with the name.
+            let current = matches.count > 1 ? NamedChromeTab.selected().flatMap { s in matches.first { $0.id == s.id } } : nil
+            guard let match = current ?? (matches.count == 1 ? matches.first : nil) else {
                 failure = matches.isEmpty ? "No Chrome tab is called " + names[0] + "." + ChromeTabs.inventory(rows.map(\.title)) :
                     "I found " + String(matches.count) + " matching tabs. Please give a more specific title or domain."
                 return

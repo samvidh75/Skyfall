@@ -40,6 +40,11 @@ public final class CGEventPoster: EventPoster {
     /// Last position we sent to each target, used for button events without coordinates.
     var lastPoint: [PostTarget: CGPoint] = [:]
 
+    /// The window being worked in, when it is not simply the one on screen.
+    var workWindow: WorkWindow?
+    /// One number per press, so the app sees move, down and up as one gesture.
+    private var gesture: Int64 = 0
+
     public init() {
         source = CGEventSource(stateID: .privateState)
         source?.userData = Skyfall.eventTag
@@ -49,24 +54,23 @@ public final class CGEventPoster: EventPoster {
 
     public static var canPost: Bool { CGPreflightPostEventAccess() }
 
-    /// kCGMouseEventWindowUnderMousePointer(ThatCanHandleThisEvent).
-    static let windowUnderPointer = CGEventField(rawValue: 91)!
-    static let windowThatCanHandle = CGEventField(rawValue: 92)!
-
     /// The target app's on-screen window under `p`, else its frontmost normal window.
-    public static func windowID(pid: pid_t, at p: CGPoint) -> CGWindowID? {
+    public static func windowID(pid: pid_t, at p: CGPoint) -> CGWindowID? { window(pid: pid, at: p)?.id }
+
+    static func window(pid: pid_t, at p: CGPoint) -> WorkWindow? {
         guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
             return nil
         }
-        var fallback: CGWindowID?
+        var fallback: WorkWindow?
         for w in info {
             guard (w[kCGWindowOwnerPID as String] as? pid_t) == pid, (w[kCGWindowLayer as String] as? Int) == 0,
                 let id = w[kCGWindowNumber as String] as? CGWindowID,
                 let b = w[kCGWindowBounds as String] as? [String: CGFloat]
             else { continue }
             let r = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
-            if r.contains(p) { return id }
-            if fallback == nil { fallback = id }
+            let found = WorkWindow(pid: pid, id: id, frame: r)
+            if r.contains(p) { return found }
+            if fallback == nil { fallback = found }
         }
         return fallback
     }
@@ -79,8 +83,48 @@ public final class CGEventPoster: EventPoster {
     func deliver(_ ev: CGEvent, _ target: PostTarget) {
         switch target {
         case .system: ev.post(tap: .cghidEventTap)
-        case .process(let pid): ev.postToPid(pid)
+        case .process(let pid):
+            if ev.type == .keyDown || ev.type == .keyUp { SkyLight.postKey(ev, to: pid) } else { SkyLight.post(ev, to: pid) }
         }
+    }
+
+    /// What the window server writes on a real mouse event for a window.
+    /// Events posted to a process skip its hit test, so it is written here.
+    private func address(_ ev: CGEvent, pid: pid_t, window: WorkWindow, at p: CGPoint, phase: Int64, button: MouseButton) {
+        SkyLight.set(ev, field: 0, phase)
+        SkyLight.set(ev, field: 3, button == .left ? 0 : button == .right ? 1 : 2)
+        SkyLight.set(ev, field: 40, Int64(pid))
+        for field: UInt32 in [51, 91, 92] { SkyLight.set(ev, field: field, Int64(window.id)) }
+        SkyLight.set(ev, field: 58, gesture)
+        SkyLight.set(ev, windowPoint: p.x < 0 ? p : CGPoint(x: p.x - window.frame.minX, y: p.y - window.frame.minY))
+    }
+
+    /// Before the first press in an app behind the user's: let it count its
+    /// window as active, and give Chromium the harmless press outside the
+    /// page that it wants before it believes a click (Cua Driver's recipe).
+    private func prepare(pid: pid_t, window: WorkWindow, at p: CGPoint, button: MouseButton) {
+        gesture = Int64(DispatchTime.now().uptimeNanoseconds % 1_000_000_000)
+        guard SkyLight.available else { return }
+        if SkyLight.isFront(pid) != true, SkyLight.focusWithoutRaise(pid: pid, window: window.id) { usleep(50_000) }
+        guard button == .left, SecureFieldMask.isChromium(pid) else { return }
+        let steps: [(CGEventType, CGPoint, Int64, Int64, useconds_t)] = [
+            (.mouseMoved, p, 2, 0, 15_000), (.leftMouseDown, CGPoint(x: -1, y: -1), 1, 1, 1_000),
+            (.leftMouseUp, CGPoint(x: -1, y: -1), 2, 1, 100_000),
+        ]
+        for (type, at, phase, count, rest) in steps {
+            guard let ev = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: at, mouseButton: .left) else { return }
+            ev.setIntegerValueField(.mouseEventClickState, value: count)
+            ev.setIntegerValueField(.mouseEventSubtype, value: 3)
+            address(ev, pid: pid, window: window, at: at, phase: phase, button: .left)
+            tag(ev, flags: 0)
+            SkyLight.post(ev, to: pid)
+            usleep(rest)
+        }
+    }
+
+    func workingWindow(_ pid: pid_t, at p: CGPoint) -> WorkWindow? {
+        if let workWindow, workWindow.pid == pid { return workWindow }
+        return Self.window(pid: pid, at: p)
     }
 
     func mouseTypes(_ b: MouseButton) -> (down: CGEventType, up: CGEventType, drag: CGEventType, cg: CGMouseButton) {
@@ -118,11 +162,10 @@ public final class CGEventPoster: EventPoster {
             if e.kind == .mouseDown || e.kind == .mouseUp {
                 ev.setIntegerValueField(.mouseEventClickState, value: Int64(e.clickState))
             }
-            if case .process(let pid) = target, let wid = Self.windowID(pid: pid, at: point) {
-                // Events posted to a process skip the window server's hit test;
-                // without a window number AppKit cannot route the click.
-                ev.setIntegerValueField(Self.windowUnderPointer, value: Int64(wid))
-                ev.setIntegerValueField(Self.windowThatCanHandle, value: Int64(wid))
+            if case .process(let pid) = target, let window = workingWindow(pid, at: point) {
+                if e.kind == .mouseDown, e.clickState <= 1 { prepare(pid: pid, window: window, at: point, button: e.button) }
+                if e.button == .left, e.kind != .mouseDrag, SecureFieldMask.isChromium(pid) { ev.setIntegerValueField(.mouseEventSubtype, value: 3) }
+                address(ev, pid: pid, window: window, at: point, phase: e.kind == .mouseMove ? 2 : 3, button: e.button)
             }
             tag(ev, flags: e.flags)
             deliver(ev, target)
@@ -150,6 +193,9 @@ public final class CGEventPoster: EventPoster {
                 throw PostError.createFailed("scroll")
             }
             ev.location = point
+            if case .process(let pid) = target, let window = workingWindow(pid, at: point) {
+                address(ev, pid: pid, window: window, at: point, phase: 0, button: .left)
+            }
             tag(ev, flags: e.flags)
             deliver(ev, target)
         }

@@ -88,12 +88,14 @@ extension Desktop {
         try Task.checkCancellation()
         guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.host == "www.youtube.com",
               data.count < 8000000 else { throw Failure("YouTube search unavailable") }
-        return video.match(String(decoding:data,as:UTF8.self), excluding:excluding) ?? video.search
+        let page = String(decoding:data,as:UTF8.self)
+        return video.match(page, excluding:excluding) ?? video.nearest(page, excluding:excluding) ?? video.search
     }
     @MainActor static func sendToChrome(_ video:URL) async throws {
         try Task.checkCancellation()
-        // Chrome holds a video back until its tab is shown.
-        if ChromeMediaTab.open(video,show:true) { return }
+        // Chrome holds a video back until its tab is the selected one. Chrome
+        // itself stays behind what the user is doing.
+        if ChromeMediaTab.open(video,show:true,forward:false) { return }
         guard WebCommand.allowed(video),
               let chrome = application("Google Chrome"),Bundle(url:chrome)?.bundleIdentifier == "com.google.Chrome" else { throw Failure("Chrome unavailable") }
         let config = backgroundConfiguration()

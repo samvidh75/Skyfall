@@ -127,7 +127,7 @@ def test_nvidia_from_the_question_to_the_report(monkeypatch, tmp_path):
     report = next(d for _, k, d in events if k == "writing.preview")
     assert report["combined"].startswith("NVDA is at USD 180.50.") and "not financial advice" in report["combined"]
     assert "## Verdict" in report["text"] and "analysis1.com" in report["text"] and "Yahoo Finance" in report["text"]
-    assert r.asked == 1 and "custom chips" in prompts[0][0]
+    assert r.asked == 2 and "understanding step" in prompts[0][0] and "custom chips" in prompts[1][0]
     assert r.before.state() == r.after.state()  # text on a page never acts
     (saved,) = (tmp_path / "reports").glob("*.md")
     assert saved.read_text() == report["text"] and saved.stat().st_mode & 0o077 == 0
@@ -156,7 +156,7 @@ def test_a_grocery_is_not_a_share():
 
 def test_no_web_says_so(monkeypatch, tmp_path):
     r, events, prompts = say(monkeypatch, tmp_path, "should I buy NVIDIA shares", handler=lambda request: httpx.Response(503))
-    assert not prompts and "couldn’t find enough sources" in " ".join(r.said)
+    assert all("understanding step" in p for p, _ in prompts) and "couldn’t find enough sources" in " ".join(r.said)
 
 
 def test_an_unsupported_verdict_is_not_shown(monkeypatch, tmp_path):

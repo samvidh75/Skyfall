@@ -875,6 +875,21 @@ public final class SecureFieldMask: @unchecked Sendable {
         electron || bundleID.map(chromiumBrowsers.contains) ?? false
     }
 
+    private static let kindLock = NSLock()
+    nonisolated(unsafe) private static var kinds: [pid_t: (bundle: URL?, chromium: Bool)] = [:]
+    /// A Chromium browser or an Electron app. Remembered per process.
+    static func isChromium(_ pid: pid_t) -> Bool {
+        let running = NSRunningApplication(processIdentifier: pid)
+        return kindLock.withLock {
+            if let known = kinds[pid], known.bundle == running?.bundleURL { return known.chromium }
+            let electron = running?.bundleURL?.appendingPathComponent("Contents/Frameworks/Electron Framework.framework")
+            let is_ = wantsManualAccessibility(bundleID: running?.bundleIdentifier,
+                                               electron: electron.map { FileManager.default.fileExists(atPath: $0.path) } ?? false)
+            kinds[pid] = (running?.bundleURL, is_)
+            return is_
+        }
+    }
+
     /// Turn the flag on unless it already is.
     static func turnOn<E>(_ app: E, read: (E) -> AXRead<Bool>, set: (E) -> Bool) -> FlagOutcome {
         if case .value(true) = read(app) { return .alreadyOn }

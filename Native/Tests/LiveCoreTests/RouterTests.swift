@@ -52,3 +52,20 @@ final class CreatorSelectionTests: XCTestCase {
         XCTAssertEqual(request.match(mention + creator)?.query, "v=abcdefghijk&autoplay=1")
     }
 }
+
+final class NearestVideoTests: XCTestCase {
+    private func item(_ id: String, _ title: String, _ by: String = "T-Series") -> String {
+        "\"videoRenderer\":{\"videoId\":\"\(id)\",\"title\":{\"runs\":[{\"text\":\"\(title)\"}]},\"ownerText\":{\"runs\":[{\"text\":\"\(by)\"}]}}"
+    }
+    func testAMisheardNameStillFindsTheVideo() throws {
+        let page = item("0123456789_", "VARANASI to the WORLD - Official Trailer") + item("abcdefghijk", "Something else")
+        let asked = try XCTUnwrap(VideoRequest("Play varanacy trailer on YouTube"))
+        XCTAssertNil(asked.match(page))
+        XCTAssertEqual(asked.nearest(page)?.query, "v=0123456789_&autoplay=1")
+    }
+    func testAnotherEpisodeOrTopicIsNotNear() throws {
+        XCTAssertNil(try XCTUnwrap(VideoRequest("Play rockets episode 4 on YouTube")).nearest(item("0123456789_", "Rockets episode 3")))
+        XCTAssertNil(try XCTUnwrap(VideoRequest("Play ocean waves on YouTube")).nearest(item("0123456789_", "Cooking pasta at home")))
+        XCTAssertFalse(VideoRequest.alike("cats", "dogs"))
+    }
+}

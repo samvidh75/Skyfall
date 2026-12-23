@@ -1,6 +1,7 @@
 """One app, one task store and at most one acting turn at a time."""
 
 import asyncio
+import base64
 import json
 import math
 import random
@@ -18,7 +19,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, heard, instant, manual, reason, recent_files, research, workflows, projects
+from .. import draw, heard, instant, mac_facts, manual, mind, public_lookup, reason, recent_files, research, workflows, projects
 from ..spoken import core as spoken_core, correction as spoken_correction, lesson as spoken_lesson, nearly, understand, several as spoken_several
 from ..providers import limits
 from ..providers._http import preconnect
@@ -387,6 +388,8 @@ class Session:
         self.words = self.spoken_words = ""
         self.last_site = None  # (when, name) of the site last opened: "Canva, not Gamma"
         self.behind = None  # (when, tab name) of a page opened behind the user's work: "show it"
+        self.native_done, self.native_count = [], 0  # the last receipts, so a quick failure is not missed
+        self.work_app = ""  # the app the next planner task works in
         self.tabs_left = None  # (until, name) after a tab name that matched several: "both of them"
         self.shot_at = None  # when a screenshot was last asked for: "open it"
         self.memory_epoch = 0
@@ -403,6 +406,7 @@ class Session:
         self.asked = set()
         self.state = {}
         self.state_t = 0.0  # monotonic time of the last client.state
+        self.overheard = False  # Live: the next request may not be for Bossmouse
         # When and after which command a line last moved keyboard focus
         # (SessionBrain); a focus report older than that does not count.
         self.focus_moved_t = 0.0
@@ -651,6 +655,8 @@ class Session:
         # Reserve synchronously, before the worker gets a turn to acquire native_lock.
         task = self.queue_read(self.run_native, kind, data, self.live, self.memory_epoch, time.monotonic())
         self.native_pending.add(task)
+        self.native_done = [*self.native_done[-40:], task]
+        self.native_count += 1
         task.add_done_callback(self.native_pending.discard)
         return task
 
@@ -1751,7 +1757,7 @@ class Session:
         return False
 
     async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, _routed=False,
-                    _observe=False, _approach="", _look=False, _named=False, _prepared=None):
+                    _observe=False, _approach="", _look=False, _named=False, _prepared=None, _thought=False):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
@@ -1759,7 +1765,7 @@ class Session:
             from ..public_lookup import alphabet_share_symbol
             if symbol := alphabet_share_symbol(workflows.clean(text)):
                 text = "Stock price of " + symbol
-        fresh = (user and self.talks() and not (_routed or _named or _prepared or _look or _approach) and key is None
+        fresh = (user and self.talks() and not (_routed or _named or _prepared or _look or _approach or _thought) and key is None
                  and provider is None and decider is None)
         if fresh:
             self.talk.heard(self.clock.now(), self.talk_scope, text)
@@ -1801,12 +1807,18 @@ class Session:
                 return
             if not said.control:
                 text = said.text
+            _thought = True  # a known command has one meaning: no model is needed
         elif (user and self.owner and self.mode == "background" and (mode or "background") == "background" and not _routed
                 and not self.target_app and not self.stopping and not self.guard_tripped()
                 and key is None and provider is None and decider is None and resolve_platform(self.platform) == "macos"
                 and not routines.match(self.routines, text) and (parts := spoken_several(text, self.wordings))
                 and (self.several_job is None or self.several_job.done())):
             self.several_job = asyncio.create_task(self.run_several(parts))
+            return
+        if (user and not (_routed or _named or _thought or _prepared or _look) and key is None and provider is None and decider is None
+                and (mode or self.mode) == self.mode and self.thinks(text)):
+            unsure, self.overheard = self.overheard, False
+            self.queue_read(self.think, text, unsure, cloud=True)
             return
         if (user and self.owner and self.mode == "background" and (mode or "background") == "background" and not _routed
                 and not self.target_app and not self.local and not self.stopping and not self.guard_tripped()
@@ -2543,7 +2555,17 @@ class Session:
                 b.on_wait = self.show_wait
                 await self.fresh(allow_held=True)
                 self.planning = b
+                where, self.work_app = self.work_app, ""
+                front = self.state.get("frontmost_app")
+                where = where or (front if isinstance(front, str) else "")
                 try:
+                    if where:
+                        since = self.clock.now()
+                        placed = await self.work_in(where)
+                        log("Works in its window: " + ("yes" if placed else "no"))
+                        if placed and where != front:  # the pictures before this were of another window
+                            self.fresh_after = since
+                            await self.fresh(allow_held=True)
                     if routine is None:
                         result = await b.run(t.title)
                     else:
@@ -2560,6 +2582,9 @@ class Session:
                             result = await b.run(routine.request)
                 finally:
                     self.planning = None
+                    if where:
+                        with suppress(Exception):
+                            await self.emit("system.control", action="work_in", value="")
             if b.cfg.guide and self.mode == "guide":
                 shown = "; ".join(b.confirmed)
                 self.guide_history.append((t.title[:300], shown[:600] or "(nothing)"))
@@ -2834,14 +2859,14 @@ class Session:
         """Everyday commands in the order they were said. Each waits for the
         one before; when one fails, the rest is not done."""
         for i, part in enumerate(parts):
-            before = set(self.native_pending)
+            before, count = set(self.native_pending), self.native_count
             job = self.job
-            await self.start(part, user=True)
+            await self.start(part, user=True, _thought=True)
             waits = [t for t in self.native_pending - before if not t.done()]
             moving = self.job if self.job is not job and self.job and not self.job.done() else None
             if waits or moving:
                 await asyncio.wait([*waits, *([moving] if moving else [])], timeout=40)
-            failed = any(not t.done() or t.cancelled() or t.exception() or t.result() is False for t in waits) or bool(moving and not moving.done())
+            failed = self.failed_since(count) or bool(moving and not moving.done())
             if self.stopping:
                 return
             if failed and i + 1 < len(parts):
@@ -3032,6 +3057,199 @@ class Session:
             # Requests that waited together must not all come back together.
             waited += (nap := wait + random.uniform(0.05, 0.4))
             await asyncio.sleep(nap)
+
+    def thinks(self, text):
+        """Is `text` for the understanding step (mind.py)? Not when a rule
+        knows exactly what it says, and never with secrets in it."""
+        if not (self.owner and self.mode == "background" and not self.target_app and not self.local and not self.stopping
+                and not self.guard_tripped() and resolve_platform(self.platform) == "macos" and "native.result" in self.capabilities
+                and workflows.text_capable(self.cfg.provider) and 0 < len(text) <= 4000 and len(self.read_jobs) < 24
+                and not workflows.SENSITIVE.search(text) and not workflows.PRIVATE.search(text)
+                and not routines.match(self.routines, text) and not self.exact(text)):
+            return False
+        try:
+            self.require_key(self.cfg.provider)
+        except MissingKey:
+            return False
+        return True
+
+    def exact(self, text):
+        """A fixed form with one meaning, done without a model. Rules that
+        only guess at a meaning do not belong here."""
+        line = workflows.clean(text).lower().strip(" .!?")
+        front = self.state.get("frontmost_app")
+        waiting = self.awaiting_movie is not None and self.clock.now() < self.awaiting_movie
+        intent = instant.match(text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform,
+                               app=front if isinstance(front, str) else None)
+        when = workflows.schedule(text)
+        closing = workflows.app_close(text)
+        return bool(
+            waiting or (intent and (intent.kind != "open" or "://" in intent.text or len(intent.text.split()) == 1 or reason.named_site(intent.text)))
+            or (when and "error" not in when)
+            or workflows.foreground_close(text) or workflows.tab_operation(text) or workflows.tab_request(text) or workflows.site_close(text)
+            or (closing and closing[0] != "clarify" and all(len(n.split()) <= 3 for n in closing[1].split("\n")))
+            or skills_local.local_jobs(text) or self_settings.request(text) or manual.learn_request(text) or workflows.canvas_size(text)
+            or adaptive.corrected_tab(line) or adaptive.command(line) or self.called_wrong(line) or site_audit.request(text)
+            or public_lookup.readback(line) or projects.COMMAND.fullmatch(workflows.clean(text).strip().rstrip(".!?"))
+            or re.search(r"\b(?:api (?:status|key)|gemini (?:status|key|connection)|voice latency|speech latency|canvas(?:es)?)\b", line)
+            or experience.verdict(line) is not None)
+
+    async def think(self, text, unsure=False):
+        """Read the request once with the model, then carry out its plan."""
+        spec, owner, epoch = self.cfg.provider, self.owner, self.memory_epoch
+        earlier = self.talk.lines(self.clock.now(), self.talk_scope) if self.talks() else ""
+
+        def active():
+            return (not self.stopping and not self.guard_tripped() and self.owner == owner and self.mode == "background"
+                    and not self.target_app and not self.local and self.cfg.provider == spec and self.memory_epoch == epoch)
+
+        began = time.monotonic()
+        try:
+            plan = await self.when_allowed(text, lambda p: mind.decide(p, text, self.reason_facts(), earlier, unsure))
+        except Exception as exc:
+            log("Understanding failed: " + type(exc).__name__)
+            plan = None
+        if not active():
+            return False
+        log(f"Understood in {round((time.monotonic() - began) * 1000)} ms: " + (" ".join(s.kind for s in plan) if plan else "nothing usable"))
+        if plan is None:
+            if unsure and isinstance(self.live, handsfree.HandsFree):
+                self.live.missed = (time.monotonic(), text)  # said again in other words, this can be learned
+            if unsure:  # never act on a guess about words that may not be for us
+                await self.emit("error", code="audio", message="I heard “" + text[:100] + "”. If that was for me, please say it again.")
+                return False
+            return await self.start(text, user=True, _thought=True)  # the pattern rules are the way without a model
+        return await self.carry_out(text, plan, active)
+
+    async def while_busy(self, text):
+        """A request said while a task runs. True when it was dealt with; False
+        when it should wait for the task to finish."""
+        spec, owner, epoch, since, job = self.cfg.provider, self.owner, self.memory_epoch, self.fresh_after, self.job
+        unsure, self.overheard = self.overheard, False
+        earlier = self.talk.lines(self.clock.now(), self.talk_scope) if self.talks() else ""
+        running = getattr(self.tasks.get(self.current) if self.current else None, "title", "") or self.words
+
+        def active():
+            return (not self.stopping and not self.guard_tripped() and self.owner == owner and self.mode == "background"
+                    and not self.target_app and not self.local and self.cfg.provider == spec and self.memory_epoch == epoch)
+
+        plan = await self.when_allowed(text, lambda p: mind.decide(p, text, self.reason_facts(), earlier, unsure, running))
+        if self.fresh_after != since or not active():
+            return True  # stopped meanwhile: that was meant for this one too
+        if plan is None:
+            return unsure  # words that may not be for us are never kept
+        log("Said during a task: " + " ".join(s.kind for s in plan))
+        if plan[0].kind == "REPLACE":
+            plan = plan[1:]
+            if self.job is job and self.turn_busy():
+                await self.stop(notify=False)
+        elif plan[0].kind != "IGNORE" and self.turn_busy() and not all(s.kind in mind.ALONGSIDE for s in plan):
+            return False
+        if self.talks() and plan[0].kind != "IGNORE":
+            self.talk.heard(self.clock.now(), self.talk_scope, text)
+        self.queue_read(self.carry_out, text, plan, active)
+        return True
+
+    async def work_in(self, app):
+        """Tell the app which window the task works in, so it can go on behind
+        the user. False: that app shows no window yet."""
+        if not (self.owner and self.mode == "background" and not self.target_app and not self.stopping
+                and {"native.result", "system.control"} <= set(self.capabilities)):
+            return False
+        key = "native_" + uuid.uuid4().hex
+        return await self.request(key, "system.control", 5, id=key, action="work_in", value=app) is True
+
+    def failed_since(self, count):
+        """Whether the last thing the app was asked to do since then did not work."""
+        new = self.native_done[-(self.native_count - count):] if self.native_count > count else []
+        return bool(new) and (not new[-1].done() or new[-1].cancelled() or new[-1].exception() is not None or new[-1].result() is False)
+
+    async def carry_out(self, text, plan, active):
+        """The steps in order. One that fails ends the plan and is named."""
+        for i, step in enumerate(plan):
+            if not active():
+                return False
+            before, job, reads, count = set(self.native_pending), self.job, set(self.read_jobs), self.native_count
+            done = await self.take_step(text, step, active, plan[:i])
+            if waits := [t for t in self.native_pending - before if not t.done()]:
+                await asyncio.wait(waits, timeout=40)
+            if self.job is not job and self.job and not self.job.done():
+                await asyncio.wait([self.job], timeout=40 if i + 1 < len(plan) else None)
+            if more := [t for t in self.read_jobs - reads if t is not asyncio.current_task() and not t.done()]:
+                await asyncio.wait(more, timeout=60)
+            if done is False or self.failed_since(count):
+                if i + 1 < len(plan) and active():
+                    await self.emit("answer.preview", text="That step didn’t work, so I didn’t do the rest.")
+                return False
+        return True
+
+    async def take_step(self, text, step, active, before):
+        kind, value = step.kind, step.value
+        single = not before
+        self.work_app = ""
+        if kind == "IGNORE":
+            log("Not for Bossmouse")
+            return True
+        if kind in ("ANSWER", "ASK"):
+            if kind == "ANSWER" and (workflows.blind(value) or edits_picture(text) or (workflows.lasting(text) and workflows.claims(value))):
+                # "I can't see your tabs", or "Done!" when nothing was done.
+                return await self.start(text, user=True, _routed=True, _observe=not workflows.acts(text))
+            await self.record_turn(text, value)
+            await self.emit("answer.preview", text=value)
+            return True
+        if kind == "MAC":
+            said = await asyncio.to_thread(mac_facts.tell, value)
+            await self.emit("answer.preview", text=said)
+            return True
+        if kind == "WEB":
+            query = next((q for q in (value, text) if q and public_lookup.public(q)), None)
+            if query is None or workflows.SENSITIVE.search(query):
+                return await self.start(text, user=True, _routed=True)
+            return await self.public_answer(self.job, query, self.owner, self.cfg.provider)
+        if kind == "RESEARCH":
+            topic = research.ask(value) or research.Ask(value[:140], False)
+            if not public_lookup.public(topic.subject):
+                return await self.direct_answer(text, None)
+            return await self.do_research(text, topic)
+        if kind == "WRITE":
+            return await self.compose(value, text)
+        if kind == "REMIND":
+            asked = workflows.schedule("remind me " + value)
+            if not asked or "error" in asked:
+                await self.emit("answer.preview", text=(asked or {}).get("error") or "When should I remind you?")
+                return False
+            await self.emit("schedule.preview", title=asked["title"], when=asked["when"], format=asked["kind"],
+                            **({"repeat": asked["repeat"]} if "repeat" in asked else {}))
+            return True
+        if kind == "LOOK":
+            return await self.start(text if single else value, user=True, _routed=True, _observe=True)
+        # The rest uses the desktop, one thing at a time.
+        for _ in range(100):
+            if not self.turn_busy():
+                break
+            await asyncio.sleep(.1)
+        if not active():
+            return False
+        if self.turn_busy():
+            await self.emit("answer.preview", text="The desktop is busy. Ask again when the current task is done.")
+            return False
+        if kind == "DO":
+            if keys := mind.KEYS.get(value) or mind.BROWSER_KEYS.get(value):
+                if value in mind.BROWSER_KEYS and not instant.is_browser(self.state.get("frontmost_app")):
+                    return await self.start(text, user=True, _routed=True, _approach=value + " in Chrome")
+                return self.start_instant(text, instant.Intent("press", keys=keys), user=True)
+            if value.startswith("skip to "):
+                await self.native_action("system.control", action="seek_to", value=value[8:])
+                return None
+            return await (self.do_everyday(text, value) if single else self.start(value, user=True, _named=True))
+        if kind == "PLAY":
+            return self.start_instant(text, instant.Intent("youtube", text=value), user=True)
+        if kind == "SITE":
+            return self.start_instant(text, instant.Intent("open", text=value), user=True)
+        # APP: the planner always gets the user's own words, and what is done already.
+        done = "; ".join(f"{s.kind.lower()} {s.value}" for s in before)
+        self.work_app = mind.app_of(value)
+        return await self.start(text, user=True, _routed=True, _approach=(f"Already done, do not repeat: {done}. " if done else "") + value)
 
     async def route_unknown(self, text):
         spec, owner = self.cfg.provider, self.owner
@@ -4019,6 +4237,28 @@ class Session:
             # MCP: the newest frame may be stale, so nothing is shown, judged or acted on.
             raise ValueError(self.held_message())
         match op:
+            case "consider":
+                # What a request would be understood as. Nothing is done, no
+                # screen is read: for measuring the understanding step.
+                if not self.thinks(str(args["text"])[:4000]) and not args.get("force"):
+                    return dict(plan=None, exact=True)
+                model = args.get("model") or self.cfg.provider
+                if split_spec(model)[0] != split_spec(self.cfg.provider)[0]:
+                    raise ValueError("only models of the chosen company")
+                provider = get_provider(model, self.cfg)
+                began = time.monotonic()
+                plan = await mind.decide(provider, str(args["text"])[:4000], self.reason_facts(), str(args.get("earlier") or "")[:4000], bool(args.get("unsure")))
+                return dict(plan=[[s.kind, s.value] for s in plan or ()], ms=round((time.monotonic() - began) * 1000))
+            case "hear":
+                # The words in a recording (24 kHz, 16-bit mono, base64), with
+                # the chosen speech service: for measuring it.
+                pcm = base64.b64decode(args["pcm"], validate=True)[:24000 * 2 * 60]
+                speech = args.get("stt") or self.cfg.stt
+                if speech != self.cfg.stt and not is_local(speech) and split_spec(speech)[0] != split_spec(self.cfg.provider)[0]:
+                    raise ValueError("only speech services of the chosen company")
+                began = time.monotonic()
+                heard_text = await make_stt(speech, self.cfg).transcribe(pcm, 24000)
+                return dict(text=heard_text, clean=clean_transcript(heard_text), ms=round((time.monotonic() - began) * 1000))
             case "observe":
                 if not await self.ring.wait_first():
                     raise ValueError("no screen frame")

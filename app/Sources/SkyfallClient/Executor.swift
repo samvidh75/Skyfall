@@ -247,6 +247,8 @@ public final class Executor {
         if let name = targetApp {
             return Apps.find(name)?.processIdentifier
         }
+        // The picture shows this window, whatever lies over it on the screen.
+        if let workWindow { return workWindow.pid }
         if let p = point, let pid = Apps.pidAt(p, excluding: [ownPID]) { return pid }
         if let path = launchingPath {
             // A Background `open` of an app still launching: its keys wait for
@@ -268,9 +270,18 @@ public final class Executor {
     public var inputAllowed: () -> Bool = { true }
     public static let inputNotAllowed = "input_not_allowed: Accessibility is off for Bossmouse, so macOS drops its clicks and keys"
 
-    /// Background: the user allowed their real mouse too (Computer use). Clicks
-    /// and drags then go through the real pointer, because web pages and drawn
-    /// canvases often ignore a click that is only posted to their process.
+    /// The window Background works in when it is not simply what is on screen:
+    /// clicks, scrolls and keys go to it, wherever it is.
+    public var workWindow: WorkWindow? {
+        didSet {
+            (poster as? CGEventPoster)?.workWindow = workWindow
+            if let workWindow { lastPID = workWindow.pid; launchingPath = nil }
+        }
+    }
+
+    /// Background, and only when the user turned on "use my real mouse":
+    /// clicks and drags go through the real pointer, which brings the app to
+    /// the front. Off by default: it takes the Mac away from the user.
     public var realClicks = false
     /// The user is holding a mouse button right now.
     public var userPressing: () -> Bool = {
@@ -545,6 +556,7 @@ public final class Executor {
 
         // Fallback: events to the process; the real pointer stays put.
         let t = clock.now()
+        if poster is CGEventPoster { FrontKeeper().keep(whileActingOn: pid) }
         do {
             try postAll(planned, to: .process(pid))
         } catch let refused as RefusedKeys {

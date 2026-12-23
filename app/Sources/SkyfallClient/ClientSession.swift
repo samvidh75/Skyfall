@@ -8,6 +8,8 @@ public struct SessionConfig {
     /// Background (acting, pointer untouched) by default; Dry-run on request.
     public var mode: InputMode = .background
     public var driveConsent = false
+    /// Background may move the real pointer and bring apps forward. Never the default.
+    public var usesRealMouse = false
     /// The owner token of the brain the app started (BrainProcess), proved
     /// (never sent) in session.create so that brain honors the user's Drive
     /// consent, confirmations and Live provider, and required back from it
@@ -240,7 +242,7 @@ public final class ClientSession {
         self.overlay = overlay
         executor = Executor(mode: config.mode, targetApp: config.targetApp, clock: clock)
         executor.refusesPasswords = !config.confirmations
-        executor.realClicks = config.driveConsent && !config.confirmations
+        executor.realClicks = config.driveConsent && !config.confirmations && config.usesRealMouse
         executor.restrictClicksToTarget = config.captureMode.restrictsClicks(targetApp: config.targetApp)
         simulation.targetApp = config.targetApp  // element commands check the target even in dry-run
         executor.actsOnFrontElements = config.listsFrontElements
@@ -927,12 +929,15 @@ public final class ClientSession {
         }
         readingElements = true
         let target = config.targetApp
+        let work = executor.workWindow
         let pids = target == nil ? FrontElements.order(working: actedInTask ? executor.workingPID : nil,
                                                        front: Apps.frontmost?.processIdentifier,
                                                        own: ProcessInfo.processInfo.processIdentifier) : []
         axWork.async { [weak self] in
             let t0 = Date()
-            let (entries, truncated) = target == nil
+            let (entries, truncated) = work != nil
+                ? ElementReader.table(of: work.flatMap { NSRunningApplication(processIdentifier: $0.pid) }, mapping: mapping)
+                : target == nil
                 ? ElementReader.front(pids, mapping: mapping)
                 : ElementReader.table(of: AXSearch.app(target: target, bound: bound), mapping: mapping)
             let ms = Date().timeIntervalSince(t0) * 1000
@@ -953,8 +958,82 @@ public final class ClientSession {
         }
     }
 
+    // MARK: Working behind the user
+
+    /// Work in the app called `name` without bringing it forward: pictures,
+    /// controls, clicks and keys are its window's. When that window is in full
+    /// view already, the picture of the display is kept. "" ends it.
+    func workIn(_ name: String, receipt: String? = nil) {
+        workName = name
+        watchFront()
+        guard !name.isEmpty, let app = Apps.find(name), app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            follow(nil)
+            nativeResult(receipt, name.isEmpty)
+            return
+        }
+        let windows = WorkWindow.all()
+        guard let window = WorkWindow.main(of: app.processIdentifier, in: windows) else {
+            follow(nil)
+            nativeResult(receipt, false)
+            return
+        }
+        if Apps.frontmost?.processIdentifier == window.pid, WorkWindow.inFullView(window, in: windows) {
+            follow(nil)
+            nativeResult(receipt, true)
+            return
+        }
+        follow(window) { [weak self] ok in self?.nativeResult(receipt, ok) }
+    }
+
+    /// The user may go to another app or space in the middle of a task: the
+    /// work stays in its own window, and what they type stays theirs.
+    private func watchFront() {
+        guard frontObserver == nil else { return }
+        frontObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            // Wait: an app that came forward by itself is sent back meanwhile.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                guard let self, self.planning, !self.stopped, !self.workName.isEmpty else { return }
+                let working = self.executor.workWindow?.pid
+                if working == nil || Apps.frontmost?.processIdentifier == working { self.workIn(self.workName) }
+            }
+        }
+    }
+
+    /// Its first window can take a moment.
+    private func followOpened(tries: Int = 12) {
+        if let pid = executor.workingPID {
+            if let name = NSRunningApplication(processIdentifier: pid)?.localizedName { workName = name; watchFront() }
+            guard Apps.frontmost?.processIdentifier != pid else { return follow(nil) }
+            let windows = WorkWindow.all()
+            if let window = WorkWindow.main(of: pid, in: windows) { return follow(window) }
+        }
+        guard tries > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self, self.planning, !self.stopped else { return }
+            self.followOpened(tries: tries - 1)
+        }
+    }
+
+    private func follow(_ window: WorkWindow?, done: @escaping (Bool) -> Void = { _ in }) {
+        executor.workWindow = window
+        guard let capturer else { return done(window == nil) }
+        capturer.work(in: window) { ok in
+            DispatchQueue.main.async { [weak self] in
+                if !ok, window != nil { self?.executor.workWindow = nil }
+                self?.lastState = nil
+                self?.publishState(force: true)
+                done(ok)
+            }
+        }
+    }
+
     /// The agent acted in some app during this task, so its table comes first.
     private var actedInTask = false
+    /// The app the current task works in, and what notices the user leaving it.
+    private var workName = ""
+    private var frontObserver: NSObjectProtocol?
 
     /// On the whole screen the controls are read only while the agent plans
     /// or acts, and never while frames are held back.
@@ -1051,7 +1130,8 @@ public final class ClientSession {
 
     func publishState(force: Bool = false) {
         guard mayTalk else { return }
-        let front = Apps.frontmost
+        // Working behind the user: the app worked in, not the one they are using.
+        let front = executor.workWindow.flatMap { NSRunningApplication(processIdentifier: $0.pid) } ?? Apps.frontmost
         let p = Displays.pointer
         guard !busy || force else { return }
         let targetPID = config.targetApp.flatMap { t in capturer?.bound?.pid ?? ScreenCapturer.targetProcess(t)?.processIdentifier }
@@ -1133,6 +1213,15 @@ public final class ClientSession {
         guard let overlay, overlay.model.confirm == nil else {
             nativeResult(receipt, false); say("Finish the current confirmation first."); return
         }
+        if action == "allTabs" || action == "otherTabs" {
+            Task { @MainActor [weak self] in
+                let result = await ChromeTabs.closeAll(keepingCurrent: action == "otherTabs")
+                guard let self, !self.stopped else { return }
+                self.nativeResult(receipt, result?.left == 0)
+                self.say(ChromeTabs.closedAll(result, keepingCurrent: action == "otherTabs"))
+            }
+            return
+        }
         let request = AppClose(names: names.components(separatedBy: "\n"), action: action)
         guard request.available else { nativeResult(receipt, false); say(request.failure); return }
         let count = names.components(separatedBy: "\n").count
@@ -1177,7 +1266,7 @@ public final class ClientSession {
             guard config.ownerToken != nil, brainVerified, config.mode == .background,
                   config.targetApp == nil, !stopped, let data = try? env.payload([String:String].self),
                   let names = data["names"], let action = data["action"] else { return }
-            withChrome(needed: ["namedTab", "namedTabs", "focusTab", "tab"].contains(action)) { [weak self] in
+            withChrome(needed: ["namedTab", "namedTabs", "focusTab", "tab", "allTabs", "otherTabs"].contains(action)) { [weak self] in
                 self?.closeApps(names: names, action: action, receipt: data["id"])
             }
         case EventType.systemControl:
@@ -1190,6 +1279,10 @@ public final class ClientSession {
             if control.action == .showNextOpen || control.action == .openNextBehind {
                 executor.showNextOpen(control.action == .showNextOpen)
                 nativeResult(data["id"], true)
+                return
+            }
+            if control.action == .workIn {
+                workIn(control.value, receipt: data["id"])
                 return
             }
             Task { @MainActor [weak self] in
@@ -1791,6 +1884,8 @@ public final class ClientSession {
         busy = !queue.isEmpty
         lastRanCmd = cmd.cmd_id
         if out.ok, FrontElements.acted(via: out.via) {
+            // An app opened behind the user: the work goes on in its window.
+            if config.mode == .background, config.targetApp == nil, planning, ["app", "url"].contains(out.observed["open"]) { followOpened() }
             actedInTask = out.observed["open"] != "folder"  // a folder opens in Finder, not in the app used before
         }
         send(EventType.commandResults, CommandResults(results: [commandResult(cmd, out)]))

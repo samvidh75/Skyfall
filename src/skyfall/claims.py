@@ -26,12 +26,12 @@ _DID = (
     r"uploaded|attached|posted|shared|sent|published|submitted|downloaded|exported|saved|deleted|removed|erased|created|made|"
     r"built|added|inserted|edited|cropped|resized|rotated|blurred|replaced|renamed|moved|copied|installed|booked|ordered|"
     r"bought|paid|replied|forwarded|scheduled|filled|applied|changed|updated|converted|merged|compressed|designed|drawn|"
-    r"written|finished|completed|done|archived|imported|printed|set up|signed up|unsubscribed"
+    r"written|finished|completed|done|clicked|pressed|tapped|selected|opened|started|played|typed|switched|archived|imported|printed|set up|signed up|unsubscribed"
 )
 _CLAIM = re.compile(
     rf"\b(?:i|we)(?:['’]ve| have)?(?: (?:now|just|already|successfully|also))* (?:{_DID})\b|"
     rf"\b(?:is|are|was|were|has been|have been|it['’]s)(?: (?:now|just|already|successfully|all))* (?:{_DID}|live|gone|online)\b|"
-    rf"^\W*(?:all )?(?:done|finished|completed?|uploaded|posted|sent|saved|removed|deleted|shared|published|created|exported|downloaded)\b"
+    rf"^\W*(?:all )?(?:done|finished|completed?|clicked|pressed|tapped|selected|opened|started|uploaded|posted|sent|saved|removed|deleted|shared|published|created|exported|downloaded)\b"
     rf"(?!\s+(?:by|when|if)\b)",
     re.I,
 )

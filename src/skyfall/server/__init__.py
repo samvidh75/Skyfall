@@ -292,7 +292,7 @@ async def serve(host, port, cfg):
         if sys.platform == "win32":
             control = await _start_windows_control(hub, path)
         else:
-            control = await asyncio.start_unix_server(hub.control, path)
+            control = await asyncio.start_unix_server(hub.control, path, limit=8 << 20)
         async with control:
             try:
                 await asyncio.Future()

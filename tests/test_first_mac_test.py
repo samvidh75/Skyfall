@@ -114,7 +114,7 @@ def test_open_it_after_a_screenshot(monkeypatch, tmp_path):
 def test_yes_uses_the_old_video_and_does_the_upload(monkeypatch, tmp_path):
     out, _, prompts = talk(monkeypatch, tmp_path, ["Open Instagram, upload the video I just created", "yes"],
                            lambda p, n: 'say "ok"\ndone "ok"' if n else "DESKTOP x", [("Movies/reel.mp4", 12)])
-    assert any("Shall I use it?" in s for s in out[0].said) and out[0].asked == 0
+    assert any("Shall I use it?" in s for s in out[0].said) and out[0].asked == 1
     assert out[1].asked and any("reel.mp4" in p and "upload the video" in p for p, _ in prompts)
 
 
