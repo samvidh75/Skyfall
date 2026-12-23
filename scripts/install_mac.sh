@@ -2,7 +2,8 @@
 # Build this checkout and make it the only Skyfall on this Mac:
 #   bash scripts/install_mac.sh
 # Every other copy goes to the Trash, after one question. Your key, memory and
-# learned apps stay. The setup page is shown again.
+# learned apps stay. An update of the same signed app keeps its permissions;
+# otherwise the setup page is shown again.
 set -euo pipefail
 
 id=ai.skyfall.desktop
@@ -12,6 +13,9 @@ target=$apps/Skyfall.app
 
 running() { pgrep -f 'Skyfall[^/]*\.app/Contents/MacOS/Skyfall' || true; }
 bundle_id() { plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist" 2>/dev/null || true; }
+
+# What macOS ties permissions to: the same text means they still hold.
+signature() { codesign -d -r- "$1" 2>/dev/null | sed -n 's/^#* *designated => //p' || true; }
 
 copies() {  # every app with one of Skyfall's identifiers, wherever it is, except this build
   {
@@ -29,7 +33,7 @@ copies() {  # every app with one of Skyfall's identifiers, wherever it is, excep
 main() {
   [[ "$(uname -s)" == Darwin && "$(uname -m)" == arm64 ]] || { echo "This needs an Apple silicon Mac." >&2; exit 1; }
   cd "$(dirname "$0")/.."
-  local built old pid i
+  local built old pid i keep=
   built="$(pwd -P)/.fusion/Skyfall.app"
 
   # Build first. If that fails, nothing on this Mac has changed.
@@ -41,6 +45,9 @@ main() {
   [[ "$(bundle_id "$built")" == "$id" ]] || { echo "The build is not Skyfall. Nothing was changed." >&2; exit 1; }
 
   old=$(copies)
+  if [[ "$old" == "$target" && -n "$(signature "$built")" && "$(signature "$old")" == "$(signature "$built")" ]]; then
+    keep=1
+  fi
   if [[ -n "$old" ]]; then
     printf '\nThese copies of Skyfall will move to the Trash:\n%s\n' "$old"
     read -r -p "Continue? [y/N] " answer
@@ -69,16 +76,24 @@ TRASH
 
   ditto "$built" "$target"
   codesign --verify --deep --strict "$target"
-  # All copies share these settings, so a new one skips the setup an old one finished.
-  defaults write "$id" onboarded -bool false
-  defaults delete "$id" onboardingStep >/dev/null 2>&1 || true
-  # macOS ties permissions to a copy's signature; stale ones look granted and do nothing.
-  for service in Accessibility ScreenCapture Microphone; do tccutil reset "$service" "$id" >/dev/null 2>&1 || true; done
+  if [[ "$keep" && "$(defaults read "$id" confirmRisky 2>/dev/null)" != 0 ]]; then
+    # Permissions hold, but the one approval for computer use was not given yet.
+    defaults write "$id" onboarded -bool false
+    defaults delete "$id" onboardingStep >/dev/null 2>&1 || true
+  fi
+  if [[ -z "$keep" ]]; then
+    # All copies share these settings, so a new one skips the setup an old one finished.
+    defaults write "$id" onboarded -bool false
+    defaults delete "$id" onboardingStep >/dev/null 2>&1 || true
+    # macOS ties permissions to a copy's signature; stale ones look granted and do nothing.
+    for service in Accessibility ScreenCapture Microphone; do tccutil reset "$service" "$id" >/dev/null 2>&1 || true; done
+  fi
 
   open "$target"
   for ((i = 0; i < 15; i++)); do [[ -n "$(running)" ]] && break; sleep 1; done
   if pgrep -f "^$target/Contents/MacOS/Skyfall" >/dev/null; then
     printf '\nInstalled and running: %s\nVersion from GitHub: %s\n' "$target" "$(git rev-parse --short HEAD)"
+    [[ -z "$keep" ]] || echo "Your macOS permissions were kept."
   else
     echo "Installed in $target, but it is not running. Open it from Applications." >&2
     exit 1

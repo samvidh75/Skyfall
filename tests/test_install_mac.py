@@ -15,14 +15,14 @@ TOOLS = {
     "uname": 'case "$1" in -m) echo arm64;; *) echo Darwin;; esac',
     "plutil": 'cat "${@: -1}"',
     "mdfind": 'cat "$HOME/spotlight"',
-    "codesign": "exit 0",
+    "codesign": 'if [ "$1" = -d ]; then echo "designated => $(cat "$3/signed" 2>/dev/null)"; fi',
     "ditto": 'cp -R "$1" "$2"',
     "sleep": "exit 0",
     "git": "echo abc1234",
     "kill": "exit 0",
     "open": 'echo "$1/Contents/MacOS/Skyfall" > "$HOME/process"',
     "pgrep": 'grep -E -- "$2" "$HOME/process"',
-    "defaults": 'echo "defaults $*" >> "$HOME/log"',
+    "defaults": 'if [ "$1" = read ]; then echo "${ASKS:-0}"; exit; fi; echo "defaults $*" >> "$HOME/log"',
     "tccutil": 'echo "tccutil $*" >> "$HOME/log"',
     # quit, or move the app given as the last argument to the Trash
     "osascript": 'if [ "$1" = -e ]; then : > "$HOME/process"; else cat >/dev/null; mv "$2" "$HOME/.Trash/$RANDOM.app"; fi',
@@ -79,3 +79,30 @@ def test_nothing_changes_without_a_yes_and_a_build(mac, answer, env):
     assert run(answer, **env).returncode != 0
     assert all((p / "version").read_text() == "old" for p in old) and other.exists()
     assert not list((home / ".Trash").iterdir()) and not (home / "log").exists()
+
+
+@pytest.mark.parametrize("before, kept", [("same", True), ("another", False)])
+def test_an_update_signed_the_same_keeps_the_permissions(mac, before, kept):
+    home, old, other, run = mac
+    for path in old[1:]:
+        shutil.rmtree(path)
+    (home / "spotlight").write_text(f"{old[0]}\n")
+    (old[0] / "signed").write_text(before)
+    (home / "skyfall-test/.fusion/Skyfall.app/signed").write_text("same")
+    r = run("y\n")
+    assert r.returncode == 0, r.stderr
+    assert (old[0] / "version").read_text() == "new"
+    assert ("macOS permissions were kept" in r.stdout) == kept
+    assert (home / "log").exists() != kept
+
+
+def test_an_update_shows_setup_once_when_computer_use_was_never_approved(mac):
+    home, old, other, run = mac
+    for path in old[1:]:
+        shutil.rmtree(path)
+    (home / "spotlight").write_text(f"{old[0]}\n")
+    for path in (old[0], home / "skyfall-test/.fusion/Skyfall.app"):
+        (path / "signed").write_text("same")
+    assert run("y\n", ASKS="1").returncode == 0
+    log = (home / "log").read_text()
+    assert "onboarded -bool false" in log and "tccutil" not in log
