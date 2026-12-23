@@ -31,7 +31,7 @@ Full Python suite: 6,000 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 
 
 ## Open issues
 
-- On GitHub’s Mac the client and its tests compile. In the first full run of 786 tests, 3 tests failed on timeouts or timing, probably because all ran at once. They now run one at a time; see the [pull request](https://github.com/samvidh75/Skyfall/pull/1) for the result. The full app build with the newest code is still waiting for a free Mac.
+- On GitHub’s Mac the client and its tests compile. In the first full run of 786 tests, 3 tests failed on timeouts or timing, probably because all ran at once. They now run one at a time; see [Actions](https://github.com/samvidh75/Skyfall/actions) for the result. The full app build with the newest code is still waiting for a free Mac.
 - Skyfall read the real help of Photoshop (847 pages listed), Blender, iMovie, Figma, Premiere Pro and Illustrator. How well a real model uses it is unknown. The other help sites in the list were not opened.
 - Uploading to Instagram was tested only up to the plan. The file dialog in Background mode is the riskiest step.
 - Research finds real reports: 24 from 17 sites, plus the price, for NVIDIA in about a second. The verdict itself was tested only with a stand-in model.
@@ -44,10 +44,10 @@ Full Python suite: 6,000 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 
 
 Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
 
-1. Get the branch.
+1. Get the code.
 
    ```bash
-   git clone -b claude/bold-archimedes-uoyz7t https://github.com/samvidh75/Skyfall.git skyfall-test
+   git clone https://github.com/samvidh75/Skyfall.git skyfall-test
    ```
 
 2. Build and install it. You need an Apple silicon Mac, Swift 6 and Python 3.13; see [Setup](docs/SETUP.md). This moves every older Skyfall to the Trash after one question, installs the new one in Applications and shows the setup page again.
