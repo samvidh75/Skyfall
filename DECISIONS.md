@@ -6,6 +6,7 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 |---|---|---|
 | 2026-12-23 | Skyfall learns apps only from a fixed list of official help sites, not from search results. | Text from any website could carry instructions. Search engines also ignored the filter for official sites. |
 | 2026-12-23 | It saves the whole list of help pages but reads only the pages a task needs. | All of Photoshop’s help does not fit in one model request, and a free key could not pay for it. |
+| 2026-12-23 | Live acts on “print this” without “Skyfall”, but not on “pay my electricity bill”. | People say the second one to each other, and it costs money. |
 | 2026-12-23 | Posting always asks first, also when you said “upload”. | A public post cannot be fully taken back. |
 | 2026-12-23 | Created your cloud environment “skyfall”, which allows Google News, Bing and Yahoo Finance. | Needed to test research on the live web. The approval went through. |
 | 2026-12-23 | Mac tests run one at a time. | 786 at once starved each other: tests timed out that wait for the main thread. None is skipped. |

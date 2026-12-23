@@ -79,3 +79,27 @@ def test_two_commands_in_one_breath_run_in_order(monkeypatch, tmp_path):
     r = asyncio.run(asyncio.wait_for(go(), 30))
     assert r.asked == 0
     assert len(r.after.tabs) == len(r.before.tabs) - 1 and "Spotify" in r.before.running and "Spotify" not in r.after.running
+
+
+@pytest.mark.parametrize("text, job", [
+    ("print this document", True), ("zip these files and email them to me", True), ("turn on do not disturb", True), ("commit my changes and push them", True),
+    ("clear my browser history", True), ("note down that the wifi guy comes on Monday", True), ("turn off the lights", False), ("scan the horizon", True),
+    ("pay my electricity bill", False), ("the print is too small", False), ("he will print it", False), ("run the bath", False), ("push the door", False),
+])
+def test_laptop_jobs_are_for_skyfall(text, job):
+    assert workflows.laptop_job(text) is job
+
+
+@pytest.mark.parametrize("text, when", [
+    ("remind me to call mom at 8 in the evening", (23, 20, 0)), ("remind me to call mom tomorrow at 7:30 in the morning", (24, 7, 30)),
+    ("remind me to call mom at 6 pm", (23, 18, 0)), ("remind me to call mom at 11 at night", (23, 23, 0)),
+])
+def test_a_reminder_in_the_evening(text, when):
+    from datetime import datetime
+
+    found = workflows.schedule(text, datetime(2026, 12, 23, 9, 0))
+    assert datetime.fromtimestamp(int(found["when"])) == datetime(2026, 12, *when)
+
+
+def test_a_missing_am_or_pm_is_asked_for():
+    assert "morning or in the evening" in workflows.schedule("remind me to call mom at 6")["error"]
