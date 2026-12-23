@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Everyday commands are understood in many more wordings, in Hinglish and when misheard, without a model call. A new wording is learned after it worked.
+- New spoken controls: volume, mute, pause, next song, brightness, minimize, hide, full screen, screenshot, lock screen, show desktop, force quit.
+- “Close this tab” also closes the document in front in Photoshop and other apps.
+- “Open Calculator” brings the app to the front in Background mode.
+- Research: “What do you think will happen to NVIDIA?” reads many sources and gives a verdict that cites them.
+- Questions wait for a short rate limit instead of being refused.
+- [Benchmarks on a simulated Mac](BENCHMARKS.md#everyday-commands-on-a-simulated-mac), and planner tests on GitHub for each pull request.
 - Background and Drive tasks continue past their first turns while they make progress, up to 40 turns and 15 minutes (`long_tasks`).
 - Learning remembers which routes finished or failed a task and suggests them for similar requests. “That worked” and “That didn’t work” correct it. New command: `skyfall learned`.
 - An app name that is not found, or a disabled control, no longer ends a Drive task.

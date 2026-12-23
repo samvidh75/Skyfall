@@ -404,6 +404,26 @@ def needs_desktop(text):
         r"^(?:how (?:do|can|should) i|how to|explain how to|teach me how to)\b", q, re.I))
 
 
+_GAMES = (r"chess|checkers|draughts|sudoku|wordle|2048|tetris|snake|solitaire|minesweeper|tic.?tac.?toe|connect (?:four|4)|crossword|"
+          r"nonogram|mahjong|ludo|carrom|rummy|poker|blackjack|candy crush|subway surfers|flappy bird|pac.?man|minecraft|roblox|among us|hangman|geoguessr")
+_GAME = re.compile(rf"^(?:play|beat|win|finish|solve|clear|keep playing|continue playing)\b.*?\b(?:{_GAMES}|games?|level|match|round|puzzle|board|until you win)\b", re.I)
+
+
+def game(text):
+    """The user wants a game played, not a song or a video about one."""
+    q = re.sub(r"^(?:can|could|will) you (?:please )?", "", clean(text), flags=re.I)
+    return bool(_GAME.match(q)) and not re.search(r"\b(?:youtube|spotify|music|song|soundtrack|video|trailer|highlights|movie|film|netflix)\b", q, re.I)
+
+
+GAME_HINT = (
+    "This is a game, maybe one you do not know. First read the rules, goal, score and controls on the screen; open its help if you see one. "
+    "If a control is unclear, try it once and see what changes. Then repeat: read the whole board from the newest frame, choose one "
+    "move toward the goal, make it, and check that it did what you expected. When it did not, change your idea of the rules, do not repeat it. "
+    "Never plan several moves from an old frame. Say in a few words what you learned about the controls. "
+    "In a game that moves faster than you can look, pause it when possible, or say plainly that it is too fast for you. "
+    "Never buy anything, watch an ad for a reward, bet money, sign in, chat with players or cheat. Stop when the game is won or lost and say how it ended.")
+
+
 def observe_only(text):
     q = clean(text)
     return bool(needs_desktop(q) and re.match(

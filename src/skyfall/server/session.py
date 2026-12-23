@@ -17,7 +17,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, instant, reason, workflows, projects
+from .. import draw, instant, reason, research, workflows, projects
 from ..spoken import core as spoken_core, lesson as spoken_lesson, nearly, understand
 from ..providers import limits
 from ..providers.base import ProviderError, blip_delay, next_step
@@ -1560,6 +1560,15 @@ class Session:
                 return
             if not said.control:
                 text = said.text
+        if (user and self.owner and self.mode == "background" and (mode or "background") == "background" and not _routed
+                and not self.target_app and not self.local and not self.stopping and not self.guard_tripped()
+                and key is None and provider is None and decider is None and not routines.match(self.routines, text)
+                and workflows.text_capable(self.cfg.provider) and (topic := research.ask(text))):
+            if len(self.read_jobs) >= 24:
+                raise ValueError("The read queue is full.")
+            self.require_key(self.cfg.provider)
+            self.queue_read(self.do_research, text, topic, cloud=True)
+            return
         if (user and self.owner and not self.target_app and not self.stopping and not self.guard_tripped()
                 and key is None and provider is None and decider is None and resolve_platform(self.platform) == "macos"):
             line=workflows.clean(text).lower().strip(" .!?")
@@ -2080,6 +2089,8 @@ class Session:
             if context := skills_local.followup(text, self.memory):
                 b.hints.append(context)
                 b.private_hints.append(context)
+            if user and workflows.game(text):
+                b.hints.append(workflows.GAME_HINT)
             if movie_title or skills_local.media_request(text):
                 b.check_media = True
                 b.hints.append("For playback, compare the requested title with the player and inspect advancing time on fresh frames. "
@@ -2412,6 +2423,44 @@ class Session:
                                   self.clock.now(),text[:400],response[:4000]))
         del self.conversation[:-10]
         await self.emit("conversation.remember",request=text[:200])
+
+    async def do_research(self, text, topic):
+        """Search widely, then one cited verdict: a short answer and a report
+        (research.py). What was read never reaches the planner or a tool."""
+        spec, owner, epoch = self.cfg.provider, self.owner, self.memory_epoch
+
+        def active():
+            return (not self.stopping and not self.guard_tripped() and self.owner == owner and self.mode == "background"
+                    and not self.target_app and not self.local and self.cfg.provider == spec and self.memory_epoch == epoch)
+
+        name = topic.subject[:60]
+        await self.emit("answer.preview", text=f"Researching {name}…")
+        try:
+            topic, sources, quote = await research.gather(topic)
+            if not active():
+                return False
+            if len({s.host for s in sources}) < 2:
+                await self.emit("answer.preview", text=(quote + "\n" if quote else "") + f"I couldn’t find enough sources about {name} for a verdict. "
+                                "Check your connection, or ask about something more specific.")
+                return False
+            await self.emit("answer.preview", text=f"Reading {len(sources)} reports from {len({s.host for s in sources})} sites about {name}…")
+            report = await self.when_allowed(text, lambda p: research.judge(p, topic, sources, quote))
+        except Exception as exc:
+            log("Research failed: " + type(exc).__name__)
+            if active():
+                await self.emit("answer.preview", text=next_step(exc) or f"I couldn’t finish the research on {name}. Try again in a moment.")
+            return False
+        if not active():
+            return False
+        if report is None:
+            await self.emit("answer.preview", text=(quote + "\n" if quote else "") + "I found reports, but no verdict that they support. "
+                            f"The first is from {sources[0].host}: {sources[0].title[:200]}")
+            return False
+        if self.recall_enabled:
+            await asyncio.to_thread(research.save, self.cfg.data_dir, report)
+        self.remember_reply(text, report.short(), topic.subject, tuple((s.host, s.title[:400]) for s in sources[:8]))
+        await self.emit("writing.preview", format="report", text=report.text()[:12000], combined=report.short())
+        return True
 
     async def when_allowed(self, text, ask):
         """`ask(provider)`, and again when a rate limit lifts within about a

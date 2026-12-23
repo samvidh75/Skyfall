@@ -1,5 +1,5 @@
 """Everyday commands in people's own words (spoken.py, concepts.py), and the
-wordings Skyfall learns (docs/LEARNING.md)."""
+wordings Skyfall learns."""
 
 import asyncio
 
