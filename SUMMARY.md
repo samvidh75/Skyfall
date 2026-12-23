@@ -13,7 +13,7 @@ State on 2026-12-23. **Nothing has been tried by hand on a Mac or with a real Ge
 - **Rate limits.** Questions wait and are answered instead of being refused.
 - **Learning.** A new wording is remembered after it worked. “No, not that” forgets it.
 - **Unknown games.** The planner is told to read the rules and make one move per new picture. Whether it plays well is unknown.
-- Earlier in this branch: long tasks, button reading, live vision, the reasoning step. See the [changelog](CHANGELOG.md).
+- Also new: long tasks, button reading, live vision, the reasoning step. See the [changelog](CHANGELOG.md).
 
 ## Numbers
 
@@ -36,7 +36,7 @@ Full Python suite: 6,000 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 
 - Uploading to Instagram was tested only up to the plan. The file dialog in Background mode is the riskiest step.
 - Research finds real reports: 24 from 17 sites, plus the price, for NVIDIA in about a second. The verdict itself was tested only with a stand-in model.
 - “Reliance” finds the American Reliance (RS). Say “Reliance Industries”.
-- `test_gate_backtracking` fails since the test machine restarted. It allows 10 ms per pattern, and this branch does not change those patterns.
+- `test_gate_backtracking` fails since the test machine restarted. It allows 10 ms per pattern, and this work did not change those patterns.
 - Pause and play are the same key.
 - What comes next is ranked in [PLAN.md](PLAN.md). Skyfall is not shown to beat Freefall or Skydive: [COMPARISON.md](COMPARISON.md).
 

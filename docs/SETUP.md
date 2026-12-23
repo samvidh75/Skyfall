@@ -5,7 +5,7 @@ Use an Apple silicon Mac running macOS 14 or later. The combined build targets a
 ## Get the source
 
 ```sh
-git clone --branch v1.0.0 https://github.com/samvidh75/Skyfall.git
+git clone https://github.com/samvidh75/Skyfall.git
 cd Skyfall
 xcode-select -p
 swift --version
@@ -13,7 +13,7 @@ python3.13 --version
 openssl version
 ```
 
-To contribute on the latest branch, clone without the branch option.
+This gets the newest code. The tag `v1.0.0` is an older version.
 
 ## Sign and build
 

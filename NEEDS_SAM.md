@@ -9,4 +9,4 @@ Nothing here could be done without you.
 5. **Freefall and Skydive.** They could not be run here. A fair benchmark needs both installed on the same Mac.
 6. **Cloud features.** Sync, cloud tasks, shared skills and more integrations need hosting, accounts and a privacy policy.
 7. **Release signing.** A download other people can open needs your Apple Developer account.
-8. **Review and merge** the [pull request](https://github.com/samvidh75/Skyfall/pull/1). Nothing was merged.
+8. ~~Merge~~ Done on 2026-12-23: everything is on `main`.
