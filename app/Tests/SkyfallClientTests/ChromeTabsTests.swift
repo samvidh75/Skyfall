@@ -40,3 +40,12 @@ private let strip = ["Inbox (3) - Gmail", "Netflix", "YouTube", "Netflix Help Ce
     #expect(UserActions.shortcut(code: 14, characters: nil, flags: .maskCommand) == nil)
     #expect(UserActions.roles.isDisjoint(with: AXNode.textRoles) && !UserActions.roles.contains("AXLink"))
 }
+
+@Test func gitHubTabsAreFoundWithoutTheirNameInTheTitle() {
+    let tabs = ["samvidh75/Skyfall: An open-source agent", "walidboulanouar/freefall: The agent", "Fix it · Pull Request #12 · a/b", "Netflix", "Mail 1/2 today"]
+    #expect(ChromeTabs.matches("github", in: tabs) == [0, 1, 2])
+    #expect(ChromeTabs.confirms("github", title: tabs[0], host: "github.com"))
+    #expect(!ChromeTabs.confirms("github", title: tabs[0], host: "example.com"))  // looked like it, was not
+    #expect(!ChromeTabs.confirms("github", title: tabs[0], host: nil))
+    #expect(ChromeTabs.confirms("netflix", title: "Netflix", host: nil))
+}

@@ -36,7 +36,46 @@ struct ChromeTabs {
         guard key.count >= 2 else { return [] }
         let words = names.map(NamedChromeTab.words)
         let exact = words.indices.filter { words[$0] == key }
-        return exact.isEmpty ? words.indices.filter { (" " + words[$0] + " ").contains(" " + key + " ") } : exact
+        if !exact.isEmpty { return exact }
+        let shape = titleShapes[key]
+        return names.indices.filter { i in
+            (" " + words[i] + " ").contains(" " + key + " ") || shape.map { names[i].range(of: $0, options: .regularExpression) != nil } ?? false
+        }
+    }
+
+    /// Sites whose pages do not say their name in the title: "owner/repo: what
+    /// it is", "Fix it · Pull Request #12 · owner/repo". Such a tab is only
+    /// closed once its address was read (`perform`).
+    static let titleShapes = [
+        "github": #"^[\w.-]+/[\w.-]+(?:$|: | at | · )| · [\w.-]+/[\w.-]+$"#,
+        "git hub": #"^[\w.-]+/[\w.-]+(?:$|: | at | · )| · [\w.-]+/[\w.-]+$"#,
+    ]
+
+    /// Every tab the name can mean, for "close both".
+    func named(_ name: String) -> [Tab] {
+        let tabs = all()
+        return Self.matches(name, in: tabs.map(\.name)).map { tabs[$0] }
+    }
+
+    /// The page's own address, read once the tab is in front.
+    private static func host(in window: AXNode) -> String? {
+        var queue = window.children.map { ($0, 1) }
+        var seen = 0
+        while !queue.isEmpty, seen < 400 {
+            let (node, depth) = queue.removeFirst()
+            seen += 1
+            if node.role == "AXWebArea" { return (node.attr("AXURL") as? URL)?.host?.lowercased() }
+            if depth < 12 { queue += node.children.map { ($0, depth + 1) } }
+        }
+        return nil
+    }
+
+    /// The title names the site, or the address does.
+    static func confirms(_ query: String, title: String, host: String?) -> Bool {
+        let key = NamedChromeTab.words(query.replacingOccurrences(of: #"\.(?:com|org|net|io|in|co)\b"#, with: "", options: .regularExpression))
+        if (" " + NamedChromeTab.words(title) + " ").contains(" " + key + " ") { return true }
+        guard let host else { return false }
+        return (" " + NamedChromeTab.words(host) + " ").contains(" " + key.replacingOccurrences(of: " ", with: "") + " ")
     }
 
     /// Where "next", "last" or "3" leads from the tab at `current`. nil: no such tab.
@@ -124,8 +163,11 @@ struct ChromeTabs {
     }
 
     /// Switch to the tab, or close it with Chrome's own Close Tab once it is in front.
-    @MainActor func perform(_ tab: Tab, focus: Bool, verified: () -> Void = {}) async -> String {
+    @MainActor func perform(_ tab: Tab, focus: Bool, query: String? = nil, verified: () -> Void = {}) async -> String {
         guard await show(tab) else { return "I couldn’t confirm that Chrome is showing “" + String(tab.name.prefix(60)) + "”." }
+        if !focus, let query, !Self.confirms(query, title: tab.name, host: Self.host(in: tab.window)) {
+            return "“" + String(tab.name.prefix(60)) + "” may not be on " + query + ". I left it open."
+        }
         if focus { verified(); return "Switched to “" + String(tab.name.prefix(60)) + "”." }
         guard let close = ChromeMenuClose(browser) else { return "The tab in front changed. I left it open." }
         return await close.close(verified: verified)

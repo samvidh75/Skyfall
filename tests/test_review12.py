@@ -6,7 +6,7 @@ from skyfall.audio import handsfree
 
 async def speak(s, text):
     s.transcribe = AsyncMock(return_value=text)
-    s.live.feed_audio(b"\x00\x10" * 480 * 15 + bytes(960 * 32))
+    s.live.feed_audio(b"\x00\x10" * 480 * 15 + bytes(960 * 80))
     await s.live.worker
 
 def test_consecutive_commands():

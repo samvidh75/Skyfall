@@ -2825,6 +2825,7 @@ class Brain:
         result = RunResult("max_turns")
         turn = 0
         reread = False  # this turn was already planned again after an unreadable reply (#1060)
+        blips = 0
         blip_retried = False  # this turn was already planned again after a model blip
         while self._turns_left(turn, changes0):
             if self.killswitch.stopped:
@@ -2936,11 +2937,14 @@ class Brain:
                     turn -= 1  # the same turn again
                     continue
                 wait = blip_delay(exc) if self._model_failed and limit is None else None
-                if wait is not None and not blip_retried and self._turn_commands == 0 and not self.killswitch.stopped:
+                slow = getattr(exc, "status", None) == 504
+                if wait is not None and blips < 1 + slow and self._turn_commands == 0 and not self.killswitch.stopped:
                     # A model blip (busy, a 5xx, a timeout, a dropped stream)
                     # before any line of this turn went to the dispatcher:
                     # nothing ran, so planning the turn once more is safe.
-                    # Once per turn; a second failure ends the run below.
+                    # Once per turn, twice for a model that only timed out;
+                    # one more failure ends the run below.
+                    blips += 1
                     blip_retried = True
                     self.print(
                         f"model call failed ({error_text(exc, limit=200)}); trying this turn once more in {wait:g} s"
@@ -2964,7 +2968,7 @@ class Brain:
                     continue
                 result.status, result.error = "error", error_text(exc)
                 if self._model_failed and (step := next_step(exc)):
-                    tried = " after one retry" if blip_retried else ""
+                    tried = f" after {blips} retries" if blips > 1 else " after one retry" if blip_retried else ""
                     if self._limit_waited:
                         tried = f" after waiting {self._limit_waited:g} s"
                     result.error = f"{step} (the model call failed{tried}: {error_text(exc, limit=200)})"
@@ -2977,6 +2981,7 @@ class Brain:
                     result.failed_model = str(getattr(self.provider, "name", "") or "the model")[:80]
                 break
             reread = blip_retried = False
+            blips = 0
             self._limited = 0
             result.commands += n
             if self.killswitch.stopped:  # also when a line stopped it after the stream ended

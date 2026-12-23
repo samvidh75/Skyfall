@@ -70,7 +70,7 @@ def test_live_compound_voice_and_math():
         await s.live_start("local:stream")
         live=s.live
         live.feed_audio(b"\x00\x08"*480*14)
-        live.feed_audio(b"\xc8\x00"*480*68)
+        live.feed_audio(b"\xc8\x00"*480*110)
         await live.worker
         await asyncio.gather(*s.read_jobs)
         calls=s.emit.await_args_list

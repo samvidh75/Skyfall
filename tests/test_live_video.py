@@ -98,7 +98,7 @@ def test_one_streamed_image_carries_the_moments_since_the_last_one():
         assert asyncio.get_running_loop().time() - began >= 0.2  # still the provider's own pace
         sent = backend.frames[1]
         assert picture(backend.frames[0]).size == (64, 48)
-        assert picture(sent).size == (sent.width, sent.height) == (64, 48 + 12)
+        assert picture(sent).size == (sent.width, sent.height) == (64, 48 + 8)
         assert eyes.moments_sent == 4  # of seven; the others look like the one before or the screen now
         r, g, b = picture(sent).getpixel((32, 24))  # the screen now, at full size on top
         assert b > 200 and r < 60 and g < 60

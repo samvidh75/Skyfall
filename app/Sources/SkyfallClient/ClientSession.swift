@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import SkyfallCore
 
 public struct SessionConfig {
@@ -471,7 +472,7 @@ public final class ClientSession {
 
     /// Live was started with "Watch the screen during Live" on.
     private var liveWatches = false
-    static let liveFPS = 8.0
+    static let liveFPS = 12.0
     private var askedForInput = false
     private var captureRate: Double {
         // While a task runs too: the change after a click then arrives sooner.
@@ -509,6 +510,10 @@ public final class ClientSession {
                 }
             }
         }
+        c.onStall = { [weak self, weak c] in
+            DispatchQueue.main.async { if let c { self?.restartStalled(c) } }
+        }
+        watchRate()
         capturer = c
         capturing = true
         Task {
@@ -519,6 +524,37 @@ public final class ClientSession {
             }
         }
         watchTargetApp()
+    }
+
+    private var lastStallRestart: Double?
+    private var rateTimer: Timer?
+    private static let rateLog = Logger(subsystem: "ai.skyfall.desktop", category: "pictures")
+
+    /// macOS stopped sending pictures although the screen changes. Without a
+    /// new stream only the backup snapshots are left: one every second or two.
+    func restartStalled(_ stuck: ScreenCapturer) {
+        guard capturer === stuck, !config.isPrivate, !stopped, connection.isOpen,
+              lastStallRestart.map({ clock.now() - $0 > 5 }) ?? true else { return }
+        lastStallRestart = clock.now()
+        Self.rateLog.notice("stream silent while the screen changed: starting a new one")
+        stuck.stop()
+        startCapture()
+    }
+
+    /// While Live watches or a task runs: how many pictures really went out,
+    /// every ten seconds. Numbers and fixed reasons only, never content.
+    private func watchRate() {
+        guard rateTimer == nil else { return }
+        rateTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self, self.connection.isOpen else { timer.invalidate(); self?.rateTimer = nil; return }
+                let watching = self.captureRate >= Self.liveFPS
+                self.capturer?.takeCounts { sent, callbacks, snapshots, held in
+                    guard watching else { return }
+                    Self.rateLog.notice("10 s: sent=\(sent) callbacks=\(callbacks) snapshots=\(snapshots) held=\(held ?? "no", privacy: .public)")
+                }
+            }
+        }
     }
 
     private var lastCaptureFailure: String?

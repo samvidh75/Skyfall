@@ -7,10 +7,10 @@ import SwiftUI
 // All of it is hidden from VoiceOver; every fact it shows is also in text.
 
 private let paper = Color(nsColor: NSColor(hex: 0xFFFFFF))
-private let paperInk = Color(nsColor: NSColor(hex: 0x15171C))
+private let paperInk = Color(nsColor: NSColor(hex: 0x1B1622))
 private let paperInk2 = Color(nsColor: NSColor(hex: 0x50555F))
 private let paperLine = Color(nsColor: NSColor(hex: 0xD5D8DE))
-private let accentBlue = Color(nsColor: NSColor(hex: 0x1459D4))
+private let accentBlue = Color(nsColor: NSColor(hex: 0x7A5200))
 
 /// White chip on the sky, with an optional selected ring and check.
 private struct SkyChip: View {

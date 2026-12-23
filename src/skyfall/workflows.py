@@ -573,9 +573,12 @@ _CANNOT_LOOK = re.compile(
 
 _BLIND = re.compile(
     r"\b(?:i|we)(?:['’]m| am)? ?(?:(?:do not|don['’]t|did not|didn['’]t) (?:currently |actually )?have (?:[\w-]+ ){0,3}(?:access|ability|permission|way|memory|record)|"
-    r"(?:can['’]t|cannot|can not|not able to|unable to) (?:\w+ly )?(?:access|see|view|open|interact|control|perform|locate|find|read|edit|modify))\b"
+    r"(?:can['’]t|cannot|can not|not able to|unable to) (?:\w+ly )?(?:access|see|view|open|close|play|click|type|press|scroll|launch|switch|manage|operate|interact|control|perform|locate|find|read|edit|modify|remove))\b"
     r"(?=[^.!?]{0,120}\b(?:screen|files?|computer|device|desktop|screenshots?|browser|tabs?|windows?|apps?|applications?|folders?|image|photo|"
-    r"previous (?:interactions?|conversations?|messages?)|system)\b)", re.I)
+    r"previous (?:interactions?|conversations?|messages?)|system|games?|videos?|episodes?|repositor(?:y|ies)|websites?|pages?|background)\b)|"
+    r"\bi(?:['’]m| am) (?:only |just )?an? (?:text[- ]based|large language|ai language|language|virtual|ai) (?:ai )?(?:assistant|model)\b|"
+    r"\b(?:do not|don['’]t) have the (?:capability|capabilities|ability|tools?) to\b|"
+    r"\bplease (?:manually )?(?:close|open|click|press|do) (?:it|that|this|the \w+)(?: \w+)? (?:manually|yourself)\b|\bplease manually\b", re.I)
 
 
 def blind(answer):

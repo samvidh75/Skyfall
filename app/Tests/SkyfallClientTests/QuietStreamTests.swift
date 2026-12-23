@@ -55,6 +55,26 @@ import Testing
         #expect(box.asked == 1 && box.frames.count == 1)
     }
 
+    @Test func aStreamThatStaysSilentWhileTheScreenChangesIsReplaced() throws {
+        let (c, _) = try capturer(quiet: 1.5)
+        var stalls = 0
+        c.onStall = { stalls += 1 }
+        let white = try SecureFieldMaskTests.white(), black = try SecureFieldMaskTests.white()
+        CVPixelBufferLockBaseAddress(black, [])
+        memset(CVPixelBufferGetBaseAddress(black)!, 0, CVPixelBufferGetBytesPerRow(black) * CVPixelBufferGetHeight(black))
+        CVPixelBufferUnlockBaseAddress(black, [])
+        func tick(_ pb: CVPixelBuffer) {
+            c.snapshot = { _, done in done(pb) }
+            (c.lastCallback, c.lastSent) = (c.clock.now() - 1.5, c.clock.now() - 1.5)
+            c.quietTick()
+            drain(c)
+        }
+        for _ in 0..<4 { tick(white) }  // a still screen is not a stall
+        #expect(stalls == 0)
+        tick(black); tick(white)
+        #expect(stalls == 1)
+    }
+
     @Test func aStreamThatCallsBackOrJustSentNeedsNoSnapshot() throws {
         let (c, box) = try capturer(quiet: 1.5)
         c.lastCallback = c.clock.now()  // idle callbacks keep coming

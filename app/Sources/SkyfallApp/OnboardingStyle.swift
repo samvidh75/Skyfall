@@ -9,21 +9,21 @@ enum OB {
     struct Pair: Equatable { let light: UInt32, dark: UInt32 }
 
     // Text and surfaces
-    static let inkHex = Pair(light: 0x15171C, dark: 0xF3F4F7)
-    static let ink2Hex = Pair(light: 0x50555F, dark: 0xB4B9C4)
-    static let surfaceHex = Pair(light: 0xFFFFFF, dark: 0x17191F)
-    static let cardHex = Pair(light: 0xF6F7F9, dark: 0x22252D)
-    static let cardOnHex = Pair(light: 0xFFF3EE, dark: 0x3A2620)
-    /// Buttons and the selected border. White text on it passes AA in both modes.
-    static let actionHex = Pair(light: 0xC93C12, dark: 0xC93C12)
-    static let actionTextHex = Pair(light: 0xFFFFFF, dark: 0xFFFFFF)
+    static let inkHex = Pair(light: 0x1B1622, dark: 0xF7F3EC)
+    static let ink2Hex = Pair(light: 0x575060, dark: 0xBDB5C4)
+    static let surfaceHex = Pair(light: 0xFFFFFF, dark: 0x15111B)
+    static let cardHex = Pair(light: 0xF7F4EE, dark: 0x231D2C)
+    static let cardOnHex = Pair(light: 0xFBF1DC, dark: 0x3A2E1C)
+    /// Buttons and the selected border. Its text passes AA in both modes.
+    static let actionHex = Pair(light: 0x1B1622, dark: 0xF2C15A)
+    static let actionTextHex = Pair(light: 0xFFFFFF, dark: 0x1B1622)
     /// Accent text (links, "Selected"): on surface and card.
-    static let accentTextHex = Pair(light: 0xB33A10, dark: 0xFF9A78)
+    static let accentTextHex = Pair(light: 0x7A5200, dark: 0xF2C15A)
     /// Granted.
     static let okHex = Pair(light: 0x137A50, dark: 0x4FD39A)
-    static let lineHex = Pair(light: 0xD5D8DE, dark: 0x3A3E48)
+    static let lineHex = Pair(light: 0xDDD7CC, dark: 0x40384B)
     /// Hero text on the sky band.
-    static let heroInkHex = Pair(light: 0x15171C, dark: 0xFFFFFF)
+    static let heroInkHex = Pair(light: 0x1B1622, dark: 0xFFFFFF)
 
     static func color(_ p: Pair) -> Color {
         Color(nsColor: NSColor(name: nil) { app in
@@ -55,10 +55,10 @@ enum OB {
         ("button text", actionTextHex, actionHex),
     ]
 
-    /// The sky band: day in light mode, dusk in dark mode. Hero text sits on
+    /// The hero band: ivory to gold in light mode, ink in dark mode. Hero text sits on
     /// its lightest (light) or darkest (dark) stop; both are checked.
-    static let skyLight: [UInt32] = [0xA9C6F2, 0xD3DCEF, 0xF8D9C2, 0xF6BE9E]
-    static let skyDark: [UInt32] = [0x121A33, 0x1E2747, 0x3B2E4A, 0x5A3542]
+    static let skyLight: [UInt32] = [0xFBF7EF, 0xF6EDDB, 0xF2E2C2, 0xEFD7A6]
+    static let skyDark: [UInt32] = [0x1B1622, 0x241C2E, 0x33263A, 0x4A3530]
 
     static func sky(_ scheme: ColorScheme) -> LinearGradient {
         LinearGradient(colors: (scheme == .dark ? skyDark : skyLight).map { Color(nsColor: NSColor(hex: $0)) },

@@ -68,7 +68,7 @@ def test_multiple_voice_skills():
         await s.live_start("local:stream")
         for task in ["draft an email about the meeting","schedule open Canva at 7 pm","design a banner in Photoshop"]:
             s.transcribe=AsyncMock(return_value=task)
-            s.live.feed_audio(b"\x00\x10"*480*15+bytes(960*32))
+            s.live.feed_audio(b"\x00\x10"*480*15+bytes(960 * 80))
             await s.live.worker
             assert s.start.await_args.args[0].lower()==task.lower()
         await s.close()

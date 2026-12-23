@@ -187,7 +187,7 @@ def test_several_in_one_breath(text, want):
 
 
 @pytest.mark.parametrize("text", [
-    "open netflix and close this tab", "don't mute it and close the tab", "close the tab and tell me a joke", "salt and pepper", "close this tab",
+    "open netflix and mute it and close this tab", "don't mute it and close the tab", "close the tab and tell me a joke", "salt and pepper", "close this tab",
     "he said mute it and close the tab", "never google that and close the tab", "",
 ])
 def test_not_several(text):

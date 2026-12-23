@@ -1145,6 +1145,10 @@ final class AppState: ObservableObject {
             } else if self.live {
                 self.endLive(notify: false)
             }
+            if self.resumeLive {  // the connection dropped, the user did not turn Live off
+                self.resumeLive = false
+                self.setHandsFree(true)
+            }
         }
         s.events.disconnected = { [weak self, weak s] why in
             // A session we closed on purpose (reconnect, demo) reports late; ignore it.
@@ -1155,8 +1159,12 @@ final class AppState: ObservableObject {
             let lost = self.status == .connected || self.reconnectAttempt > 0
             self.status = .unreachable(why)
             self.failPending(why)
+            let wasLive = self.localLive
             if self.live { self.endLive(notify: false) }
-            if lost { self.recover(after: why) }
+            if lost {
+                self.resumeLive = self.resumeLive || wasLive
+                self.recover(after: why)
+            }
         }
         s.decoderPreview = { [weak self, weak s] text in
             guard let self, self.session === s, self.localLive else { return }
@@ -1374,6 +1382,7 @@ final class AppState: ObservableObject {
     }
 
     func stop() {
+        resumeLive = false
         if localLive { endLive(notify: true) }
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
         session?.userStop()
@@ -1470,6 +1479,10 @@ final class AppState: ObservableObject {
     /// without PCM stops: Live ends, push to talk stops listening. Quiet
     /// audio still delivers PCM, so it stays healthy.
     private var lastLiveRecovery: TimeInterval?
+    /// Live was on when the connection dropped: it comes back with it.
+    private var resumeLive = false
+    /// macOS slows down a menu bar app nobody looks at. Not while Live is on.
+    private var liveActivity: NSObjectProtocol?
     func checkMicrophoneAudio() {
         guard listening || live else { return }
         let now = audioClock()
@@ -1479,7 +1492,7 @@ final class AppState: ObservableObject {
         audioWatchLock.unlock()
         if localLive, live, status == .connected, let session, let stream = mic as? MicStreamer,
            let stalledFor, stalledFor >= Self.micStopAfter - 5,
-           lastLiveRecovery.map({ now - $0 > 60 }) ?? true,
+           lastLiveRecovery.map({ now - $0 > 20 }) ?? true,
            MicStreamer.permission == .authorized {
             lastLiveRecovery = now
             endAudioCapture()
@@ -1528,7 +1541,7 @@ final class AppState: ObservableObject {
         return [mic, screen, voice].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     func setHandsFree(_ on: Bool) {
-        if !on { endLive(notify: true); return }
+        if !on { resumeLive = false; endLive(notify: true); return }
         guard !live, !listening, !speechModel.isEmpty, mode == .background,
               sharedApp == nil, disclosureAccepted, status == .connected, let session else { return }
         if let problem = checkReadiness(for: .spoken) {
@@ -1552,6 +1565,7 @@ final class AppState: ObservableObject {
         }
         liveHeard = ""
         lastLiveRecovery = nil
+        liveActivity = liveActivity ?? ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Live is listening")
         localLive = true
         live = true
         liveDetail = "Local speech"
@@ -1600,6 +1614,7 @@ final class AppState: ObservableObject {
         guard live else { return }
         liveQueue = nil
         liveQueueError = nil
+        if let activity = liveActivity { ProcessInfo.processInfo.endActivity(activity); liveActivity = nil }
         live = false
         liveWatching = false
         localLive = false

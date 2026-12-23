@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/assets/skyfall.png" alt="Bossmouse logo" width="104" height="104">
+  <img src="docs/assets/bossmouse.png" alt="Bossmouse logo" width="104" height="104">
 </p>
 
 <h1 align="center">Bossmouse</h1>
-<p align="center"><strong>An open-source alternative to OpenAI Skydive for macOS.</strong><br>
-Tell Bossmouse what you need. Follow the blue dot as it works on your screen.</p>
+<p align="center"><strong>The mouse that’s in charge.</strong> An open-source alternative to OpenAI Skydive for macOS.<br>
+Tell Bossmouse what you need. Follow the little gold mouse as it works on your screen.</p>
 
 <p align="center">
   <a href="https://github.com/samvidh75/Bossmouse/raw/v1.0.1/docs/assets/Skyfall-demo.mp4"><img src="docs/assets/skyfall.gif" width="640" alt="Bossmouse practice demo. The blue dot selects the search field, types Jev and finds Jev Lindqvist."></a><br>

@@ -144,6 +144,18 @@ def allowed(s):
 utterance_timing = ContextVar("utterance_timing",default=None)
 
 
+# Silence that ends a request, in 30 ms frames.
+QUICK = 18  # 0.36 s: the words are a complete everyday command
+PATIENT = 65  # 1.3 s: anything else, a breath in a long request included
+WAITING = 130  # 2.6 s: the sentence is plainly not finished
+LONGEST = 6000  # two minutes of one request
+SHOWN = 1500  # the words appear while speaking for the first 30 s; all are decoded at the end
+UNFINISHED = re.compile(
+    r"(?:^|\b)(?:and|then|or|but|so|because|if|when|while|that|which|to|the|a|an|my|your|this is|of|in|on|at|for|with|from|into|about|"
+    r"can you|could you|would you|will you|please|i want|i want you|i want you to|i need|i need you|let's|use|using|make|also|"
+    r"first|after that|next|uh|um|like|is|are)[,.… ]*$|[,…]$|\.\.\.$", re.I)
+
+
 class HandsFree:
     backend = SimpleNamespace(name="local:stream")
 
@@ -200,6 +212,7 @@ class HandsFree:
         self.quiet = self.voiced = 0
         self.turn = object()
         self.fast_focus = None
+        self.previewed = None
         self.early = False
         self.interrupted = False
         self.last_partial = ""
@@ -368,16 +381,21 @@ class HandsFree:
                 self.overlap = True
             self.voiced += int(sound)
             self.quiet = 0 if sound else self.quiet + 1
-            if len(self.parts) >= 750:
+            if len(self.parts) >= LONGEST:
+                # Never throw a long request away: do what was said so far.
+                if self.voiced >= 7:
+                    self.submit(True)
                 self.reset()
                 self.overflow = True
-                self.notice("Live heard continuous sound. Pause, then repeat a shorter command.")
+                self.notice("That was two minutes. I’m working on what you said so far.")
             # Decode during the endpoint pause. Only a final frame with no
             # intervening speech can consume that result.
-            elif (self.quiet == 6 and self.voiced >= 7 and not self.overlap
+            elif (6 <= self.quiet < self.pause() and self.voiced >= 7 and not self.overlap
+                  and self.previewed != (self.turn, self.voiced)
                   and not self.queue and (not self.worker or self.worker.done())):
+                self.previewed = (self.turn, self.voiced)
                 self.submit(False, preview=True)
-            elif self.quiet >= 18 or (self.quiet >= 12 and not self.overlap
+            elif self.quiet >= self.pause() or (self.quiet >= 12 and not self.overlap
                   and self.fast_focus == (self.turn, self.voiced)):
                 if self.voiced >= 7:
                     self.submit(True)
@@ -385,10 +403,28 @@ class HandsFree:
             # Re-decode a bounded growing window locally. Skip missed ticks
             # instead of queueing old snapshots ahead of a completed turn.
             elif (not self.interrupted and not self.quiet
-                  and self.voiced >= self.next_decode and not self.queue
+                  and len(self.parts) <= SHOWN and self.voiced >= self.next_decode and not self.queue
                   and (not self.worker or self.worker.done())):
                 self.next_decode = self.voiced + (12 if self.overlap else min(60, 25 + self.voiced // 10))
                 self.submit(False)
+
+    def pause(self):
+        """Silent frames (20 ms) that end the request. People stop to think in
+        the middle of a sentence, so only a request that is already complete
+        ends quickly, and one that stops at "and" or "can you" waits longer."""
+        if self.overlap:
+            return QUICK
+        if not self.preview or self.preview[:2] != (self.turn, self.voiced):
+            return PATIENT
+        text = self.preview[2]
+        if UNFINISHED.search(text):
+            return WAITING
+        if is_stop(text) or getattr(self.s, "expects", lambda _: False)(text):
+            return QUICK
+        wordings = getattr(self.s, "wordings", None)
+        if spoken.understand(clean_transcript(text), wordings) or workflows.tab_operation(workflows.spoken_browser(text)):
+            return QUICK
+        return PATIENT
 
     def notice(self, message):
         async def report():

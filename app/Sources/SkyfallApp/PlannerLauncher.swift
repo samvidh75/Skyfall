@@ -522,38 +522,30 @@ enum AppWindows {
     }
 }
 
-/// Menu-bar icon: template outline, with an orange dot during tasks or microphone capture.
+/// Menu-bar icon: the mouse. Plain while it rests, gold during a task, with
+/// a red dot while Live listens.
 enum StatusIcon {
-    static func liveDot() -> NSImage {
-        NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            NSColor(srgbRed: 0.06, green: 0.91, blue: 0.64, alpha: 1).setFill()
-            NSBezierPath(ovalIn: NSRect(x: 4, y: 4, width: 10, height: 10)).fill()
+    private static func mouse(_ fill: NSColor, dot: NSColor? = nil) -> NSImage {
+        NSImage(size: NSSize(width: 18, height: 18), flipped: true) { rect in
+            let box = rect.insetBy(dx: 1, dy: 1)
+            fill.setFill()
+            NSBezierPath(cgPath: MouseShape.cgPath(.all, in: box)).fill()
+            if let dot {
+                dot.setFill()
+                NSBezierPath(ovalIn: NSRect(x: 12, y: 0, width: 6, height: 6)).fill()
+            }
             return true
         }
     }
 
+    private static let gold = NSColor(srgbRed: 0.949, green: 0.757, blue: 0.353, alpha: 1)
+
+    static func liveDot() -> NSImage { mouse(gold, dot: NSColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1)) }
+
     static func image(running: Bool) -> NSImage {
-        let size = NSSize(width: 18, height: 18)
-        let img = NSImage(size: size, flipped: true) { _ in
-            let k: CGFloat = 14 / 28
-            let p = NSBezierPath()
-            func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: 2 + x * k, y: 2 + y * k) }
-            p.move(to: pt(3, 3))
-            p.line(to: pt(18.43, 7.34))
-            p.appendArc(withCenter: pt(16, 16), radius: 9 * k, startAngle: atan2(7.34 - 16, 18.43 - 16) * 180 / .pi,
-                        endAngle: atan2(18.43 - 16, 7.34 - 16) * 180 / .pi, clockwise: false)
-            p.close()
-            p.lineWidth = 1.4
-            NSColor.black.setStroke()
-            p.stroke()
-            if running {
-                NSColor(srgbRed: 1, green: 0.384, blue: 0.2, alpha: 1).setFill()
-                NSBezierPath(ovalIn: NSRect(x: 13, y: 13, width: 4, height: 4)).fill()
-            }
-            return true
-        }
-        img.isTemplate = !running
-        return img
+        let image = mouse(running ? gold : .black)
+        image.isTemplate = !running
+        return image
     }
 }
 

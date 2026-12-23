@@ -33,7 +33,7 @@ from skyfall.server.session import HEADER, Session
 BUNDLES = {CHROME: "com.google.Chrome", SAFARI: "com.apple.Safari", SHOP: "com.adobe.Photoshop", "Notes": "com.apple.Notes"}
 INSTALLED = {"calculator": "Calculator", "spotify": "Spotify", "safari": SAFARI, "google chrome": CHROME, "chrome": CHROME,
              "notes": "Notes", "finder": "Finder", "adobe photoshop 2026": SHOP, "photoshop": SHOP, "calendar": "Calendar"}
-SPEECH = b"\x00\x10" * 480 * 15 + bytes(960 * 32)
+SPEECH = b"\x00\x10" * 480 * 15 + bytes(960 * 80)
 _JPEG = BytesIO()
 Image.new("RGB", (1280, 800), "white").save(_JPEG, "JPEG")
 

@@ -53,7 +53,7 @@ def test_voice_routing(spoken, expected):
         s.start = AsyncMock()
         await s.live_start("local:stream")
         try:
-            s.live.feed_audio(b"\x00\x08" * 480 * 15 + bytes(960 * 32))
+            s.live.feed_audio(b"\x00\x08" * 480 * 15 + bytes(960 * 80))
             await s.live.worker
             assert [c.args[0].lower() for c in s.start.await_args_list] == ([expected] if expected else [])
         finally:

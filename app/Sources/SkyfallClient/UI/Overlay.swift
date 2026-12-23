@@ -78,14 +78,14 @@ struct OverlayRootView: View {
                     for d in pose.trail {
                         let p = local(d.point)
                         ctx.fill(Path(ellipseIn: CGRect(x: p.x - d.size / 2, y: p.y - d.size / 2, width: d.size, height: d.size)),
-                                 with: .color(Theme.Palette.pointerBlue.opacity(d.alpha)))
+                                 with: .color(Theme.Palette.cheese.opacity(d.alpha)))
                     }
                 }
                 .allowsHitTesting(false)
             }
             if let r = model.ripple {
                 let k = max(0, (pose.time - r.time) / 0.6)
-                Circle().stroke(Theme.Palette.pointerBlue, lineWidth: 2)
+                Circle().stroke(Theme.Palette.cheese, lineWidth: 2)
                     .frame(width: 26, height: 26)
                     .scaleEffect(0.4 + 1.2 * k)
                     .opacity(max(0, 0.7 * (1 - k)))
@@ -100,10 +100,10 @@ struct OverlayRootView: View {
                     .position(x: tip.x + pose.shake, y: tip.y)
                     .allowsHitTesting(false)
                 if let b = model.bubble {
-                    let flip = center.x + 24 + 240 > size.width
+                    let flip = center.x + 36 + 240 > size.width
                     let w: CGFloat = 264, h: CGFloat = 140
                     // Tail tip sits 16 pt from the body centre (bubble edge 24 pt).
-                    let x = flip ? center.x - 16 - w / 2 : center.x + 16 + w / 2
+                    let x = flip ? center.x - 16 - w / 2 : center.x + 28 + w / 2
                     SpeechBubble(bubble: b, time: pose.time, tailOnLeft: !flip)
                         .frame(width: w, height: h, alignment: flip ? .trailing : .leading)
                         .position(x: x, y: center.y)

@@ -417,7 +417,7 @@ public final class SecureFieldMask: @unchecked Sendable {
     }
 
     /// System processes whose windows never take keyboard focus: the Dock,
-    /// the menu bar and its system items. Any other process's window above
+    /// the menu bar and its system items, and the Screenshot tool. Any other process's window above
     /// the frontmost app's keeps the fallback off.
     /// Each name with the exact executables it may run from: the sealed
     /// system volume, never /System/Volumes/ (the writable data volume).
@@ -432,6 +432,9 @@ public final class SecureFieldMask: @unchecked Sendable {
             "Control Center": ["/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter"],
             "Window Server": windowServer,
             "WindowServer": windowServer,
+            // After a screenshot it keeps a see-through window the size of the
+            // screen: every control counted as covered and pictures were held.
+            "Screenshot": ["/System/Library/CoreServices/screencaptureui.app/Contents/MacOS/screencaptureui"],
         ]
     }()
 

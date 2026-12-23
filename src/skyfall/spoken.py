@@ -379,8 +379,8 @@ def several(text: str, wordings: dict[str, str] | None = None) -> list[str] | No
     """Two to four everyday commands said in one breath, in order: "lower the
     sound and close the tab". None unless every part is one of them.
 
-    "Open Netflix and close this tab" is None too: after the first step "this
-    tab" is another one, and nobody can tell which was meant."""
+    "Open Netflix and close this tab": "this" is what was in front while
+    speaking, so it is closed before anything new comes to the front."""
     if understand(text, wordings) or not isinstance(text, str) or len(text) > 220 or NEGATIVE.search(text) or LITERAL.search(text):
         return None
     parts = [p for p in _AND.split(core(text)) if p and p.strip()]
@@ -391,8 +391,11 @@ def several(text: str, wordings: dict[str, str] | None = None) -> list[str] | No
     if not all(said):
         return None
     out = [x.text for x in said]
-    if any(_THIS.match(x) and any(map(_FRONT.match, out[:i])) for i, x in enumerate(out)):
-        return None
+    late = [i for i, x in enumerate(out) if _THIS.match(x) and any(map(_FRONT.match, out[:i]))]
+    if late:
+        if len(late) > 1 or len(out) != 2 or not re.match(r"close this", out[1], re.I):
+            return None
+        out.reverse()
     return out
 
 

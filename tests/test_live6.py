@@ -14,11 +14,11 @@ def test_two_utterances_with_steady_noise_and_no_commands_after_stop():
         live = s.live
         for _ in range(2):
             live.feed_audio(b"\x00\x08" * 480 * 14)
-            live.feed_audio(b"\xc8\x00" * 480 * 68)
+            live.feed_audio(b"\xc8\x00" * 480 * 110)
             await live.worker
         assert [c.args[0].lower() for c in s.start.await_args_list] == ["open clock", "describe my screen"]
         await s.live_stop()
-        live.feed_audio(b"\x00\x08" * 480 * 14 + bytes(960 * 32))
+        live.feed_audio(b"\x00\x08" * 480 * 14 + bytes(960 * 80))
         await asyncio.sleep(0)
         assert s.start.await_count == 2
         await s.close()
@@ -31,7 +31,7 @@ def test_local_live_reply_and_settings_without_planner():
         s.transcribe = AsyncMock(side_effect=["Hey Bossmouse, calculate 125 times 24", "Can you use a Gemini voice?"])
         await s.live_start("local:stream")
         for _ in range(2):
-            s.live.feed_audio(b"\x00\x08" * 480 * 15 + bytes(960 * 32))
+            s.live.feed_audio(b"\x00\x08" * 480 * 15 + bytes(960 * 80))
             await s.live.worker
             await asyncio.gather(*s.read_jobs)
         s.emit.assert_any_await("say", text="3000")
@@ -56,7 +56,7 @@ def test_live_websocket_screen_action_and_followup(monkeypatch):
                 img = frame(18+i, ("blue", "red")[i%2])
                 await ws.send(img)
                 await send(ws, "media.frame.meta", seq=18+i, display=7)
-                await ws.send(HEADER.pack(2, 1+i, i)+b"\x00\x10"*480*16+bytes(960*32))
+                await ws.send(HEADER.pack(2, 1+i, i)+b"\x00\x10"*480*16+bytes(960 * 80))
                 await until(ws, "live.transcript", role="user")
                 assert s.ring.newest().jpeg == img[HEADER.size:]
                 if i == 0:
@@ -74,7 +74,7 @@ def test_live_websocket_screen_action_and_followup(monkeypatch):
 
 
 async def speak_turn(s):
-    s.live.feed_audio(b"\x00\x10" * 480 * 15 + bytes(960 * 32))
+    s.live.feed_audio(b"\x00\x10" * 480 * 15 + bytes(960 * 80))
     await s.live.worker
 
 
@@ -149,7 +149,7 @@ def test_websocket_failed_open_then_netflix_then_another_action(monkeypatch):
             for i, name in enumerate(["missingapp","netflix","clock",None]):
                 await ws.send(frame(50+i, "blue"))
                 await send(ws, "media.frame.meta", seq=50+i, display=7)
-                await ws.send(HEADER.pack(2, 1+i, i)+b"\x00\x10"*480*16+bytes(960*32))
+                await ws.send(HEADER.pack(2, 1+i, i)+b"\x00\x10"*480*16+bytes(960 * 80))
                 await until(ws, "live.transcript", role="user")
                 if name:
                     cmd = (await until(ws, "computer.commands"))["cmds"][0]
@@ -177,7 +177,7 @@ def test_ten_live_commands_immediately_after_spoken_replies():
             live.reply_active = True
             live.feed_audio(b"\x00\x10"*480*12)
             live.reply_active = False
-            live.feed_audio(b"\x00\x10"*480*14+bytes(960*32))
+            live.feed_audio(b"\x00\x10"*480*14+bytes(960 * 80))
             await live.worker
             assert s.live is live
         assert [call.args[0] for call in s.start.await_args_list] == commands
@@ -195,7 +195,7 @@ def test_live_movie_answer_and_unrelated_speech():
         for waiting in [False,True]:
             if waiting:
                 s.awaiting_movie = s.clock.now()+120
-            s.live.feed_audio(b"\x00\x10"*480*14+bytes(960*32))
+            s.live.feed_audio(b"\x00\x10"*480*14+bytes(960 * 80))
             await s.live.worker
         s.listen.assert_awaited_once_with(b"",transcript="Dune Part Two")
         await s.live_stop()
@@ -221,7 +221,7 @@ def test_live_short_requests_only_one_preview_and_one_final():
         for _ in range(6):
             s.live.feed_audio(b"\x00\x10"*480*60)
             await asyncio.sleep(.01)
-            s.live.feed_audio(bytes(960*30))
+            s.live.feed_audio(bytes(960 * 80))
             await s.live.worker
         assert s.transcribe.await_count == 12
         await s.close()
@@ -258,7 +258,7 @@ def test_named_app_close_in_live():
         s.transcribe = AsyncMock(side_effect=["Quit Calculator", "Please close Clock and Dictionary", "Exit Spotify"])
         await s.live_start("local:stream")
         for names in ("Calculator","Clock\nDictionary","Spotify"):
-            s.live.feed_audio(b"\x00\x10"*480*15+bytes(960*30))
+            s.live.feed_audio(b"\x00\x10"*480*15+bytes(960 * 80))
             await s.live.worker
             s.emit.assert_any_await("apps.close",action="quit",names=names)
         await s.close()
@@ -343,7 +343,7 @@ def test_live_pause_reuses_only_unchanged_speech():
             s.live.feed_audio(pcm+bytes(960*8))
             await s.live.worker
             assert s.listen.await_count == int(resume)
-            s.live.feed_audio((pcm if resume else b"")+bytes(960*26))
+            s.live.feed_audio((pcm if resume else b"")+bytes(960 * 80))
             await s.live.worker
         assert s.transcribe.await_count == 3
         assert [c.kwargs["transcript"].lower() for c in s.listen.await_args_list]==["open clock","open calculator"]
@@ -365,7 +365,7 @@ def test_live_two_named_sites_while_first_waits_for_ack(monkeypatch):
             await ws.send(frame(41,"blue"))
             await send(ws,"media.frame.meta",seq=41,display=7)
             for i in range(2):
-                await ws.send(HEADER.pack(2,i+1,i)+b"\x00\x10"*480*16+bytes(960*32))
+                await ws.send(HEADER.pack(2,i+1,i)+b"\x00\x10"*480*16+bytes(960 * 80))
                 await until(ws,"live.transcript",role="user")
                 if i==0:
                     first=(await until(ws,"computer.commands"))["cmds"][0]
@@ -404,7 +404,7 @@ def test_streaming_partials_do_not_dispatch_and_final_wins():
             live.feed_audio(b"\x00\x10"*480*frames)
             await live.worker
             s.listen.assert_not_awaited()
-        live.feed_audio(bytes(960*20))
+        live.feed_audio(bytes(960*80))
         await live.worker
         assert [(c.kwargs["text"], c.kwargs["final"]) for c in s.emit.await_args_list
                 if c.args[0]=="live.transcript"] == [("Explain",False),("Explain lunar tides",False),("Explain lunar eclipses",True)]
@@ -431,7 +431,7 @@ def test_barge_in_cuts_voice_before_endpoint_then_resumes():
             await live.worker
             assert sum(c.args[0]=="speech.interrupt" for c in s.emit.await_args_list) == 1
             assert any(c.args[0]=="speech.cancel" for c in s.emit.await_args_list) == (final=="Stop")
-            live.feed_audio(b"\x00\x10"*480*15+bytes(960*24))
+            live.feed_audio(b"\x00\x10"*480*15+bytes(960 * 80))
             await live.worker
             s.listen.assert_awaited_once_with(b"",transcript="Open Maps")
             await s.close()
@@ -497,7 +497,7 @@ def test_inspect_active_controls_and_partial_isolation():
         live=s.live
         live.feed_audio(b"\x00\x10"*480*55)
         await live.worker
-        live.feed_audio(bytes(960*20))
+        live.feed_audio(bytes(960*80))
         await live.worker
         assert flags == [True,False] and not display_partial.get()
         s.listen.assert_awaited_once()
@@ -604,7 +604,7 @@ def test_live_tab_series_through_endpoint():
         await s.live_start("local:stream")
         live=s.live
         for _ in range(4):
-            live.feed_audio(b"\x00\x08"*480*14 + bytes(960*32))
+            live.feed_audio(b"\x00\x08"*480*14 + bytes(960 * 80))
             await live.worker
         actions=[c.kwargs.get('action') for c in s.emit.await_args_list if c.args[0] in ('apps.close','browser.inspect')]
         assert actions==['focusTab','namedTab','tabs','namedTab'], actions
@@ -654,7 +654,7 @@ def test_live_spoken_alphabet_class_switches_symbol(monkeypatch):
         monkeypatch.setattr(public_lookup, "lookup", lookup)
         await s.live_start("local:stream")
         for _ in range(3):
-            s.live.feed_audio(b"\x00\x08" * 480 * 14 + bytes(960 * 32))
+            s.live.feed_audio(b"\x00\x08" * 480 * 14 + bytes(960 * 80))
             await s.live.worker
             await asyncio.gather(*s.read_jobs)
         assert [public_lookup.target(c.args[0]) for c in lookup.await_args_list] == [

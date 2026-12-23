@@ -96,7 +96,7 @@ def test_an_update_signed_the_same_keeps_the_permissions(mac, before, kept):
     assert (home / "log").exists() != kept
 
 
-def test_an_update_shows_setup_once_when_computer_use_was_never_approved(mac):
+def test_an_update_never_restarts_the_setup(mac):
     home, old, other, run = mac
     for path in old[1:]:
         shutil.rmtree(path)
@@ -104,8 +104,7 @@ def test_an_update_shows_setup_once_when_computer_use_was_never_approved(mac):
     for path in (old[0], home / "skyfall-test/.fusion/Bossmouse.app"):
         (path / "signed").write_text("same")
     assert run("y\n", ASKS="1").returncode == 0
-    log = (home / "log").read_text()
-    assert "onboarded -bool false" in log and "reset AppleEvents" in log and "reset Accessibility" not in log
+    assert not (home / "log").exists()  # the app itself asks for what is missing
 
 
 def test_the_renamed_app_replaces_skyfall_and_keeps_its_permissions(mac):

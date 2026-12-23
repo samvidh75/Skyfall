@@ -3,6 +3,15 @@
 ## Not released yet
 
 - **Skyfall is now called Bossmouse.** Permissions, the key, settings and memory carry over: the app’s hidden identifier and its folders keep the old name. The command is `bossmouse`; `skyfall` still works. In spoken requests, both names are understood.
+- **New logo and colours:** a champagne-gold pointer with mouse ears, on ink. It is the app icon, the menu bar icon and the pointer that works on your screen.
+- **Live lets you finish.** A pause to think no longer ends the request, an unfinished sentence gets more time, and requests can be two minutes long. Before, more than 15 seconds was thrown away.
+- **Live comes back by itself** after the connection to the app’s planner drops, and macOS no longer slows it down in the background.
+- **Pictures no longer drop to one every second or two** when macOS’s screen stream goes silent: a new one is started. Live now captures up to 12 pictures a second.
+- **Buttons are seen again after you take a screenshot.** The invisible window the Screenshot tool leaves behind hid all of them from the model.
+- GitHub tabs are found although their titles do not say GitHub, and “close both” works without Chrome’s Automation permission.
+- “Why aren’t you playing it?” continues the last task, and questions know about recent tasks.
+- The menu says when Computer use is off, and turns it on with one button. An update no longer restarts the setup.
+- Gemini gets more time to answer about a picture, and a timed-out step is tried twice more.
 - **A stuck Chrome permission no longer freezes the app.** macOS can leave that question unanswered for ever. Every check now gives up after a tenth of a second and uses Accessibility instead.
 - “Watch as I export a PNG” starts a lesson, and “that’s how you export it” ends one.
 - “Remove the background” reads Photoshop’s help when Photoshop is in front, without naming it.

@@ -1,13 +1,96 @@
 import AppKit
 import SwiftUI
 
-/// The dot's centre is the action point in both the overlay and practice view.
-public struct DropShape: Shape {
-    public init() {}
+/// Bossmouse's mark: a mouse pointer with two ears and a tail. The tip is the
+/// action point: it sits at the middle of the rect and the body hangs down and
+/// right. The same outline as the app icon (app/scripts/make_icon.swift).
+public struct MouseShape: Shape {
+    public enum Part: Sendable { case all, body, ears, tail }
+    let part: Part
+    let scale: CGFloat  // of the 100-unit drawing, per point of the rect's shorter side
+    let whole: Bool  // true: the whole mark fills the rect instead
+    public init(_ part: Part = .all, scale: CGFloat = 0.0105, whole: Bool = false) {
+        self.part = part
+        self.scale = scale
+        self.whole = whole
+    }
+
+    private static let bodyPath: CGPath = {
+        let corners: [(CGPoint, CGFloat)] = [(CGPoint(x: 50, y: 0), 7), (CGPoint(x: 84, y: 84), 9), (CGPoint(x: 50, y: 68), 10), (CGPoint(x: 16, y: 84), 9)]
+        let m = CGMutablePath()
+        m.move(to: CGPoint(x: 33, y: 42))
+        for (n, c) in corners.enumerated() {
+            m.addArc(tangent1End: c.0, tangent2End: corners[(n + 1) % corners.count].0, radius: c.1)
+        }
+        m.closeSubpath()
+        return m
+    }()
+    private static let earsPath: CGPath = {
+        let clear = bodyPath.union(bodyPath.copy(strokingWithWidth: 7, lineCap: .round, lineJoin: .round, miterLimit: 2))
+        func ear(_ x: CGFloat) -> CGPath { CGPath(ellipseIn: CGRect(x: x - 17, y: 31, width: 34, height: 34), transform: nil) }
+        return ear(17).union(ear(83)).subtracting(clear)
+    }()
+    private static let tailPath: CGPath = {
+        let t = CGMutablePath()
+        t.move(to: CGPoint(x: 50, y: 76))
+        t.addCurve(to: CGPoint(x: 64, y: 100), control1: CGPoint(x: 50, y: 90), control2: CGPoint(x: 52, y: 100))
+        return t.copy(strokingWithWidth: 5, lineCap: .round, lineJoin: .round, miterLimit: 1)
+    }()
+    private static let allPath = bodyPath.union(earsPath).union(tailPath)
+    static let nose = CGPoint(x: 50, y: bodyPath.boundingBoxOfPath.minY)
+
+    static func outline(_ part: Part) -> CGPath {
+        switch part {
+        case .all: allPath
+        case .body: bodyPath
+        case .ears: earsPath
+        case .tail: tailPath
+        }
+    }
+
+    /// The drawing placed for `rect`.
+    public static func transform(in rect: CGRect, scale: CGFloat, whole: Bool) -> CGAffineTransform {
+        var tilt = CGAffineTransform(rotationAngle: -.pi / 5.2)
+        if whole {
+            let box = outline(.all).copy(using: &tilt)!.boundingBoxOfPath
+            let k = min(rect.width / box.width, rect.height / box.height)
+            return tilt.concatenating(CGAffineTransform(translationX: -box.midX, y: -box.midY))
+                .concatenating(CGAffineTransform(scaleX: k, y: k))
+                .concatenating(CGAffineTransform(translationX: rect.midX, y: rect.midY))
+        }
+        let k = min(rect.width, rect.height) * scale
+        return CGAffineTransform(translationX: -nose.x, y: -nose.y).concatenating(tilt)
+            .concatenating(CGAffineTransform(scaleX: k, y: k))
+            .concatenating(CGAffineTransform(translationX: rect.midX, y: rect.midY))
+    }
+
+    public static func cgPath(_ part: Part, in rect: CGRect, whole: Bool = true) -> CGPath {
+        var t = transform(in: rect, scale: 0.0105, whole: whole)
+        return outline(part).copy(using: &t)!
+    }
+
     public func path(in rect: CGRect) -> Path {
-        let radius = min(rect.width, rect.height) * 9 / 28
-        return Path(ellipseIn: CGRect(x: rect.midX - radius, y: rect.midY - radius,
-                                      width: 2 * radius, height: 2 * radius))
+        Path(Self.outline(part)).applying(Self.transform(in: rect, scale: scale, whole: whole))
+    }
+}
+
+/// The mark in its colours: champagne gold with an ink edge, readable on any page.
+public struct MouseMark: View {
+    var whole: Bool
+    var line: CGFloat
+    public init(whole: Bool = true, line: CGFloat = 1.6) {
+        self.whole = whole
+        self.line = line
+    }
+    public var body: some View {
+        ZStack {
+            MouseShape(whole: whole).stroke(Theme.Palette.stratos, style: StrokeStyle(lineWidth: line * 2, lineJoin: .round))
+            MouseShape(whole: whole).fill(Theme.Palette.stratos)
+            MouseShape(.ears, whole: whole).fill(Theme.Palette.goldDeep)
+            MouseShape(.tail, whole: whole).fill(Theme.Palette.goldDeep)
+            MouseShape(.body, whole: whole).fill(LinearGradient(colors: [Theme.Palette.ivory, Theme.Palette.cheese], startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -31,12 +114,15 @@ struct BuddyGlyph: View {
             }
         }
         .foregroundStyle(.white)
-        .position(x: 14, y: 14)
+        .padding(3)
+        .background { if state == .paused || state == .waiting || state == .error || state == .done { Circle().fill(state.dot) } }
+        .position(x: 34, y: 38)
         .transition(.scale.combined(with: .opacity))
     }
 }
 
-/// The companion body with its state effects. 28 x 28, centre at (14, 14).
+/// The companion with its state effects. 28 x 28; the nose, its action point,
+/// is the centre (14, 14) and the body hangs out down and right.
 public struct BuddyView: View {
     public let state: BuddyState
     public var micLevel: Double = 0
@@ -56,8 +142,8 @@ public struct BuddyView: View {
         switch state {
         case .waiting, .paused: return (Theme.Palette.hold.opacity(0.45), 7, 4)
         case .error: return (Theme.Palette.cutaway.opacity(0.4), 6, 4)
-        case .working: return (Theme.Palette.pointerBlue.opacity(0.55), 10, 6)
-        default: return (Theme.Palette.pointerBlue.opacity(0.40), 6, 4)
+        case .working: return (Theme.Palette.cheese.opacity(0.55), 10, 6)
+        default: return (Theme.Palette.cheese.opacity(0.40), 6, 4)
         }
     }
 
@@ -66,13 +152,13 @@ public struct BuddyView: View {
         ZStack {
             if state == .listening {
                 let lv = micLevel
-                Circle().stroke(Theme.Palette.pointerBlue, lineWidth: 1.6)
+                Circle().stroke(Theme.Palette.cheese, lineWidth: 1.6)
                     .frame(width: 22, height: 22)
                     .scaleEffect(reduce ? 1.3 : 1 + lv * 0.9)
                     .opacity(reduce ? 0.2 + lv * 0.5 : 0.55)
                     .position(x: 14, y: 14)
                 if !reduce {
-                    Circle().stroke(Theme.Palette.pointerBlue, lineWidth: 1.2)
+                    Circle().stroke(Theme.Palette.cheese, lineWidth: 1.2)
                         .frame(width: 22, height: 22)
                         .scaleEffect(1.3 + lv * 1.3)
                         .opacity(0.22)
@@ -86,11 +172,8 @@ public struct BuddyView: View {
                     .opacity(0.5 * (1 - b / 0.6))
                     .position(x: 14, y: 14)
             }
-            DropShape().fill(Theme.Palette.pointerBlue)
-            if Theme.Accessibility.increaseContrast {
-                DropShape().stroke(Theme.Palette.ink.opacity(0.6), lineWidth: 2.6)
-            }
-            DropShape().stroke(.white.opacity(0.95), lineWidth: 1.6)
+            MouseShape().stroke(.white.opacity(0.95), style: StrokeStyle(lineWidth: Theme.Accessibility.increaseContrast ? 6 : 4.4, lineJoin: .round))
+            MouseMark(whole: false, line: 1.3)
             BuddyGlyph(state: state)
         }
         .frame(width: 28, height: 28)
@@ -197,7 +280,7 @@ public struct ConfirmPill: View {
             // No Return shortcut: a Return still on its way from the agent's
             // own typed line must never approve. Esc still cancels.
             Button("Approve") { onApprove(Self.buttonSource()) }
-                .buttonStyle(PillTextButton(color: Theme.Palette.pointerBlue, filled: false))
+                .buttonStyle(PillTextButton(color: Theme.Palette.cheese, filled: false))
         }
         .padding(.leading, 6)
         .padding(.trailing, 6)
@@ -266,7 +349,7 @@ public struct SpeechBubble: View {
                 .font(Theme.Typography.bubble)
                 .foregroundStyle(bubble.style == .transcript ? Theme.Palette.ink2 : Theme.Palette.ink)
             if bubble.style == .transcript {
-                Rectangle().fill(Theme.Palette.pointerBlue).frame(width: 1.5, height: 15)
+                Rectangle().fill(Theme.Palette.cheese).frame(width: 1.5, height: 15)
                     .opacity(time.truncatingRemainder(dividingBy: 1) < 0.5 ? 1 : 0)
             }
         }

@@ -22,7 +22,7 @@ from skyfall.server import Hub
 from skyfall.server.session import HEADER, Session
 
 DECIDES = "You decide how a computer assistant handles one request"
-SPEECH = b"\x00\x10" * 480 * 15 + bytes(960 * 32)
+SPEECH = b"\x00\x10" * 480 * 15 + bytes(960 * 80)
 
 
 class Mac:

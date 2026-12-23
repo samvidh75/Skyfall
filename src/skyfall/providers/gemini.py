@@ -13,14 +13,17 @@ from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
 from .limits import GEMINI, Quota, parse
 
 
-async def _bounded_events(events, *, seconds=6.0):
-    """Limit waits for Gemini, excluding time spent executing desktop actions."""
+async def _bounded_events(events, *, seconds=6.0, first=None):
+    """Limit waits for Gemini, excluding time spent executing desktop actions.
+    `first`: the wait for the first piece, which is longer with pictures."""
     it = aiter(events)
+    wait = first or seconds
     try:
         while True:
             try:
-                async with asyncio.timeout(seconds):
+                async with asyncio.timeout(wait):
                     event = await anext(it)
+                wait = seconds
             except StopAsyncIteration:
                 return
             except TimeoutError as exc:
@@ -319,7 +322,8 @@ class GeminiProvider:
                     timing=self.timing,
                     base_url=self.base_url,
                     model_spec=self.name,
-                ), seconds=3.5 if tools and self.model.endswith("flash-lite") else 6.0):
+                ), seconds=3.5 if tools and self.model.endswith("flash-lite") else 6.0,
+                   first=None if tools or not images else 14.0):
                     if "error" in ev:
                         err = ev["error"] if isinstance(ev["error"], dict) else {}
                         status = err.get("status", "unknown")

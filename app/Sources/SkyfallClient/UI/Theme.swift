@@ -13,25 +13,28 @@ public enum Theme {
     }
 
     public enum Palette {
-        public static let pointerBlue = Color(red: 0.08, green: 0.40, blue: 0.98)
-        public static let canopy = dynamic(0x007865, 0x22E6BD)
-        public static let canopyHi = dynamic(0x00997D, 0x75F8D9)
-        public static let canopyDeep = dynamic(0x006B58, 0x0EB994)
-        public static let canopySoft = dynamic(0x007865, 0x22E6BD, la: 0.12, da: 0.16)
-        public static let sky = dynamic(0x5E9BFF, 0x7EAFFF)
-        public static let hold = dynamic(0xF2A600, 0xFFBB2E)
-        public static let holdDeep = dynamic(0xD48A00, 0xE8A010)
+        /// Bossmouse's own colours: champagne gold on ink.
+        public static let cheese = Color(nsColor: NSColor(hex: 0xF2C15A))
+        public static let ivory = Color(nsColor: NSColor(hex: 0xFFF6DF))
+        public static let goldDeep = Color(nsColor: NSColor(hex: 0xD79B3C))
+        public static let canopy = dynamic(0x7A5200, 0xF2C15A)
+        public static let canopyHi = dynamic(0x966600, 0xF9DB97)
+        public static let canopyDeep = dynamic(0x634200, 0xC8913A)
+        public static let canopySoft = dynamic(0xF2C15A, 0xF2C15A, la: 0.30, da: 0.16)
+        public static let sky = dynamic(0xC8913A, 0xF9E3B4)
+        public static let hold = dynamic(0xF07B1A, 0xFF9A4A)
+        public static let holdDeep = dynamic(0xCF6510, 0xE8802A)
         public static let cutaway = dynamic(0xE3365A, 0xFF5577)
-        public static let landed = dynamic(0x1FA971, 0x22E6BD)
-        public static let ink = dynamic(0x15171C, 0xF3F4F7)
-        public static let ink2 = dynamic(0x5A606C, 0xB1BCB9)
-        public static let ink3 = dynamic(0x8C919C, 0x969F9D)
+        public static let landed = dynamic(0x1FA971, 0x4FD39A)
+        public static let ink = dynamic(0x1B1622, 0xF7F3EC)
+        public static let ink2 = dynamic(0x5F5868, 0xBDB5C4)
+        public static let ink3 = dynamic(0x8E8796, 0x9A92A2)
         public static let hairline = dynamic(0x15171C, 0xFFFFFF, la: 0.10, da: 0.09)
         public static let hairlineStrong = dynamic(0x15171C, 0xFFFFFF, la: 0.16, da: 0.16)
-        public static let surface = dynamic(0xFFFFFF, 0x090B0B)
-        public static let surfaceSunken = dynamic(0xF2F3F5, 0x131817)
-        public static let materialTint = dynamic(0xFFFFFF, 0x1E2028, la: 0.72, da: 0.78)
-        public static let stratos = Color(nsColor: NSColor(hex: 0x0E1222))
+        public static let surface = dynamic(0xFFFFFF, 0x15111B)
+        public static let surfaceSunken = dynamic(0xF5F2EC, 0x211B2A)
+        public static let materialTint = dynamic(0xFFFFFF, 0x1F1927, la: 0.72, da: 0.78)
+        public static let stratos = Color(nsColor: NSColor(hex: 0x1B1622))
     }
 
     public enum Gradient {
@@ -52,12 +55,12 @@ public enum Theme {
     }
 
     public enum Typography {
-        public static let display = Font.system(size: 26, weight: .semibold)
-        public static let title = Font.system(size: 15, weight: .semibold)
-        public static let headline = Font.system(size: 13, weight: .semibold)
+        public static let display = Font.system(size: 26, weight: .semibold, design: .rounded)
+        public static let title = Font.system(size: 15, weight: .semibold, design: .rounded)
+        public static let headline = Font.system(size: 13, weight: .semibold, design: .rounded)
         public static let body = Font.system(size: 13)
-        public static let bubble = Font.system(size: 13.5, weight: .medium)
-        public static let label = Font.system(size: 12, weight: .semibold)
+        public static let bubble = Font.system(size: 13.5, weight: .medium, design: .rounded)
+        public static let label = Font.system(size: 12, weight: .semibold, design: .rounded)
         public static let callout = Font.system(size: 12)
         public static let caption = Font.system(size: 11, weight: .medium)
         public static let mono = Font.system(size: 11, design: .monospaced)
@@ -108,7 +111,7 @@ public enum Theme {
         public static let trailSamples = 12
         public static let trailStep: Double = 0.022
         public static let maxTilt: Double = 40
-        public static let pillGap: CGFloat = 22
+        public static let pillGap: CGFloat = 40
     }
 
     public enum Accessibility {

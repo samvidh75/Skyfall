@@ -48,6 +48,19 @@ struct PopoverView: View {
                         .disabled(state.unlockingModel || state.current != nil || state.live)
                 }.padding(.horizontal,14).padding(.bottom,8)
             }
+            if state.status == .connected, !ComputerUse.allowed(state) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Bossmouse can’t really click yet").font(T.label)
+                    Text("Websites such as Netflix, Photoshop and Canva ignore it until you allow computer use.").font(T.caption)
+                        .foregroundStyle(P.ink2).fixedSize(horizontal: false, vertical: true)
+                    Text(ComputerUse.limits).font(T.caption).foregroundStyle(P.ink2).fixedSize(horizontal: false, vertical: true)
+                    Button("Allow computer use") { ComputerUse.allow(state) }.controlSize(.small)
+                        .accessibilityHint("Lets Bossmouse click, type and act without asking again. Change it in Settings, Safety.")
+                }
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10).fill(P.hold.opacity(0.16)))
+                .padding(.horizontal, 14).padding(.bottom, 10)
+            }
             askField.padding(.horizontal, 14)
             if !state.live { talkHint.padding(.horizontal, 14).padding(.top, 6) }
             if state.localLive || (state.mode == .background && state.sharedApp == nil) {
@@ -97,7 +110,7 @@ struct PopoverView: View {
         .frame(width: 360)
         .frame(maxHeight: maximumHeight)
         .fixedSize(horizontal: false, vertical: true)
-         .background(Color.black)
+         .background(P.surface)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.13)))
         .tint(P.canopy)
@@ -255,7 +268,7 @@ struct PopoverView: View {
 
     var header: some View {
         HStack(spacing: 8) {
-            Image(systemName: "waveform").font(T.headline).foregroundStyle(P.canopy)
+            DropMark(size: 20)
             Text("Bossmouse").font(T.headline).foregroundStyle(P.ink)
             Spacer()
             HStack(spacing: 5) {

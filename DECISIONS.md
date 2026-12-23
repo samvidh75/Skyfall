@@ -4,6 +4,11 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | “Open Photoshop and close this tab” closes the tab first, then opens. Replaces “is not run as two quick commands”. | You asked for it, and in that order “this tab” is still the one you meant. |
+| 2026-12-23 | Live waits 1.3 s of silence, 2.6 s after an unfinished sentence, and takes requests up to two minutes. Complete short commands still end after 0.4 s. | Requests were cut at every breath and thrown away after 15 s. |
+| 2026-12-23 | A GitHub tab is recognised by the shape of its title, and closed only once its address or title confirms it. | GitHub pages do not say “GitHub” in their title. |
+| 2026-12-23 | The invisible window macOS’s Screenshot tool leaves behind is ignored; every other app’s window above still holds pictures back. | It hid every button from the model. Only Apple’s exact program is exempt, so password hiding stays as strict. |
+| 2026-12-23 | Logo and colours: a champagne-gold pointer with mouse ears on ink. No face, no crown. | You asked for premium; the first drawing looked like a sticker. |
 | 2026-12-23 | A new copy of Bossmouse removes the old copy’s Screen Recording and Accessibility entries once, if macOS refuses it. It does not turn anything on. | The old switch looked on and did nothing. Removing it needs no password; turning it on stays yours. |
 | 2026-12-23 | “Hey Bossmouse” is removed, in the app and the planner. | You asked for it. |
 | 2026-12-23 | Bossmouse does not click macOS’s own permission questions or switches for itself. Chrome is controlled through Accessibility instead. | Those questions exist so that only a person can answer them; an app that answers its own is what malware does. This way Chrome needs no answer. |
@@ -31,7 +36,6 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-23 | “It” becomes the app only when nothing else in the request could be meant. | “Make a folder and put the file in it” is about the folder. |
 | 2026-12-23 | With Computer use allowed, Background clicks move your real pointer and apps opened by a task come to the front. Replaces “Opens by the planner stay behind”. | A click that does nothing is worse than a pointer that moves. Turn Computer use off to get the old way. |
 | 2026-12-23 | A short task that visibly changed the screen counts as a success for learning, until you say “that didn’t work”. | The offline checker cannot see, so otherwise nothing is ever learned with only a Gemini key. |
-| 2026-12-23 | “Open Netflix and close this tab” is not run as two quick commands. | After the first step, “this tab” is another one. |
 | 2026-12-23 | No “Did you mean…?” question for speech that almost matches a command. | Tried and measured: it would have rescued 4 of 82 misses and interrupted ordinary talk 3 times. |
 | 2026-12-23 | Games are played move by move from a new picture each time. No claim about fast games. | One look takes a second or more with a free key. Bossmouse says when a game is too fast. |
 | 2026-12-23 | Research shows a number only when a cited source contains it, and never claims high confidence about a share price. | A made-up figure about money is the worst failure here. |

@@ -221,7 +221,7 @@ def speak(text):
         s.start = AsyncMock()
         await s.live_start("local:stream")
         s.live.feed_audio(b"\x00\x08" * 480 * 14)
-        s.live.feed_audio(b"\xc8\x00" * 480 * 68)
+        s.live.feed_audio(b"\xc8\x00" * 480 * 110)
         await s.live.worker
         await asyncio.sleep(0)
         notes = [c.kwargs.get("message", "") for c in s.emit.await_args_list if c.args[0] == "error"]

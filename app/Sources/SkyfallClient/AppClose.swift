@@ -12,6 +12,8 @@ struct AppClose {
     private let force: Bool
     private var tab: ChromeCloseTarget? = nil
     private var menu: ChromeMenuClose? = nil
+    private var stripAll: (ChromeTabs, [ChromeTabs.Tab], String)? = nil
+    private var stripQuery: String? = nil
     private var strip: (ChromeTabs, ChromeTabs.Tab, Bool)? = nil  // without Automation: the tab, and whether to only show it
     private var named: (NamedChromeTab, NSRunningApplication, String, Bool)? = nil
     private var several: ([NamedChromeTab], NSRunningApplication, String)? = nil
@@ -99,6 +101,13 @@ struct AppClose {
             targets = []
             guard let browser = NSRunningApplication.runningApplications(withBundleIdentifier:"com.google.Chrome").first,
                   let rows = NamedChromeTab.read() else {
+                if let chrome = ChromeTabs() {
+                    let found = chrome.named(names[0])
+                    if (1...10).contains(found.count) { stripAll = (chrome, found, names[0]) }
+                    failure = found.isEmpty ? "I can’t see a " + names[0] + " tab in Chrome." :
+                        found.count > 10 ? "I found " + String(found.count) + " matching tabs. That is too many to close at once." : ""
+                    return
+                }
                 failure = "I couldn’t read Chrome’s tabs, so I closed none. Check Chrome and Automation access."
                 return
             }
@@ -118,7 +127,7 @@ struct AppClose {
                   let rows = NamedChromeTab.read() else {
                 if let chrome = ChromeTabs() {  // no Automation: press it like a person
                     let (tab, why) = chrome.only(names[0])
-                    if let tab { strip = (chrome, tab, action == "focusTab") }
+                    if let tab { strip = (chrome, tab, action == "focusTab"); stripQuery = names[0] }
                     failure = why
                     return
                 }
@@ -142,7 +151,7 @@ struct AppClose {
             if tab == nil, let match = Self.onlyTab(named: names[0]) { named = (match.0, match.1, names[0], false) }
             if tab == nil, named == nil, !ChromeAccess.granted, let chrome = ChromeTabs() {
                 let (found, why) = chrome.only(names[0])
-                if let found { strip = (chrome, found, false) }
+                if let found { strip = (chrome, found, false); stripQuery = names[0] }
                 failure = why
                 return
             }
@@ -179,6 +188,7 @@ struct AppClose {
            let chrome = ChromeTabs(), let match = chrome.only(names[0]).0 {
             targets = []
             strip = (chrome, match, false)
+            stripQuery = names[0]
             failure = ""
             return
         }
@@ -216,7 +226,18 @@ struct AppClose {
             }
             return "Closed \(closed) of \(several.0.count) " + label + " tabs. Check Chrome for the rest."
         }
-        if let strip { return await strip.0.perform(strip.1, focus:strip.2, verified:verified) }
+        if let stripAll {
+            var closed = 0
+            for tab in stripAll.1 {
+                if Task.isCancelled { break }
+                var done = false
+                _ = await stripAll.0.perform(tab, focus:false, query:stripAll.2) { done = true }
+                if done { closed += 1 }
+            }
+            if closed == stripAll.1.count { verified(); return closed == 1 ? "Closed the " + stripAll.2 + " tab." : "Closed \(closed) " + stripAll.2 + " tabs." }
+            return "Closed \(closed) of \(stripAll.1.count) " + stripAll.2 + " tabs. Check Chrome for the rest."
+        }
+        if let strip { return await strip.0.perform(strip.1, focus:strip.2, query:stripQuery, verified:verified) }
         if let named { return await named.0.apply(in:named.1, query:named.2, focus:named.3, requireSelected:closesVisibleTab, verified:verified) }
         if let menu { return await menu.close(verified:verified) }
         if let tab { return tab.close(verified:verified) }

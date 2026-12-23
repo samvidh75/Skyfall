@@ -42,7 +42,7 @@ RETRY_S = (3.0, 10.0, 30.0, 120.0)
 SEND_S = 6.0
 
 
-MOMENTS = 8  # small pictures under one streamed frame
+MOMENTS = 12  # small pictures under one streamed frame
 
 
 def spread(items: list, n: int) -> list:
@@ -78,11 +78,11 @@ def sheet(cells: list[Image.Image], cols: int, top: Image.Image | None = None) -
 
 class Reel:
     """The last seconds of the screen during Live, every changed frame the app
-    sends (about 8 a second). A provider takes one image a second, so several
+    sends (about 12 a second). A provider takes one image a second, so several
     moments go into one image: under each streamed frame, and as one sheet with
     each planning step. In memory only."""
 
-    GAP_S = 0.1
+    GAP_S = 0.08
     KEEP_S = 15.0
 
     def __init__(self) -> None:
@@ -328,7 +328,7 @@ class Eyes:
     def _with_moments(f: Frame, img: Image.Image, prev: Image.Image, old: list[Frame]) -> tuple[Frame, int]:
         """`f` with the moments since the last frame under it, when things moved."""
         cells = []
-        width = max(1, img.width // 4)
+        width = max(1, img.width // 6)
         last = prev.resize((width, max(1, round(img.height * width / img.width))))
         now = img.resize(last.size)
         for m in spread(old, MOMENTS):
@@ -338,7 +338,7 @@ class Eyes:
                 last = cell
         if len(cells) < 2:
             return f, 0
-        data, w, h = sheet(cells, 4, top=img)
+        data, w, h = sheet(cells, 6, top=img)
         return Frame(data, w, h, f.t, seq=f.seq, display=f.display), len(cells)
 
     async def _catch_up(self) -> None:

@@ -536,6 +536,7 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     public func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen else { return }
         lastCallback = clock.now()
+        callbacks += 1
         guard sb.isValid, let pb = sb.imageBuffer else { return }
         let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first
         let displayTime = (info?[.displayTime] as? NSNumber)?.uint64Value
@@ -549,9 +550,29 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     // MARK: Quiet streams (public #1307)
 
+    /// Pictures that differed from the one before.
+    private(set) var changes = 0
     /// When the stream last called back (session clock).
     var lastCallback: Double = -1
     var snapshotPending = false
+    /// Snapshots in a row that showed a changed screen while the stream said nothing.
+    var missedChanges = 0
+    /// The stream is stuck: the screen changes and it stays silent. The session starts a new one.
+    var onStall: (() -> Void)?
+    /// Counted since the last `takeCounts()`, for the log.
+    private(set) var callbacks = 0
+    private var snapshots = 0
+    private var countedSent = 0
+
+    /// Pictures sent, stream callbacks and backup snapshots since the last call.
+    func takeCounts(_ done: @escaping (_ sent: Int, _ callbacks: Int, _ snapshots: Int, _ held: String?) -> Void) {
+        queue.async { [self] in
+            done(framesSent - countedSent, callbacks, snapshots, lastHold?.rawValue)
+            countedSent = framesSent
+            callbacks = 0
+            snapshots = 0
+        }
+    }
     var watchdog: DispatchSourceTimer?
     /// The stream's current content filter, for `snapshot`.
     var snapshotFilter: SCContentFilter?
@@ -574,6 +595,7 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         let asked = clock.now()
         guard asked - lastCallback >= options.heartbeat, asked - lastSent >= options.heartbeat else { return }
         snapshotPending = true
+        snapshots += 1
         let generation = filterGeneration
         snapshot(configuration(for: display)) { [weak self] pb in
             guard let self else { return }
@@ -583,7 +605,13 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
                 // filter change since (display move) makes the picture stale.
                 guard let pb, !self.stopped, self.lastCallback < asked, self.filterGeneration == generation else { return }
                 // The pixels were taken after `asked`: that is the earliest they can date from.
+                let before = self.changes
                 self.process(pb, status: nil, displayTime: nil, captured: asked)
+                self.missedChanges = self.changes > before ? self.missedChanges + 1 : 0
+                if self.missedChanges >= 2 {
+                    self.missedChanges = 0
+                    self.onStall?()
+                }
             }
         }
     }
@@ -617,6 +645,8 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         CVPixelBufferUnlockBaseAddress(pb, .readOnly)
         guard let grid else { return }
         let changed = gate.feed(grid, width: w, height: h)
+        if changed != nil { changes += 1 }
+        if status != nil { missedChanges = 0 }  // the stream speaks for itself
         if changed != nil || clock.now() - lastSent >= options.heartbeat {
             // An empty rect marks a heartbeat: same picture, nothing to re-check.
             emit(pb, width: w, height: h, changed: changed ?? [], area: area, captured: captured)

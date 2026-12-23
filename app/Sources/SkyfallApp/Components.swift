@@ -5,12 +5,11 @@ import SwiftUI
 typealias P = Theme.Palette
 typealias T = Theme.Typography
 
-/// The blue dot as a brand mark.
+/// The mouse as a brand mark.
 struct DropMark: View {
     var size: CGFloat = 16
     var body: some View {
-        DropShape().fill(Theme.Palette.pointerBlue)
-            .overlay(DropShape().stroke(.white.opacity(0.9), lineWidth: 1))
+        MouseMark(line: max(0.8, size / 28)).padding(size / 14)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

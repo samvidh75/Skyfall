@@ -113,7 +113,7 @@ def test_live():
         a.feed_audio(b"\x00\x0a" * 480 * 55)
         await a.worker
         s.start.assert_awaited_once_with("Open YouTube", user=True)
-        a.feed_audio(bytes(26 * 960))
+        a.feed_audio(bytes(80 * 960))
         await a.worker
         assert s.start.await_count == 2 and s.start.await_args.args[0].startswith("Play Dune 3")
         await s.live_stop()
@@ -131,7 +131,7 @@ def test_no_speculative_arbitrary_actions():
         s.start = AsyncMock()
         s.live.feed_audio(b"\x00\x0a" * 480 * 55)
         await s.live.worker
-        s.live.feed_audio(bytes(26 * 960))
+        s.live.feed_audio(bytes(80 * 960))
         await s.live.worker
         s.start.assert_not_awaited()
         await s.close()

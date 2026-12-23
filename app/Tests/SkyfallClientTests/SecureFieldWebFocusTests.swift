@@ -215,6 +215,7 @@ import SkyfallCore
         43: "/System/Volumes/Data/Users/" + "x/Dock",
         44: "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock2",
         45: "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        46: "/System/Library/CoreServices/screencaptureui.app/Contents/MacOS/screencaptureui",
     ]
     static func path(_ pid: pid_t) -> String? { paths[pid] }
 
@@ -234,6 +235,8 @@ import SkyfallCore
         #expect(!onTop(w(43, "Dock", layer: 20)))  // under /System/Volumes/, not the system volume
         #expect(!onTop(w(44, "Dock", layer: 20)))  // under /System/, but not Dock's exact binary
         #expect(!onTop(w(33, "Control Center", layer: 25)))  // Dock's binary under another listed name
+        #expect(onTop(w(46, "Screenshot", layer: 24)))  // the see-through window a screenshot leaves behind
+        #expect(!onTop(w(40, "Screenshot", layer: 24)))  // an app calling itself Screenshot
         #expect(onTop(w(45, "WindowServer", layer: 24)))  // WindowServer's other exact path
         #expect(onTop(w(30, "Window Server", layer: 24)) && onTop(w(31, "Control Center", layer: 25)))
         #expect(onTop(w(32, "SystemUIServer", layer: 25)))

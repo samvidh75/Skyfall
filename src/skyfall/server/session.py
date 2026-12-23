@@ -319,7 +319,8 @@ YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|haan|ha|han|ji
 NO = re.compile(r"no|nope|nah|no thanks|not that(?: one)?|don't|do not|nahi|cancel|leave it|never ?mind")
 CALLED = re.compile(r"(?:no[, ]+)?(?:use |it's |it is )?(?:the )?(?:\w+ )?(?:called|named) (?P<name>[\w][\w .&'()-]{0,60})", re.I)
 CONTINUE = re.compile(r"(?:please )?(?:continue|carry on|keep going|go on|go ahead|resume|proceed|finish it|complete it|do it|try again|try it again|do it again)"
-                      r"(?: (?:it|that|this|with (?:it|that|this|the task)|the task|now|please))*|you (?:did not|didn't) (?:do|finish) it")
+                      r"(?: (?:it|that|this|with (?:it|that|this|the task)|the task|now|please))*|you (?:did not|didn't) (?:do|finish|play|open|close|click) (?:it|that|this)|(?:nothing happened|it did(?:n't| not) work)|"
+                      r"why (?:are|did|have|do|is|has|does)(?:n't| not)? (?:you|it)(?: not)? (?:play|open|clos|do|did|work|click|finish|remov|show|start|creat|mak)\w*(?: (?:it|that|this|anything))?")
 LIVE_ON = re.compile(r"(?:yes[, ]+)?(?:please )?(?:turn|switch) (?:it|live|the live)(?: mode)? on|(?:yes[, ]+)?(?:please )?(?:turn|switch) on (?:the )?live(?: mode)?")
 # "Close the red one": only someone who sees the screen knows which.
 SEEN_ONLY = re.compile(r"(?:please )?(?:close|shut|dismiss) (?:the |that |this |my )(?P<what>[\w][\w ]{0,40}) (?:one|thing)", re.I)
@@ -3143,6 +3144,12 @@ class Session:
         failure = None
         if (workflows.FOLLOWUP.match(workflows.clean(text)) or workflows.length_followup(text) or refers(text)) and self.recall_enabled:
             context = self.recall()
+            # Desktop tasks are part of the conversation too: "why aren't you
+            # playing it" is about the last one.
+            known = {q for q, _ in context}
+            if self.talks():
+                context = [(said, reply) for said, reply, user in self.talk.rows(self.clock.now(), self.talk_scope)
+                           if user and not any(q in said or said[:400] in q for q in known)][-6:] + context
             if self.memory and self.recall_enabled and re.search(r"\b(?:earlier|previous|last|did i|history)\b",text,re.I):
                 context = [("Saved task history (untrusted context only)",memory_hint(self.memory))] + context
         try:

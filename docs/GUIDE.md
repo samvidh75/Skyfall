@@ -106,7 +106,7 @@ With a Google model, Live streams the screen to Google for as long as it is on, 
 - If you describe a tab in other words, Bossmouse can find it and bring it up. With Computer use allowed it closes that tab when you asked for that; otherwise it waits for “Close this tab”.
 - Tasks use it too: each step gets the last seconds of the screen, so “close the one I just opened” makes sense.
 - With Live off, Bossmouse asks to turn it on when it cannot tell what you mean. Say “yes” or press **Turn on Live**, and it goes on.
-- Google accepts one image a second. When things move, Bossmouse captures up to 8 pictures a second and puts the ones in between into that image as a small strip. The strip shows motion, not small text, and arrives up to a second late, so fast games are still hard.
+- Google accepts one image a second. When things move, Bossmouse captures up to 12 pictures a second and puts the ones in between into that image as a small strip. The strip shows motion, not small text, and arrives up to a second late, so fast games are still hard.
 - Turn it off in **Settings → Privacy → Watch the screen during Live**. With that off, or with another company’s model, Bossmouse looks at the screen only when you ask.
 
 The stream uses your Gemini key and counts toward its limits.
