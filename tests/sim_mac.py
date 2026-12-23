@@ -216,7 +216,7 @@ class Desktop:
 class Mac:
     """One client connection around a Desktop."""
 
-    CAPABILITIES = ("visible.close", "native.result", "system.control")
+    CAPABILITIES = ("visible.close", "native.result", "system.control", "user.action")
 
     def __init__(self, ws, google, heard):
         self.ws, self.google, self._heard = ws, google, heard
@@ -297,7 +297,7 @@ class Simulation:
         Session.transcribe = transcribe
         self._google = fake_google()
         self.google = await self._google.__aenter__()
-        cfg = self.cfg = self.cfg or Config(provider="gemini:gemini-3.1-flash-lite", stt="parakeet:v3")
+        cfg = self.cfg = self.cfg or Config(provider="gemini:gemini-3.1-flash-lite", stt="parakeet:v3", data_dir=self._home.name)
         cfg.base_urls["gemini"] = self.google.base_url
         serve_notes(cfg)
         self.hub = Hub(cfg, owner_token=APP_OWNER_TOKEN)

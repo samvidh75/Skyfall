@@ -204,7 +204,8 @@ def test_recoverable_table_and_prompts():
     assert recoverable("background_focus: x", "drive") is None  # never in Drive: fail closed
     for mode in ("drive", "guide"):
         assert recoverable("no_target_app", mode) is None
-    for error in ("stale_target", "open_failed", "", None, "deny"):
+    assert recoverable("open_failed", "background")  # opening again does no harm
+    for error in ("stale_target", "target_changed", "", None, "deny"):
         assert recoverable(error, "background") is None
     # The terminal runner has no open command: its prompt is unchanged.
     assert "cmd+space opens Spotlight" in system_prompt(platform="macos")

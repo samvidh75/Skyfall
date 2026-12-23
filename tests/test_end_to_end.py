@@ -293,11 +293,13 @@ def test_a_rate_limited_task_waits_as_long_as_google_says_and_finishes(monkeypat
 def test_done_without_doing_anything_is_not_believed(monkeypatch):
     async def run():
         async with mac(monkeypatch, vision=False) as me:
-            replies = iter(['done "Renamed."', 'say "I cannot find that file."\ndone "Told the user"'])
-            me.google.plan = lambda prompt, images: next(replies)
+            replies = iter(['done "Renamed."'])
+            me.google.plan = lambda prompt, images: next(replies, 'say "I cannot find that file."')
             at = await me.say("Rename the newest file on my desktop to report")
-            assert (await me.until("say", at))["text"] == "I cannot find that file."
-            assert "you have not done anything yet" in me.google.prompts[-1][0]
+            said = (await me.until("error", at))["message"]  # only after other ways were tried
+            assert said.startswith("I tried several ways") and "I cannot find that file." in said
+            assert "you have not done anything yet" in me.google.prompts[1][0]
+            assert sum("That route is blocked" in p for p, _ in me.google.prompts) >= 2
 
     asyncio.run(run())
 
@@ -346,9 +348,22 @@ def test_a_result_missing_twice_is_not_called_done(monkeypatch):
     assert task["state"] != "done" and len(seen) == 2
 
 
-@pytest.mark.parametrize("verdict", ["DONE", "UNSURE", "I think it went well", ""])
-def test_only_a_clear_no_sends_a_task_back(monkeypatch, verdict):
-    task, seen, _ = look_again(monkeypatch, *TWO_TURNS, looks=[verdict])
+def test_a_result_that_was_seen_ends_the_task(monkeypatch):
+    task, seen, _ = look_again(monkeypatch, *TWO_TURNS, looks=["DONE"])
+    assert task["state"] == "done" and len(seen) == 1
+
+
+@pytest.mark.parametrize("verdict", ["UNSURE", "I think it went well", ""])
+def test_a_file_nobody_saw_renamed_is_shown_or_not_called_done(monkeypatch, verdict):
+    show = 'click 30 30\ndone "Renamed."'
+    task, seen, prompts = look_again(monkeypatch, *TWO_TURNS, show, looks=[verdict, "DONE"])
+    assert task["state"] == "done" and len(seen) == 2 and any("Bring the result into view" in p for p in prompts)
+    task, seen, _ = look_again(monkeypatch, *TWO_TURNS, show, looks=[verdict, verdict])
+    assert task["state"] != "done" and len(seen) == 2
+
+
+def test_a_task_that_leaves_nothing_behind_needs_no_proof(monkeypatch):
+    task, seen, _ = look_again(monkeypatch, *TWO_TURNS, looks=["UNSURE"], request="Click the two buttons on the left side of this window")
     assert task["state"] == "done" and len(seen) == 1
 
 

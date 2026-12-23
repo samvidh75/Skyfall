@@ -51,6 +51,11 @@ class RunBudget:
         self.deadline = max(self.deadline, min(self._end, now + self.max_seconds))
         return True
 
+    def renew(self, now: float) -> None:
+        """The run goes another way: a few turns to show that it gets somewhere."""
+        self._last_progress = self._noted + 1
+        self.deadline = max(self.deadline, min(self._end, now + self.max_seconds))
+
     @property
     def may_wait(self) -> bool:
         """Whether time spent waiting for the model may move the limits. Not

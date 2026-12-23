@@ -115,7 +115,7 @@ def say(monkeypatch, tmp_path, *lines, model, before=None):
     async def go():
         async with Simulation() as sim:
             sim.cfg.data_dir = str(tmp_path)
-            sim.google.plan = model
+            sim.google.plan, sim.google.look = model, lambda prompt: "DONE"
             async with sim.client() as mac:
                 await mac.send("conversation.memory", enabled=True, learning=True)
                 out = [await sim.say(mac, line, timeout=20) for line in lines]

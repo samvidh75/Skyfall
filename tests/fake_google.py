@@ -19,6 +19,8 @@ from websockets.asyncio.server import serve
 class FakeGoogle:
     def __init__(self):
         self.plan = lambda prompt, images: 'done "ok"'
+        self.look = None  # answers the second look at a finished task; None: `plan` does
+        self.looks: list[str] = []
         self.see = lambda question, frames: "LOOK"
         self.prompts: list[tuple[str, int]] = []  # (text, number of pictures)
         self.setups: list[dict] = []
@@ -41,10 +43,11 @@ class FakeGoogle:
             parts = [p for c in body["contents"] for p in c["parts"]]
             text = "\n".join(p["text"] for p in [*body.get("systemInstruction", {}).get("parts", []), *parts] if "text" in p)
             images = [p for p in parts if "inlineData" in p or "inline_data" in p]
-            self.prompts.append((text, len(images)))
+            looking = self.look is not None and text.startswith("You check whether a computer task is finished.")
+            (self.looks.append(text) if looking else self.prompts.append((text, len(images))))
             if self.late is not None:
                 await self.late()
-            reply = self.plan(text, images)
+            reply = self.look(text) if looking else self.plan(text, images)
             if isinstance(reply, tuple):
                 status, error = reply
                 data, kind = json.dumps({"error": error}).encode(), b"application/json"

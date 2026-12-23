@@ -471,6 +471,11 @@ RECOVERY_HINTS = {
     "element_disabled": "that element is disabled right now. Look at the screenshot for what must happen first.",
     "off_target_element": "that element is not in the app you are working in, or another window covers it. "
     "Use the elements listed this turn.",
+    "ax_focus_failed": "that field did not take the keyboard. Click it by its position in the newest screenshot, then type.",
+    "open_failed": "it did not open. Check the newest screenshot first. Open the app itself, then go to the page or file from inside it.",
+    "open_invalid_url": "that is not a valid address. Use the full https address, or search for the site.",
+    "no_frame_mapping": "the picture and the screen did not line up. Look at the newest screenshot and plan again from it.",
+    "selection_unverified": "the text could not be selected that way. Click into the field, press cmd+a, then type.",
     "background_focus": "focusing that element would bring its app to the front, which Background mode never "
     "does. Click it by its position, or type into it with type #N; if it really needs focus, say so with say "
     "and ask the user to switch to Drive mode.",
@@ -483,7 +488,8 @@ INPUT_NOT_ALLOWED = (
     "macOS is not letting Skyfall click or type. In System Settings > Privacy & Security > Accessibility, turn Skyfall on "
     "(if it is already on, turn it off and on again), then ask again"
 )
-MAX_RECOVERIES = 2  # refusals in a row before the task stops
+MAX_LONG_TYPES = 2  # the same for a text too long for Windows Drive
+MAX_RECOVERIES = 4  # refusals in a row before the task stops
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it
 
 
@@ -616,6 +622,10 @@ class SessionBrain(Brain):
             if assessment:
                 assessment.cancel()
             return
+        if self.withholds(cmd):
+            if assessment:
+                assessment.cancel()
+            return
         if getattr(self, "check_media", False) and cmd.verb in ("say", "done"):
             if skills_local.playback_report(cmd.args["text"], False) != cmd.args["text"]:
                 await s.verify_player()
@@ -681,6 +691,8 @@ class SessionBrain(Brain):
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             elif isinstance(error, str) and error.startswith("input_not_allowed"):
                 self.killswitch.trigger(INPUT_NOT_ALLOWED)
+            elif recoverable(error, s.mode) and self._another_route(f"{cmd.verb} was refused again and again ({error.split(':')[0]})"):
+                self._recoveries = 0
             else:
                 self.killswitch.trigger("command failed or denied")
         elif cmd.verb == "note":
@@ -717,7 +729,7 @@ class SessionBrain(Brain):
         self._done_summary = None
         self._refused_turn = True
         self.interrupt("command rejected")
-        if self._recoveries < MAX_RECOVERIES:
+        if self._recoveries < MAX_LONG_TYPES:
             self._recoveries += 1
             self.feedback.append(why)
         else:

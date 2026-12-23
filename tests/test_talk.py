@@ -91,7 +91,7 @@ def converse(monkeypatch, lines, plan, memory=True):
 
     async def go():
         async with Simulation() as sim:
-            sim.google.plan = plan
+            sim.google.plan, sim.google.look = plan, lambda prompt: "DONE"
             async with sim.client() as mac:
                 # What the app sends at the start with Memory on and nothing saved yet.
                 await mac.send("memory.set", text="")

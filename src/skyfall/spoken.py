@@ -327,9 +327,42 @@ _THINGS = re.compile(r"\b(?:files?|documents?|docs?|photos?|pictures?|images?|fo
                      r"selection|selected|history|account|project|layers?|lines?|rows?|slides?|songs?|playlists?|videos?|pages?)\b")
 
 
+_CHROME = r"(?:the |my )?(?:google )?chrome(?: browser)?"
+_VIA_CHROME = [re.compile("^(?:" + rx + ")$") for rx in (
+    rf"(?:use|open|launch|go to|switch to) {_CHROME}(?: and(?: then)?| to|,(?: and)?) (?P<do>.+)",
+    rf"(?:in|on|from|using|with) {_CHROME},? (?P<do>.+)",
+    rf"(?P<do>(?:open|go to|launch|visit|show me) .+) (?:in|on|using|with|via|through|from) {_CHROME}",
+    r"chrome (?:mein|me|pe|par|se|use karo aur|use karke|khol ?kar|kholo aur) (?P<do>.+)",
+)]
+
+
+def _via_chrome(text: str, wordings: dict[str, str] | None) -> Said | None:
+    """"Use Chrome to open Netflix": the command in it, done in Chrome. An app
+    of the Mac or anything longer is not one, and goes to the planner."""
+    from .workflows import independent_site  # imports this module's users
+
+    if not isinstance(text, str) or len(text) > 220 or re.search(r'["“”`\n]', text) or NEGATIVE.search(text):
+        return None
+    m = next((m for rx in _VIA_CHROME if (m := rx.match(core(text)))), None)
+    said = _understand(m["do"], wordings) if m else None
+    if said is None and m and (q := re.match(r"^(?:search|look)(?: up)?(?: for)? (?!for |up |my |the |this )(.{2,120})$", m["do"])):
+        return Said(f"search google for {q[1]}")
+    if said is None or said.control:
+        return None
+    if said.text == "close this tab":
+        return Said("close this chrome tab")
+    if site := re.match(r"^open (.+)$", said.text):
+        if independent_site(said.text):
+            return Said(f"open {site[1]} in chrome")
+        return said if named_site(site[1]) else None
+    return said if re.match(r"^(?:close the .+ tab|switch to the .+ tab|search google for|play .+ on youtube$|new tab|next tab|previous tab|reopen|go back|reload|refresh)", said.text) else None
+
+
 def understand(text: str, wordings: dict[str, str] | None = None) -> Said | None:
     """The plain wording of an everyday command, or None: not one of these.
     `wordings`: what this person taught it (adaptive.wordings)."""
+    if said := _via_chrome(text, wordings):
+        return said
     said = _understand(text, wordings)
     if said is None or not said.text.isascii() and said.text == text:
         return said

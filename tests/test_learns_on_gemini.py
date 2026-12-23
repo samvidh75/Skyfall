@@ -40,6 +40,7 @@ def test_a_finished_task_teaches_the_next_one(monkeypatch, tmp_path, changes, le
         async with Simulation() as sim:
             sim.cfg.data_dir, sim.cfg.decider = str(tmp_path), "local"
             sim.google.plan = lambda p, images: 'press cmd+n\ndone "Made it."' if images else "DESKTOP Make a poster in Photoshop"
+            sim.google.look = lambda p: "DONE" if changes else "UNSURE"
             async with sim.client() as mac:
                 await mac.send("memory.set", text="")  # a fresh install: Memory is on, nothing is saved
                 await mac.send("conversation.memory", enabled=True, learning=True)

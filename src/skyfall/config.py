@@ -185,8 +185,8 @@ DEFAULT_MAX_TURNS = 6
 DRIVE_MAX_TURNS = 10
 # A Background or Drive run that keeps making progress may go on past those,
 # up to these (brain/budget.py). A run that goes nowhere still stops there.
-LONG_TASK_TURNS = 40
-LONG_TASK_SECONDS = 900.0
+LONG_TASK_TURNS = 150
+LONG_TASK_SECONDS = 3600.0
 
 
 @dataclass

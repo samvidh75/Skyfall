@@ -1,14 +1,16 @@
 """The conversation of this session: what the user said and what came of it.
 
 Every request is understood with the last messages in view, so "create a new
-file in it" after "open Photoshop" means Photoshop. Kept in memory only, never
-written to disk or to a run log, and gone when Memory is off or cleared.
+file in it" after "open Photoshop" means Photoshop. With Memory on, requests
+and their outcome are also kept on this computer (history.py), so a restart
+does not end the conversation. Gone when Memory is off or cleared.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, field
 
 from .reason import SITES
 from .spoken import understand
@@ -45,6 +47,8 @@ class Turn:
     subject: str = ""  # the app or site this message was about
     site: bool = False
     closed: bool = False
+    done: bool | None = None  # a task: was it finished
+    key: str = field(default_factory=lambda: uuid.uuid4().hex)  # its row in the history
 
 
 def refers(text: str) -> bool:
@@ -59,6 +63,17 @@ class Talk:
 
     def clear(self) -> None:
         self.turns.clear()
+        self.open = None
+
+    def restore(self, now: float, scope: tuple, rows: list) -> None:
+        """Go on after a restart. `rows`: (seconds ago, said, reply, done)."""
+        if self.turns:
+            return
+        for ago, said, reply, done in rows:
+            if ago <= KEEP_S:
+                self.heard(now - ago, scope, said)
+                if self.open:
+                    self.open.reply, self.open.done = reply or ("" if done is None else "done" if done else "not finished"), done
         self.open = None
 
     def recent(self, now: float, scope: tuple) -> list[Turn]:

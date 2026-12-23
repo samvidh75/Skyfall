@@ -107,6 +107,12 @@ def _app(name: str) -> str:
     return _HEARD.get(name, name)
 
 
+def known_app(name: str | None) -> str | None:
+    """The app with a manual behind a name like "Adobe Photoshop 2025"."""
+    m = _MENTION.search(name or "")
+    return _app(m["a"]) if m else None
+
+
 def learn_request(text: str) -> str | None:
     """The app to learn: "learn Photoshop", "go through the Blender docs",
     "I want you to use Photoshop" (nothing else said yet)."""

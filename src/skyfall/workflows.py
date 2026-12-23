@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import re
 from urllib.parse import quote
 
+from .claims import claims, lasting
 from .commands import MAX_OPEN_CHARS
 from .open_links import link_error
 from .types import Message
@@ -625,6 +626,8 @@ async def interpret(provider, text, facts="", earlier=""):
         raw = parts[1] if len(parts) == 2 else ""
         if parts[0] == "ANSWER" and (_CANNOT_LOOK.match(raw) or blind(raw)):
             return None
+        if parts[0] == "ANSWER" and lasting(text) and claims(raw):
+            return None  # "I uploaded it", when nothing was done: that takes the computer
     elif _REFUSED.search(raw):
         return None  # "I can't see your files" is not an answer: look at the computer
     if not raw or len(raw) > 512:
