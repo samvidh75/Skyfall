@@ -50,13 +50,23 @@ Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
    git clone -b claude/bold-archimedes-uoyz7t https://github.com/samvidh75/Skyfall.git skyfall-test
    ```
 
-2. Build the app. [Setup](docs/SETUP.md) lists what must be installed first.
+2. Build the app. You need an Apple silicon Mac, Swift 6 and Python 3.13; see [Setup](docs/SETUP.md).
 
    ```bash
-   cd skyfall-test && PY=python3.13 bash build-fusion.sh
+   cd skyfall-test
    ```
 
-3. Open it. Grant Microphone, Accessibility and Screen Recording, add your Gemini key in Settings and choose **Background**.
+   Only the first time on this Mac, create the local signing identity. If it says “Existing identity”, that is fine.
+
+   ```bash
+   bash Native/scripts/local-signing.sh init
+   ```
+
+   ```bash
+   PY=python3.13 bash build-fusion.sh
+   ```
+
+3. Quit any older Skyfall, then open this one. Grant Microphone, Accessibility and Screen Recording, add your Gemini key in Settings and choose **Background**.
 
    ```bash
    open .fusion/Skyfall.app
@@ -80,4 +90,4 @@ Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
    | Five questions, quickly | All answered, maybe after a wait |
    | “Stop”, during an answer | Silence at once |
 
-5. For anything that goes wrong, write down the exact words you said and the log text from **Copy a report**. Real misses are worth more than any test here.
+5. For anything that goes wrong, write down the exact words you said and the text from Settings → About → **Copy a report**. Real misses are worth more than any test here.
