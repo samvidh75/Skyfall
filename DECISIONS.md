@@ -1,0 +1,20 @@
+# Decisions
+
+Choices made without asking, and why. Newest first. Each can be reversed on its own.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-23 | No “Did you mean…?” question for speech that almost matches a command. | Tried and measured: it would have rescued 4 of 82 misses and interrupted ordinary talk 3 times. |
+| 2026-12-23 | Games are played move by move from a new picture each time. No claim about fast games. | One look takes a second or more with a free key. Skyfall says when a game is too fast. |
+| 2026-12-23 | Research shows a number only when a cited source contains it, and never claims high confidence about a share price. | A made-up figure about money is the worst failure here. |
+| 2026-12-23 | Research reads the web in the background and does not open pages in Chrome. | It is faster and does not take over your browser. The report links its sources. |
+| 2026-12-23 | “Open X” said by you brings X to the front, also in Background mode. Opens by the planner stay behind. | You asked to see it. |
+| 2026-12-23 | Deleting words with files, mail, photos and the like never count as “close”. | The matcher once read “delete the selected file” as “close this tab”. The old tests caught it. |
+| 2026-12-23 | A question waits up to 75 s for a rate limit and says so once. | Free keys allow few requests per minute. Before, the question was refused and forgotten. |
+| 2026-12-22 | “Close this tab” sends Cmd+W in every app but Chrome, where the exact tab is closed. | You asked for it to work in Photoshop. The app asks about unsaved work, as it does for you. |
+| 2026-12-22 | Force quit always asks first. No setting turns that off. | Unsaved work is lost. |
+| 2026-12-22 | A new wording is used after it worked once; for closing and quitting, twice. “No, not that” forgets it. | A wrong guess costs most when it closes something. |
+| 2026-12-22 | Speech that is not understood and does not start with “Skyfall” stays on the Mac. | The microphone hears other people. |
+| 2026-12-22 | No extra model call checks whether a finished task really is finished. | It would double the requests of a free key. The screen check on the Mac stays. |
+| 2026-12-22 | No stored passwords, no sending, buying or trading without confirmation. | “No restrictions” is taken to mean abilities, not removing the question before something that cannot be undone. |
+| 2026-12-22 | No paid services, accounts or cloud were set up. | They need your name and money. |

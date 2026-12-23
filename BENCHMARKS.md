@@ -297,3 +297,38 @@ A steady sound well below the speech, held for a while, now ends the request.
 - `scroll+fan` endpoint p50: none before, 820 ms now.
 - `scroll+fan` no end: 30/30 before, 0/30 now.
 - `trailing` cut off early: 0/30 before, 0/30 now.
+
+## Everyday commands on a simulated Mac
+
+The shipped brain, a stand-in for the model and a simulated Mac (apps, windows, Chrome tabs, volume). Each phrase is spoken as finished text and is right only when the simulated Mac ends in the state asked for. **It does not measure a real Mac, microphone, speech recognition or model.** The wordings were written by the same author as the matcher. Only a *first try*, on wordings the matcher was not yet tuned on, says how it does on new ones.
+
+```sh
+python scripts/bench_sim.py --fresh 3      # one round of wordings
+python scripts/bench_scenarios.py          # the hard moments
+```
+
+| date | code | wordings | first try | right | went to the model | wrong action | nothing | ordinary talk acted on | p50 / p95 ms |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|
+| 2026-12-22 | 84a97db | development set, before | yes | 172/1314 (13%) | 554 | 11 | 577 | 1/51 | 3 / 6 |
+| 2026-12-22 | 84a97db + first matcher | round 1 | yes | 166/496 (33%) | 141 | 6 | 183 | 0/36 | 3 / 5 |
+| 2026-12-22 | 84a97db + word ideas | round 2 | yes | 286/456 (62%) | 69 | 4 | 97 | 3/41 | 3 / 5 |
+| 2026-12-22 | 84a97db + wider words | round 3 | yes | 228/332 (68%) | 40 | 0 | 64 | 2/38 | 3 / 6 |
+| 2026-12-23 | 3668a3a | development set | no | 1309/1314 (99%) | 4 | 0 | 1 | 0/51 | 2 / 3 |
+| 2026-12-23 | 3668a3a | round 1 | no | 463/496 (93%) | 12 | 2 | 19 | 0/36 | 2 / 4 |
+| 2026-12-23 | 3668a3a | round 2 | no | 416/456 (91%) | 22 | 0 | 18 | 0/41 | 2 / 3 |
+| 2026-12-23 | 3668a3a | round 3 | no | 228/332 (68%) | 40 | 0 | 64 | 0/38 | 3 / 27 |
+
+The stand-in model never helps, so “went to the model” counts as a miss here. The time is from the end of the finished text to the changed state, without speech recognition.
+
+### Hard moments
+
+| scenario | result | numbers |
+|---|---|---|
+| ten commands in five seconds | pass | model requests 0, seconds 5.1 |
+| ten questions, key allows 3 per 2 s | pass | answered 10, of 10, refused by server 3, seconds 8.5 |
+| daily quota used up | pass | requests 1 |
+| no network | pass | seconds 0.1 |
+| server errors (503) | pass | requests 1 |
+| broken model replies | pass |  |
+| command during a slow answer | pass | command ms 3 |
+| stop during a slow answer | pass | stop ms 63 |
