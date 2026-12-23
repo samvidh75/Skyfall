@@ -1351,7 +1351,7 @@ class Session:
         if planning and not self.local:
             b.visual_trace = log
         if planning and self.watching_live():
-            b.clip = lambda frame, n, since: self.reel.clip(frame, n, lambda f: self.frame_hold(f) is not None, since)
+            b.clip = lambda frame, since: self.reel.clip(frame, lambda f: self.frame_hold(f) is not None, since)
         if observe:
             b.answer_only = True
             b.hints.append("Answer the question about the visible screen directly using say. End after the answer. Do not point or draw. Inspect fresh evidence only. "
@@ -3262,7 +3262,7 @@ class Session:
                                     + why_off(self.eyes.error) + ". I’ll look at pictures of it instead.")
             await self.emit("live.vision", watching=state == "watching")
 
-        self.eyes = Eyes(self.ring, backends, on_state=told, held=lambda f: (
+        self.eyes = Eyes(self.ring, backends, reel=self.reel, on_state=told, held=lambda f: (
             self.frame_hold(f) is not None or self.stopping or not handsfree.allowed(self) or not google()))
         self.eyes.start()
 

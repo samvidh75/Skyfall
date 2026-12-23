@@ -461,6 +461,13 @@ public final class ClientSession {
 
     public static let unverifiedBrain = "Another program is answering on the brain's port and could not prove it is the brain Skyfall started. Nothing was sent to it."
 
+    /// Live was started with "Watch the screen during Live" on.
+    private var liveWatches = false
+    static let liveFPS = 8.0
+    private var captureRate: Double {
+        live?.on == true && liveWatches ? max(Self.liveFPS, config.capture.maxFPS) : config.capture.maxFPS
+    }
+
     /// A capturer for this session. A restart (Private mode retry) continues
     /// the numbering: the brain refuses a frame whose seq is not above the
     /// last one it has.
@@ -472,6 +479,7 @@ public final class ClientSession {
             }
         }
         c.seq = max(c.seq, lastFrameSeq)
+        c.setRate(captureRate)
         return c
     }
 
@@ -744,6 +752,7 @@ public final class ClientSession {
         stopped = false
         tap?.resetKillSwitch()
         reportingReply = false
+        liveWatches = vision
         send(EventType.liveStart, LiveStart(provider: provider, speak: speakLive, vision: vision ? true : nil))
     }
 
@@ -1304,6 +1313,7 @@ public final class ClientSession {
         case EventType.liveState:
             if let l = try? env.payload(LiveState.self) {
                 live = l.on ? l : nil
+                capturer?.setRate(captureRate)
                 if l.on, l.provider == "local:stream", config.onDeviceSpeech != nil, config.ownerToken != nil, brainVerified {
                     liveDecoder.enable(config.speechLocale) { [weak self] text in
                         DispatchQueue.main.async {

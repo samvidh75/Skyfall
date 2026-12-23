@@ -65,6 +65,8 @@ public struct CaptureOptions: Sendable {
 /// timestamped, with strictly increasing sequence numbers.
 public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     public let options: CaptureOptions
+    /// Pictures a second at most; `setRate` changes it while capturing.
+    private var rate: Double
     let clock: SessionClock
     let onFrame: (CapturedFrame) -> Void
     public var onError: ((String) -> Void)?
@@ -83,6 +85,7 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     public init(options: CaptureOptions, clock: SessionClock, onFrame: @escaping (CapturedFrame) -> Void) {
         self.options = options
+        self.rate = options.maxFPS
         self.clock = clock
         self.onFrame = onFrame
         self.display = Displays.geometry(for: options.displayID)
@@ -209,11 +212,24 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         if area != full {
             cfg.sourceRect = CGRect(x: area.x - full.x, y: area.y - full.y, width: area.widthPt, height: area.heightPt)
         }
-        cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, options.maxFPS.rounded())))
+        cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, rate.rounded())))
         cfg.pixelFormat = kCVPixelFormatType_32BGRA
         cfg.showsCursor = true
         cfg.queueDepth = 3
         return cfg
+    }
+
+    /// Live watches motion, so it captures faster than a task alone needs.
+    /// Same size and area: masks and mapping do not change.
+    func setRate(_ fps: Double) {
+        queue.async { [self] in
+            guard rate != fps else { return }
+            rate = fps
+            guard let stream, !stopped, !regionPending, movingTo == nil else { return }
+            stream.updateConfiguration(configuration(for: display)) { [weak self] error in
+                if let error { self?.onLog?("capture rate: \(error.localizedDescription)") }
+            }
+        }
     }
 
     /// The crop for `pid`: the bounding box of exactly the windows the mask

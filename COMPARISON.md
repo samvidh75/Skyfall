@@ -5,7 +5,7 @@ Written 2026-12-23. **No benchmark here shows that Skyfall beats either one.** N
 | | Skyfall | Freefall | Skydive | Better on paper |
 |---|---|---|---|---|
 | Price | Free app, your own key; free keys work within their limits | Free app, your own key or a local model | Pro or Business Premium plan, from about $100 a month | Skyfall, Freefall |
-| Acts on any app from what it sees | Yes: the screen now, and during Live the last 15 seconds in up to three pictures | Yes, one screenshot at a time | Yes, from a live video of the screen | **Skydive** |
+| Acts on any app from what it sees | Yes: the screen now, and during Live up to nine moments from the last 15 seconds | Yes, one screenshot at a time | Yes, from a live video of the screen | **Skydive** |
 | Speed of long tasks | Limited by the model you choose; not measured on a Mac | Same design | OpenAI claims over 10× its earlier agent | **Skydive** |
 | Everyday commands | Without a model call: 2.5 ms median in the simulator, after speech recognition | Unknown | Goes through the plan’s weekly allowance | Skyfall |
 | Rate limits | Waits, tells you, and answers | Unknown | Weekly allowance; a few hours of use can exhaust it | Skyfall for light use |
@@ -52,7 +52,7 @@ A free key, short commands and Indian English. The everyday commands need no mod
 
 ## Where it does not
 
-Long visual tasks. About one picture a second cannot match a live video model, and no code in this repository changes that.
+Long visual tasks. Up to 8 small pictures a second, sent once a second, cannot match a live video model, and no code in this repository changes that.
 
 ## What would settle it
 

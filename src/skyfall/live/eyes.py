@@ -17,7 +17,7 @@ from collections import deque
 from io import BytesIO
 from typing import Any, Callable
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from ..types import Frame
 from .agent import diff_box
@@ -26,6 +26,9 @@ from .base import LiveBackend
 PROMPT = (
     "You are the eyes of a computer assistant. You receive the user's screen as a continuous video feed, one frame "
     "whenever it changes. Watch silently. Speak only when a message asks a question.\n"
+    "A frame can have small numbered pictures under it. They are earlier moments since the frame before, oldest "
+    "first, so you can follow motion. They are not part of the screen: never describe them as such. The large picture "
+    "on top is the screen now.\n"
     "Answer from the newest frame, and use earlier frames for questions about what happened, changed or was said in "
     "a video. Read text exactly. Know the app in front, the selected browser tab and the other tabs in the tab strip. "
     "For a picture or video describe the people, objects, text and action that matter to the question; do not "
@@ -39,12 +42,47 @@ RETRY_S = (3.0, 10.0, 30.0, 120.0)
 SEND_S = 6.0
 
 
-class Reel:
-    """The last seconds of the screen during Live, one frame a second while it
-    changes. The planner gets them with each picture, so it knows what the user
-    just did and what its own steps did. In memory only."""
+MOMENTS = 8  # small pictures under one streamed frame
 
-    GAP_S = 0.9
+
+def spread(items: list, n: int) -> list:
+    """Up to `n` of `items`, evenly over the list, the last one included."""
+    return items if len(items) <= n else [items[round((i + 1) * len(items) / n) - 1] for i in range(n)]
+
+
+def shrink(frame: Frame, width: int) -> Image.Image:
+    with Image.open(BytesIO(frame.jpeg)) as im:
+        im.draft("RGB", (width, width))  # decodes at a fraction of the size: much faster
+        return im.convert("RGB").resize((width, max(1, round(frame.height * width / frame.width))))
+
+
+def sheet(cells: list[Image.Image], cols: int, top: Image.Image | None = None) -> tuple[bytes, int, int]:
+    """Small pictures numbered in reading order, under `top` if there is one."""
+    w, h = cells[0].size
+    rows = -(-len(cells) // cols)
+    y0 = top.height if top else 0
+    out = Image.new("RGB", (top.width if top else w * min(cols, len(cells)), y0 + rows * h))
+    if top:
+        out.paste(top, (0, 0))
+    draw = ImageDraw.Draw(out)
+    for i, cell in enumerate(cells):
+        x, y = i % cols * w, y0 + i // cols * h
+        out.paste(cell, (x, y))
+        draw.rectangle((x, y, x + w - 1, y + h - 1), outline="yellow")
+        draw.rectangle((x, y, x + 14, y + 14), fill="black")
+        draw.text((x + 4, y + 2), str(i + 1), fill="yellow")
+    data = BytesIO()
+    out.save(data, "JPEG", quality=75)
+    return data.getvalue(), out.width, out.height
+
+
+class Reel:
+    """The last seconds of the screen during Live, every changed frame the app
+    sends (about 8 a second). A provider takes one image a second, so several
+    moments go into one image: under each streamed frame, and as one sheet with
+    each planning step. In memory only."""
+
+    GAP_S = 0.1
     KEEP_S = 15.0
 
     def __init__(self) -> None:
@@ -57,22 +95,25 @@ class Reel:
     def clear(self) -> None:
         self._frames.clear()
 
-    def clip(self, now: Frame, n: int, held: Callable[[Any], bool], since: float = float("-inf")) -> list[Frame]:
-        """Up to `n` earlier frames that differ from `now`, oldest first and small."""
-        old = [f for f in self._frames if max(since, now.t - self.KEEP_S) <= f.t < now.t and f.jpeg != now.jpeg
-               and (f.width, f.height) == (now.width, now.height) and not held(f)]
-        if len(old) > n:  # spread over the time, the newest one included
-            old = [old[round((i + 1) * len(old) / n) - 1] for i in range(n)]
-        return [self._small(f) for f in old]
+    def before(self, now: Frame, held: Callable[[Any], bool], since: float, keep: float = KEEP_S) -> list[Frame]:
+        """Earlier frames that may be shown and differ from `now`, oldest first."""
+        return [f for f in list(self._frames) if f.t > since and now.t - keep <= f.t < now.t and f.jpeg != now.jpeg
+                and (f.width, f.height) == (now.width, now.height) and not held(f)]
 
-    @staticmethod
-    def _small(f: Frame) -> Frame:
-        with Image.open(BytesIO(f.jpeg)) as im:
-            im = im.convert("RGB")
-            im.thumbnail((768, 768))
-            out = BytesIO()
-            im.save(out, "JPEG", quality=70)
-        return Frame(out.getvalue(), im.width, im.height, f.t, seq=f.seq, display=f.display)
+    def clip(self, now: Frame, held: Callable[[Any], bool], since: float = float("-inf"), n: int = 9) -> Frame | None:
+        """One picture of up to `n` moments before `now`, the last two seconds
+        closest together. `label` says how old each one is."""
+        old = self.before(now, held, since)
+        late = [f for f in old if now.t - f.t <= 2]
+        early = old[:len(old) - len(late)]
+        late = spread(late, max(n - len(early), n - n // 2))
+        old = spread(early, n - len(late)) + late
+        if not old:
+            return None
+        cols = min(3, len(old))
+        data, w, h = sheet([shrink(f, min(512, f.width)) for f in old], cols)
+        ages = ", ".join(f"{i} = {now.t - f.t:.1f} s" for i, f in enumerate(old, 1))
+        return Frame(data, w, h, old[-1].t, label=ages)
 
 
 def why_off(error: str) -> str:
@@ -103,12 +144,15 @@ class Eyes:
         held: Callable[[Any], bool],
         on_state: Callable[[str], Any] | None = None,
         retry_s: tuple[float, ...] = RETRY_S,
+        reel: Reel | None = None,
     ):
         self.ring = ring
         self.backends = backends
         self.held = held
         self.on_state = on_state
         self.retry_s = retry_s
+        self.reel = reel
+        self.moments_sent = 0
         self.state = "off"
         self.frames_sent = 0
         self.error = ""
@@ -234,7 +278,7 @@ class Eyes:
 
     async def _frames(self, backend: LiveBackend) -> None:
         gap = 1.0 / max(0.05, backend.max_fps)
-        last, prev = -1e9, None
+        last, prev, since = -1e9, None, None
         while True:
             f = await self.ring.wait_for(lambda f: (f.t, f.seq) > self._seen or self._want_full, timeout=5)
             idle = f is None
@@ -259,14 +303,43 @@ class Eyes:
                 self._seen = seen
                 self._sent_at = time.monotonic()  # nothing changed: the last one still holds
                 continue
+            # A question gets the plain frame: small text stays readable.
+            out, shown = f, []
+            plain = idle or self._want_full
+            if self.reel is not None and since is not None and not plain:
+                shown = self.reel.before(f, self.held, since, keep=2.0)
+                out, count = await asyncio.to_thread(self._with_moments, f, img, prev, shown)
+                if self.held(f) or any(self.held(m) for m in shown):
+                    self._seen = seen  # the screen was hidden meanwhile
+                    continue
             async with asyncio.timeout(SEND_S):
-                sent = await backend.send_frame(f)
+                sent = await backend.send_frame(out)
             last = time.monotonic()
             if sent:
                 prev, self._seen, self._sent_at = img, seen, last
                 self._want_full = False
                 self.frames_sent += 1
+                if not plain:
+                    since = f.t
+                    self.moments_sent += count if shown else 0
                 await self._set("watching")
+
+    @staticmethod
+    def _with_moments(f: Frame, img: Image.Image, prev: Image.Image, old: list[Frame]) -> tuple[Frame, int]:
+        """`f` with the moments since the last frame under it, when things moved."""
+        cells = []
+        width = max(1, img.width // 4)
+        last = prev.resize((width, max(1, round(img.height * width / img.width))))
+        now = img.resize(last.size)
+        for m in spread(old, MOMENTS):
+            cell = shrink(m, width)
+            if diff_box(last, cell)[1] is not None and diff_box(now, cell)[1] is not None:
+                cells.append(cell)
+                last = cell
+        if len(cells) < 2:
+            return f, 0
+        data, w, h = sheet(cells, 4, top=img)
+        return Frame(data, w, h, f.t, seq=f.seq, display=f.display), len(cells)
 
     async def _catch_up(self) -> None:
         """Before a question: the newest frame is in the feed."""

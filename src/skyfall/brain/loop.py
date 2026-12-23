@@ -501,7 +501,7 @@ class Brain:
         self.private_hints: list[str] = []
         self.timings: list[ActionTiming] = []
         self.extra_images: list[Frame] = []
-        # During Live: (frame, how many, since) -> the seconds before it (live/eyes.py Reel).
+        # During Live: (frame, since) -> one picture of the moments before it (live/eyes.py Reel).
         self.clip = None
         self._clip_t = float("-inf")
         self.interrupted = asyncio.Event()
@@ -1867,16 +1867,14 @@ class Brain:
                 and t.extra.get("app_frame_seq", 1 << 30) <= frame.seq
             ):
                 t.feedback_t = request_t
-        clip = []
         if self.clip is not None and self._script is None and getattr(self.provider, "supports_images", False):
-            clip = self.clip(frame, 3 if turn <= 1 else 2, self._clip_t)
+            clip = await asyncio.to_thread(self.clip, frame, self._clip_t)
             self._clip_t = frame.t
-        if clip:
-            ages = ", ".join(f"{frame.t - f.t:.0f} s" for f in clip)
-            self.feedback.append(
-                f"Images 1 to {len(clip)} are the live screen video before now, oldest first ({ages} ago). They show what the user was "
-                f"looking at and what just changed. Image {len(clip) + 1} is the screen now: act on it and use only it for coordinates.")
-            frames = [*clip, *frames]
+            if clip is not None:
+                self.feedback.append(
+                    f"Image 1 is the live screen video before now: small numbered moments, oldest first ({clip.label} ago). They show what "
+                    "the user was looking at, what moved and what just changed. Image 2 is the screen now: act on it and use only it for coordinates.")
+                frames = [clip, *frames]
         if self.extra_images:
             # The number of full screenshots is only known on this turn.
             zooms = ". ".join(
