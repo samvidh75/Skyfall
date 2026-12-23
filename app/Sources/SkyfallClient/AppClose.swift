@@ -3,11 +3,13 @@ import Carbon
 import ApplicationServices
 
 /// Hold the matched running instances across confirmation. Never retarget
-/// a replacement process, send a global shortcut, or force an exit.
+/// a replacement process or send a global shortcut. Only "force quit" forces
+/// an exit, and that is always confirmed (QuitPreference never allows it).
 struct AppClose {
     let targets: [NSRunningApplication]
     let failure: String
     let window: Bool
+    private let force: Bool
     private var tab: ChromeCloseTarget? = nil
     private var named: (NamedChromeTab, NSRunningApplication, String, Bool)? = nil
     private(set) var closesVisibleTab = false
@@ -15,6 +17,9 @@ struct AppClose {
     var summary: String {
         if let named { return "Close Chrome tab “" + named.0.display + "”" }
         if let tab { return "Close the " + tab.host + " tab in Chrome" }
+        if force {
+            return "Force quit " + targets.compactMap(\.localizedName).joined(separator: ", ") + ". Unsaved work in it is lost"
+        }
         return (window ? "Close one window of " : "Quit ") + targets.compactMap(\.localizedName).joined(separator: ", ")
     }
 
@@ -23,6 +28,7 @@ struct AppClose {
     }
 
     init(names: [String], action: String, running: [NSRunningApplication] = NSWorkspace.shared.runningApplications) {
+        force = action == "forceQuit"
         let front = NSWorkspace.shared.frontmostApplication
         let browserItem = action == "frontItem" && front?.bundleIdentifier == "com.google.Chrome"
         window = action == "window" || action == "frontWindow" || (action == "frontItem" && !browserItem)
@@ -95,12 +101,14 @@ struct AppClose {
         if action == "tab", names.count == 1 {
             targets = []
             tab = ChromeCloseTarget.find(names[0])
+            // Not the selected tab: the one tab with that name, wherever it is.
+            if tab == nil, let match = Self.onlyTab(named: names[0]) { named = (match.0, match.1, names[0], false) }
             failure = "Select the " + names[0] + " tab in a normal Chrome window and check Skyfall’s Chrome Automation access. No tabs closed."
             return
         }
         var found = [NSRunningApplication]()
         var missing = [String]()
-        guard (action == "quit" || action == "visibleClose" || window), (1...5).contains(names.count), !window || names.count == 1 else {
+        guard (action == "quit" || action == "visibleClose" || force || window), (1...5).contains(names.count), !window || names.count == 1 else {
             targets = []; failure = "Name up to five apps or one app window."; return
         }
         for name in names {
@@ -117,8 +125,21 @@ struct AppClose {
                 if !found.contains(app) { found.append(app) }
             } else { missing.append(name) }
         }
+        // "Close BBC": no app has that name, but one tab may.
+        if action == "visibleClose", names.count == 1, found.isEmpty, let match = Self.onlyTab(named: names[0]) {
+            targets = []
+            named = (match.0, match.1, names[0], false)
+            failure = ""
+            return
+        }
         targets = found
         failure = missing.isEmpty ? "" : "No unique running app matched " + missing.joined(separator: ", ") + "."
+    }
+
+    private static func onlyTab(named name: String) -> (NamedChromeTab, NSRunningApplication)? {
+        guard let browser = NSRunningApplication.runningApplications(withBundleIdentifier:"com.google.Chrome").first,
+              let matches = NamedChromeTab.read()?.filter({ $0.matches(name) }), matches.count == 1 else { return nil }
+        return (matches[0], browser)
     }
 
     private func windows(_ app: NSRunningApplication) -> [AXUIElement]? {
@@ -150,7 +171,7 @@ struct AppClose {
             return "Couldn’t verify the window closed. Check " + name + " for a save prompt."
         }
         let apps = targets.map { ($0, $0.localizedName ?? "App") }
-        for (app, _) in apps where !app.isTerminated { _ = app.terminate() }
+        for (app, _) in apps where !app.isTerminated { _ = force ? app.forceTerminate() : app.terminate() }
         for _ in 0..<60 {
             if Task.isCancelled || apps.allSatisfy({ $0.0.isTerminated }) { break }
             try? await Task.sleep(nanoseconds: 100_000_000)

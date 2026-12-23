@@ -27,6 +27,7 @@ class FakeGoogle:
         self.questions: list[str] = []
         self.sockets: list = []
         self.base_url = ""
+        self.late = None  # an Event-like hook a test uses to hold replies back
 
     async def _http(self, reader, writer):
         """A POST is answered here; anything else is the WebSocket."""
@@ -41,6 +42,8 @@ class FakeGoogle:
             text = "\n".join(p["text"] for p in [*body.get("systemInstruction", {}).get("parts", []), *parts] if "text" in p)
             images = [p for p in parts if "inlineData" in p or "inline_data" in p]
             self.prompts.append((text, len(images)))
+            if self.late is not None:
+                await self.late()
             reply = self.plan(text, images)
             if isinstance(reply, tuple):
                 status, error = reply

@@ -734,6 +734,20 @@ public final class Executor {
         return ApplicationNames.installed(name)
     }
 
+    private let showLock = NSLock()
+    private var showUntil: Date?
+
+    /// The user asked to open something: the next `open` within ten seconds
+    /// comes to the front.
+    public func showNextOpen() { showLock.withLock { showUntil = Date().addingTimeInterval(10) } }
+
+    func takeShowNextOpen() -> Bool {
+        showLock.withLock {
+            defer { showUntil = nil }
+            return showUntil.map { $0 > Date() } ?? false
+        }
+    }
+
     /// Opens the app (NSWorkspace) or the folder (in Finder). `activate`:
     /// bring it forward (drive); background opens without taking focus.
     /// Returns an error string or nil. Replaceable in tests.
@@ -874,7 +888,7 @@ public final class Executor {
         let explicitBrowser = targetApp == nil && name.lowercased().hasSuffix(" in chrome")
         if explicitBrowser, name.lowercased().hasSuffix(" in new tab in chrome"), case .link(let url, _) = target {
             guard ChromeMediaTab.open(url,show:true,newTab:true) else { return fail("open_failed") }
-        } else if let err = performOpen(target, mode == .drive || explicitBrowser) { return fail(err) }
+        } else if let err = performOpen(target, mode == .drive || explicitBrowser || takeShowNextOpen()) { return fail(err) }
         // Background opens without bringing the app forward, so nothing says
         // where the next keys go: a `press cmd+l` straight after `open
         // "Safari"` came back as no_target_app, or went to the app used before.

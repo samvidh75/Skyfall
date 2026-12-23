@@ -193,10 +193,12 @@ def test_closing_the_current_tab_works_in_other_browsers():
 
     s = asyncio.run(run({"frontmost_app": "Safari", "frontmost_bundle": "com.apple.Safari"}))
     assert s.start_instant.call_args.args[1].keys == ("cmd", "w") and not s.native_action.await_count
+    # A document tab in another app (Photoshop, Notes) closes like the user's own Cmd+W.
+    s = asyncio.run(run({"frontmost_app": "Adobe Photoshop", "frontmost_bundle": "com.adobe.Photoshop"}))
+    assert s.start_instant.call_args.args[1].keys == ("cmd", "w") and not s.native_action.await_count
     for state in (
         {"frontmost_app": "Google Chrome", "frontmost_bundle": "com.google.Chrome"},
         {"frontmost_app": "Safari"},  # keys may go elsewhere
-        {"frontmost_app": "Notes", "frontmost_bundle": "com.apple.Notes"},
     ):
         s = asyncio.run(run(state))
         assert s.native_action.await_args.kwargs["action"] == "frontTab" and not s.start_instant.called

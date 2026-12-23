@@ -51,6 +51,7 @@ def update(directory, op, value=None):
             db.execute("CREATE TABLE IF NOT EXISTS adaptation (name TEXT PRIMARY KEY, value TEXT)")
             if op=="clear":
                 db.execute("DELETE FROM adaptation")
+                db.execute("DROP TABLE IF EXISTS wordings")
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='routes'").fetchone():
                     db.execute("DELETE FROM routes")
             if op=="vote" and value in (-1,1):
@@ -74,6 +75,40 @@ def update(directory, op, value=None):
                 routes = db.execute("SELECT count(*) FROM routes").fetchone()[0]
             return score,{k:v for k,v in data.items() if safe_label(k) and safe_label(v)},routes
     except (OSError, sqlite3.Error,ValueError,TypeError):
+        return None
+
+
+WORDINGS = 200  # the newest are kept
+
+
+def wordings(directory, op, wording="", command="", need=1):
+    """How this person asks for everyday commands (spoken.py): {wording: command}.
+
+    "add" counts one more time that `wording` meant `command`; it is used from
+    the `need`th time on. Another command for the same wording starts over.
+    "drop" forgets one. Only pairs in use are returned; None: not available."""
+    path = tool_learning.database(directory)
+    if not path.exists() and op != "add":
+        return {}
+    try:
+        if not path.exists():
+            path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+            path.touch(mode=0o600, exist_ok=True)
+        if path.is_symlink():
+            return None
+        with closing(sqlite3.connect(path,timeout=.25)) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS wordings (wording TEXT PRIMARY KEY, command TEXT, times INTEGER, need INTEGER)")
+            if op == "add":
+                old = db.execute("SELECT command,times,need FROM wordings WHERE wording=?",(wording,)).fetchone()
+                times = old[1] + 1 if old and old[0] == command else 1
+                need = min(need,old[2]) if old and old[0] == command else need
+                db.execute("DELETE FROM wordings WHERE wording=?",(wording,))
+                db.execute("INSERT INTO wordings VALUES (?,?,?,?)",(wording,command,times,need))
+                db.execute("DELETE FROM wordings WHERE rowid NOT IN (SELECT rowid FROM wordings ORDER BY rowid DESC LIMIT ?)",(WORDINGS,))
+            elif op == "drop":
+                db.execute("DELETE FROM wordings WHERE wording=?",(wording,))
+            return dict(db.execute("SELECT wording,command FROM wordings WHERE times>=need"))
+    except (OSError, sqlite3.Error, ValueError, TypeError):
         return None
 
 

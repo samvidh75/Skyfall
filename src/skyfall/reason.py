@@ -100,8 +100,8 @@ _LOCAL = re.compile(
 
 @dataclass(frozen=True)
 class Route:
-    kind: str  # web | screen | site | desktop
-    value: str = ""  # the search query, the address, or the approach
+    kind: str  # do | web | screen | site | desktop
+    value: str = ""  # the command, the search query, the address, or the approach
 
 
 RULES = (
@@ -109,6 +109,14 @@ RULES = (
     "answer or action must come from. Reply with exactly one line that starts with one of these words.\n"
     "ANSWER <the answer>: stable knowledge, explanation, writing, translation or brainstorming you can finish "
     "yourself. Give the actual answer in under 450 characters.\n"
+    "DO <command>: the request is only one everyday command, however it is worded, in any language or misheard. "
+    "Copy the command exactly from: close this tab | new tab | reopen the closed tab | next tab | previous tab | "
+    "switch to the <title> tab | close the <title> tab | open <app or website> | quit <app> | hide <app> | quit this app | "
+    "close this window | minimize this window | hide this app | full screen | exit full screen | scroll down | scroll up | "
+    "scroll to the top | scroll to the bottom | go back | go forward | reload | volume up | volume down | mute | unmute | "
+    "pause | resume | next song | previous song | brightness up | brightness down | take a screenshot | lock the screen | "
+    "show the desktop | play <title> on youtube | search google for <words>. "
+    "Names must be the user's own words. Talk that is not a request to the computer is never DO.\n"
     "WEB <search query>: a public fact that changes or that you are not sure of, such as news, prices, scores, "
     "weather, releases, opening hours. Write a short self-contained query from the user's words only.\n"
     "SCREEN: a question about what is visible on the user's screen, including a page, picture or video.\n"
@@ -183,8 +191,27 @@ async def locate(provider, name: str) -> str | None:
     return safe_site(raw.split()[0], name) if raw else None
 
 
+def everyday(command: str, request: str):
+    """The command a model named (spoken.Said), if it is one Skyfall knows and
+    every name in it came from the user."""
+    from . import concepts
+    from .spoken import understand
+
+    said = understand(command.strip("*`\" ."))
+    if said is None or said.control == "force_quit":
+        return None
+    given = re.sub(r"[^\w ]", " ", request.casefold())
+    squashed = given.replace(" ", "")
+    for word in re.findall(r"\w+", said.text.casefold()):
+        if concepts.known(word) is None and word not in {"youtube", "google"} and word not in squashed:
+            return None
+    return said
+
+
 def parse(raw: str, request: str) -> Route | None:
-    """The WEB, SCREEN, SITE or DESKTOP decision in a reply, else None."""
+    """The DO, WEB, SCREEN, SITE or DESKTOP decision in a reply, else None."""
+    if m := re.match(r"^\W*DO\b[\s:*]*(.+)$", raw.strip()):
+        return Route("do", m[1].strip("*`\" .")) if everyday(m[1], request) else Route("desktop")
     m = re.match(r"^\W*(WEB|SCREEN|SITE|DESKTOP)\b[\s:*]*(.*)$", raw.strip(), re.S)
     if not m:
         return None

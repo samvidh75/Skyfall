@@ -98,6 +98,8 @@ import Testing
     #expect(reports.first?.contains("No unique running app") == true)
     #expect(overlay.model.confirm == nil)
     #expect(AppClose(names:["Finder"],action:"quit").targets.isEmpty)
+    #expect(AppClose(names:["Finder"],action:"forceQuit").targets.isEmpty)
+    #expect(!QuitPreference.allows(action:"forceQuit", names:1, complete:true))  // always asks
 }
 
 @Test @MainActor func namedTabBindsToChromeIdentity() {
