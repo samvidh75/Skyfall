@@ -188,6 +188,7 @@ def schedule(text, now=None):
     task = re.sub(r"\bin ([a-z-]+) (minutes?|hours?|days?)\b",
                   lambda m: "in " + DELAYS.get(m[1].lower(), m[1]) + " " + m[2], task, flags=re.I)
     task = re.sub(r"^in (\d{1,4} (?:minutes?|hours?|days?)) to (.+)$", r"\2 in \1", task, flags=re.I)
+    task = _named_half(task)
     prefix = re.fullmatch(rf"((?:(?:on )?{DAY} )?{TIME}(?: (?:on )?{DAY})?) to (.+)", task, re.I)
     if prefix:
         task = prefix[5] + " " + prefix[1]
@@ -222,6 +223,8 @@ def schedule(text, now=None):
             when += timedelta(days=7-when.weekday())
         label = at[1]
     else:
+        if (m := _CLOCK.search(task)) and not m[3] and 1 <= int(m[1]) <= 12:
+            return {"error": f"Is that {m[1]}{m[2] or ''} in the morning or in the evening? Say it again with one of them."}
         return {"error": "Give a time like “in 20 minutes” or “tomorrow at 3 PM”."}
     if UNRESOLVED.search(label):
         return {"error": "Use one time, for example “every Monday at 3 PM”."}
@@ -369,6 +372,37 @@ DESKTOP_CONTEXT = re.compile(
     r"|this (?:tab|page|file|document|image|window|email|selection|error|dialog|spreadsheet|chart|website)"
     r"|(?:selected|highlighted) (?:text|code|cells?|paragraph|messages?)"
     r"|(?:take|capture|grab|copy) (?:a |the )?screen ?shot|what (?:do|can) you see|what.s visible|on screen|on my display)\b", re.I)
+
+
+_CLOCK = re.compile(r"\bat (\d{1,2})(:[0-5]\d)?(?: ?o['’]?clock)?(?: (?:in the |at )?(morning|afternoon|evening|night))?(?![\d:])(?! ?[ap]\.?m\b)", re.I)
+
+
+def _named_half(task):
+    """"At 8 in the evening" is 8 PM. A bare "at 8" stays as it is."""
+    m = _CLOCK.search(task)
+    if not m or not m[3] or not 1 <= int(m[1]) <= 12:
+        return task
+    part = m[3].lower()
+    late = part != "morning" and not (part == "night" and int(m[1]) in (12, 1, 2, 3, 4))
+    return task[: m.start()] + f"at {m[1]}{m[2] or ''} {'PM' if late else 'AM'}" + task[m.end() :]
+
+
+# Work only a computer does, by words nobody says to a person in the room
+# without meaning it. Paying is not among them.
+LAPTOP_JOB = re.compile(
+    r"^(?:(?:un)?zip|compress|archive|encrypt|bookmark|print|scan) (?:this|that|these|those|the|my|all|it)\b|"
+    r"^turn (?:on|off) (?:the |my )?(?:do not disturb|dnd|focus(?: mode)?|wi-?fi|bluetooth|dark mode|light mode|night shift|low power mode|"
+    r"airplane mode|hotspot|vpn|captions|subtitles|location services|stage manager|true tone|notifications|airdrop)\b|"
+    r"^(?:note down|jot down|take (?:a )?notes?|make a note)\b|^run (?:the|my|this|all) (?:\w+ )?(?:tests?|code|script|program|build|app|query|macro)\b|"
+    r"^(?:commit|push|pull|merge|deploy) (?:my|the|this|these) (?:latest )?(?:changes?|code|branch|commits?|files?)\b|"
+    r"^clear (?:my|the) (?:browser |browsing |search |download )?(?:history|cache|cookies|clipboard|notifications)\b|"
+    r"^apply (?:to|for) (?:this|the|that) (?:job|role|position|internship)\b|"
+    r"^(?:sort|back ?up|sync|merge|split|combine|trim|cut|annotate|caption|unsubscribe|eject|format) (?:this|these|my|the) "
+    r"(?:\w+ )?(?:files?|folders?|photos?|pictures?|images?|videos?|clips?|pdfs?|documents?|sheets?|columns?|emails?|newsletters?|drive|disk|mac|laptop)\b", re.I)
+
+
+def laptop_job(text):
+    return bool(LAPTOP_JOB.search(clean(text)))
 
 
 def learn_tools(text):

@@ -8,6 +8,8 @@
 - “Close this tab” also closes the document in front in Photoshop and other apps.
 - “Open Calculator” brings the app to the front in Background mode.
 - “I want you to use Photoshop” reads the app’s official help first and learns from it. Each task then reads the pages about it. Twenty-one apps.
+- Live now takes plain laptop requests such as “print this document”, “zip these files” and “turn on Do Not Disturb” without “Skyfall” first.
+- Reminders understand “at 8 in the evening”, and ask when morning or evening is missing.
 - “Upload the video I just created” finds the file, picks it in the upload dialog and asks before posting.
 - Research: “What do you think will happen to NVIDIA?” reads many sources and gives a verdict that cites them.
 - Questions wait for a short rate limit instead of being refused.
