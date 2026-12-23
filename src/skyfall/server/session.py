@@ -1580,6 +1580,12 @@ class Session:
             self.require_key(self.cfg.provider)
             self.queue_read(self.do_research, text, topic, cloud=True)
             return
+        if (user and not _routed and key is None and self.owner and not self.local and not (self.learning and self.recall_enabled)
+                and (app := manual.learn_request(text))):
+            # It would only open the app, and nothing would say why it learned nothing.
+            await self.emit("say", text=f"I can’t learn {app.title()} while learning is off. Turn on Memory and Learning in Settings.")
+            if not manual.wants_open(text):
+                return
         if (user and not _routed and key is None and provider is None and decider is None and (mode or "background") == "background"
                 and self.may_learn_apps() and not routines.match(self.routines, text) and (app := manual.learn_request(text))):
             if len(self.read_jobs) >= 24:
@@ -2512,7 +2518,10 @@ class Session:
             await self.emit("answer.preview", text=f"I saved the contents of {name}’s help, {len(m.index)} pages, but couldn’t learn the basics from it. "
                             "I’ll read the right page when you give me a task.")
             return False
-        await self.emit("answer.preview", text=f"I read {pages} pages of {name}’s help and learned {len(m.tasks)} basics. I also saved the list of all "
+        def count(n, word):
+            return f"{n} {word}{'' if n == 1 else 's'}"
+
+        await self.emit("answer.preview", text=f"I read {count(pages, 'page')} of {name}’s help and learned {count(len(m.tasks), 'basic')}. I also saved the list of all "
                         f"{len(m.index)} pages, and read the right ones for each task. What should I do in {name}?")
         if use and not self.turn_busy() and not self.stopping:
             await self.start("open " + name, user=True, _routed=True)
@@ -2978,7 +2987,7 @@ class Session:
                     if intent.kind == "launch_group":
                         await self.emit("say", text="Requested " + ", ".join(intent.apps) + ".")
                     elif intent.kind == "open_apps":
-                        await self.emit("say", text="Opened " + " and ".join(intent.apps) + " in the background.")
+                        await self.emit("say", text="Opened " + " and ".join(intent.apps) + ".")
                     elif intent.kind == "open":
                         if intent.text == "netflix in chrome" and t.id in self.user_tasks:
                             request = workflows.movie_request(t.title,False,False)

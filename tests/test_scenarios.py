@@ -103,3 +103,17 @@ def test_a_reminder_in_the_evening(text, when):
 
 def test_a_missing_am_or_pm_is_asked_for():
     assert "morning or in the evening" in workflows.schedule("remind me to call mom at 6")["error"]
+
+
+def test_the_reply_says_what_the_user_sees(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    brain_host.as_brain_host(monkeypatch, "macos")
+
+    async def go():
+        async with bench_scenarios.Simulation() as sim, sim.client() as mac:
+            opened = await sim.say(mac, "open calculator")
+            return opened, await sim.say(mac, "I want you to learn photoshop")
+
+    opened, learn = asyncio.run(asyncio.wait_for(go(), 30))
+    assert opened.said == ["Opened Calculator."]  # a direct request comes to the front
+    assert learn.asked == 0 and learn.said == ["I can’t learn Photoshop while learning is off. Turn on Memory and Learning in Settings."]

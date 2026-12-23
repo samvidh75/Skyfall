@@ -32,6 +32,14 @@ codesign --verify --deep --strict .fusion/Skyfall.app
 
 The output is a local development build. The script does not install or notarize it. Keep the signing identity private and reuse it for updates.
 
+## Replace an older copy
+
+This builds the checkout, asks once, moves every other Skyfall to the Trash and installs the new one in Applications. Your key and memory stay. The setup page is shown again and macOS asks for permissions again.
+
+```sh
+bash scripts/install_mac.sh
+```
+
 ## First launch
 
 1. Quit any older instance. In Finder, use **Go → Go to Folder** to open the checkout’s hidden `.fusion` directory. Copy Skyfall.app into Applications and open it.

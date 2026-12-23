@@ -1,0 +1,81 @@
+"""scripts/install_mac.sh on a pretend Mac: it replaces every old copy, and
+touches nothing when the build fails or the user says no."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="a bash script")
+
+TOOLS = {
+    "uname": 'case "$1" in -m) echo arm64;; *) echo Darwin;; esac',
+    "plutil": 'cat "${@: -1}"',
+    "mdfind": 'cat "$HOME/spotlight"',
+    "codesign": "exit 0",
+    "ditto": 'cp -R "$1" "$2"',
+    "sleep": "exit 0",
+    "git": "echo abc1234",
+    "kill": "exit 0",
+    "open": 'echo "$1/Contents/MacOS/Skyfall" > "$HOME/process"',
+    "pgrep": 'grep -E -- "$2" "$HOME/process"',
+    "defaults": 'echo "defaults $*" >> "$HOME/log"',
+    "tccutil": 'echo "tccutil $*" >> "$HOME/log"',
+    # quit, or move the app given as the last argument to the Trash
+    "osascript": 'if [ "$1" = -e ]; then : > "$HOME/process"; else cat >/dev/null; mv "$2" "$HOME/.Trash/$RANDOM.app"; fi',
+}
+
+
+def app(path, name="ai.skyfall.desktop", version="old"):
+    (path / "Contents").mkdir(parents=True)
+    (path / "Contents/Info.plist").write_text(name)
+    (path / "version").write_text(version)
+    return path
+
+
+@pytest.fixture
+def mac(tmp_path):
+    home, repo, tools = tmp_path / "home", tmp_path / "home/skyfall-test", tmp_path / "bin"
+    for folder in (home / ".Trash", home / "Library/Keychains", home / "Downloads", repo / "scripts", tools, tmp_path / "Applications"):
+        folder.mkdir(parents=True)
+    (home / "Library/Keychains/skyfall-local-signing.keychain-db").touch()
+    shutil.copy(ROOT / "scripts/install_mac.sh", repo / "scripts")
+    app(repo / ".fusion/Skyfall.app", version="new")
+    (repo / "build-fusion.sh").write_text('exit "${BUILD_FAILS:-0}"\n')
+    for name, body in TOOLS.items():
+        (tools / name).write_text("#!/bin/bash\n" + body + "\n")
+        (tools / name).chmod(0o755)
+    old = [app(tmp_path / "Applications/Skyfall.app"), app(home / "Downloads/Skyfall 2.app", "ai.skyfall.app"), app(home / "older/.fusion/Skyfall.app")]
+    elsewhere = app(tmp_path / "odd place/Renamed.app")
+    (home / "spotlight").write_text(f"{elsewhere}\n{old[0]}\n")
+    (home / "process").write_text(f"{old[0]}/Contents/MacOS/Skyfall\n")
+    other = app(tmp_path / "Applications/Skyfall Notes.app", "com.example.notes")
+
+    def run(answer, **env):
+        env = {**os.environ, "HOME": str(home), "PATH": f"{tools}:{os.environ['PATH']}", "SKYFALL_APPLICATIONS": str(tmp_path / "Applications"), **env}
+        return subprocess.run(["bash", str(repo / "scripts/install_mac.sh")], input=answer, capture_output=True, text=True, env=env, timeout=60)
+
+    return home, [*old, elsewhere], other, run
+
+
+def test_the_new_copy_is_the_only_one(mac):
+    home, old, other, run = mac
+    r = run("y\n")
+    assert r.returncode == 0, r.stderr
+    assert (old[0] / "version").read_text() == "new"
+    assert not any(p.exists() for p in old[1:]) and len(list((home / ".Trash").iterdir())) == 4
+    assert other.exists()  # a different app with a similar name
+    assert "Installed and running" in r.stdout and "abc1234" in r.stdout
+    log = (home / "log").read_text()
+    assert "defaults write ai.skyfall.desktop onboarded -bool false" in log and "tccutil reset Accessibility ai.skyfall.desktop" in log
+
+
+@pytest.mark.parametrize("answer, env", [("n\n", {}), ("\n", {}), ("y\n", {"BUILD_FAILS": "1"})])
+def test_nothing_changes_without_a_yes_and_a_build(mac, answer, env):
+    home, old, other, run = mac
+    assert run(answer, **env).returncode != 0
+    assert all((p / "version").read_text() == "old" for p in old) and other.exists()
+    assert not list((home / ".Trash").iterdir()) and not (home / "log").exists()
