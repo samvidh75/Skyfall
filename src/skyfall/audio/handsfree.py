@@ -12,7 +12,7 @@ from .. import self_settings, adaptive, spoken
 from types import SimpleNamespace
 from .local_speech import is_local, display_partial
 from ..skills_local import local_jobs, media_reference
-from .. import public_lookup, site_audit, workflows
+from .. import public_lookup, research, site_audit, workflows
 
 panel_reads = ContextVar("panel_reads", default=None)
 
@@ -574,7 +574,7 @@ class HandsFree:
                     and not re.search(r"\b(on|in|using|via)\b", text, re.I)
                 ):
                     text = re.sub("^(and |then )?", "", text, flags=re.I) + " on YouTube and verify playback"
-                elif not everyday and not wrong and not self_settings.request(text) and not is_stop(text) and not replacement(text) and not COMMAND.match(text) and not workflows.length_followup(text) and not workflows.FOLLOWUP.match(text) and not workflows.tab_operation(text) and not workflows.foreground_close(text) and not workflows.fresh_request(text) and not workflows.learn_tools(text) and not adaptive.corrected_tab(text) and not adaptive.command(workflows.clean(text)) and not workflows.observe_only(text) and not adaptive.correction(text) and not getattr(s, "visual_followup", lambda _: None)(text):
+                elif not everyday and not wrong and not research.ask(text) and not workflows.game(text) and not self_settings.request(text) and not is_stop(text) and not replacement(text) and not COMMAND.match(text) and not workflows.length_followup(text) and not workflows.FOLLOWUP.match(text) and not workflows.tab_operation(text) and not workflows.foreground_close(text) and not workflows.fresh_request(text) and not workflows.learn_tools(text) and not adaptive.corrected_tab(text) and not adaptive.command(workflows.clean(text)) and not workflows.observe_only(text) and not adaptive.correction(text) and not getattr(s, "visual_followup", lambda _: None)(text):
                     # "Don't ..." is never handed on: guessing could do the opposite.
                     if NEGATIVE.search(text) or not (ADDRESSED.match(clean_transcript(raw)) or ADDRESSED.match(text)):
                         self.missed = (time.monotonic(), raw)

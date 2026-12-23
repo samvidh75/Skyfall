@@ -27,6 +27,37 @@ If no installed app has the name you say, Skyfall opens the service’s website 
 
 During Live, a request can start with ordinary words such as “I need…” or “Is this…”. If Skyfall is not sure you were talking to it, it shows what it heard and does nothing. Start with “Skyfall” to be sure.
 
+## Everyday commands in your own words
+
+Closing and switching tabs, opening and quitting apps, scrolling, sound, windows and screenshots work without a model call, however you word them. English, Hinglish and common mishearings are understood.
+
+| You can say | What happens |
+| --- | --- |
+| “Close this tab”, “ye tab band karo” | Closes the selected Chrome tab, or the document in front in Safari, Photoshop and other apps |
+| “Put on Netflix” | Opens the app, or the website when there is no app |
+| “Turn it up a bit”, “set the volume to 40” | Changes the sound |
+| “Pause”, “next song” | Presses the media key. Pause and play are the same key, so “pause” can start music when nothing plays |
+| “Minimize this”, “full screen”, “hide Spotify” | Changes the window |
+| “Take a screenshot” | Saves it where your screenshots go. It is not sent anywhere |
+| “Force quit Spotify” | Always asks first, because unsaved work is lost |
+
+Deleting is never treated as closing: “Delete this file” goes to the planner, which asks first.
+
+If a wording is new, the model works out which command you mean. With Memory and Learning on, Skyfall remembers it once it worked, and the next time needs no model. Closing something has to work twice. Say “No, not that” right after a wrong action to forget the wording. “Reset learning” forgets all of them.
+
+## Research
+
+“What do you think will happen to NVIDIA?”, “Should I buy Tesla shares?” or “Research heat pumps versus gas boilers” starts a wider search. Skyfall reads up to 24 recent reports and pages, then gives a short verdict with a confidence. The full report has the reasons on both sides and numbered sources.
+
+- A reason without a source, or with a number its source does not contain, is left out. Skyfall says so when no verdict is supported.
+- The sources can still be wrong. For a share price the confidence is never high, and it is not financial advice.
+- With Memory on, the newest 50 reports are kept in the `reports` folder of Skyfall’s data on your Mac. “Reset learning” does not delete them.
+- The search words go to Google News and Bing, and the text of the reports goes to your model provider.
+
+## Rate limits
+
+A free key allows only a few requests a minute. A question that hits the limit waits up to about a minute and is then answered; Skyfall says so once. Everyday commands do not use the key. When the day’s quota is used up, Skyfall tells you at once.
+
 ## Speak or type
 
 - **One request** — hold **Control + Option + K**, speak, then release. You can also type in the panel.
