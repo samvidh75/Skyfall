@@ -287,7 +287,7 @@ struct OnboardingView: View {
 
     var footerNote: String? {
         switch flow.step {
-        case .permissions: return "\(grantedCount) of 3 allowed"
+        case .permissions: return "\(grantedCount + (computerUse ? 1 : 0)) of 4 allowed"
         case .practice where !flow.canFinish(facts): return "Agree to what is sent first"
         default: return nil
         }
@@ -302,9 +302,9 @@ struct OnboardingView: View {
         case .agent: return Copy(title: "Pick your agent", subtitle: "It plans every step. Use an account already on this Mac, or set one up.")
         case .share: return Copy(title: "What is sent, and to whom", subtitle: "Nothing leaves your Mac until you agree.")
         case .permissions:
-            return grantedCount == 3
+            return grantedCount == 3 && computerUse
                 ? Copy(title: "All allowed", subtitle: "Skyfall can see, hear and act. Nothing more to do here.")
-                : Copy(title: "Let Skyfall see, hear and act", subtitle: "Allowed ones fold away. Each button opens the right page in System Settings.")
+                : Copy(title: "Let Skyfall see, hear and act", subtitle: "Allowed ones fold away. macOS wants the first three in System Settings.")
         case .voice: return Copy(title: "Talk to it", subtitle: "Pick a speech model to keep your voice on this Mac. Answers appear written on screen.")
         case .practice: return Copy(title: "Try it safely", subtitle: "Optional. A practice app, right here; nothing on your Mac is touched.")
         }
@@ -386,6 +386,9 @@ struct OnboardingView: View {
     var grants: [Bool] { [axGranted, screenGranted, micGranted] }
     var grantedCount: Int { grants.filter { $0 }.count }
 
+    /// Screenshots show it as granted only when everything is.
+    var computerUse: Bool { previewGrants.map { !$0.contains(false) } ?? ComputerUse.allowed(state) }
+
     struct PermissionInfo {
         let icon, name, why, pane: String
     }
@@ -409,12 +412,42 @@ struct OnboardingView: View {
                     permissionRow(i, current: focus[i] == .current)
                 }
             }
+            if computerUse {
+                permissionDone(Self.computerUseInfo)
+            } else {
+                computerUseRow(current: grantedCount == 3)
+            }
         }
-        SingleQuitToggle().padding(.top, 12)
         if grantedCount < 3 {
             Text("Not now? Continue, and turn them on later in Settings > Privacy. If macOS asks to quit and reopen, setup comes back here.")
                 .font(.callout).foregroundStyle(OB.ink2).padding(.top, 12).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    static let computerUseInfo = PermissionInfo(icon: "cursorarrow.click.2", name: ComputerUse.title, why: ComputerUse.why, pane: "")
+
+    /// Skyfall's own permission: one button for everything it may do unasked.
+    func computerUseRow(current: Bool) -> some View {
+        let p = Self.computerUseInfo
+        return HStack(spacing: 14) {
+            Image(systemName: p.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(OB.ink)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 10).fill(OB.surface))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(p.name).font(.system(.title3, weight: .semibold)).foregroundStyle(OB.ink)
+                Text(p.why).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(ComputerUse.limits).font(.caption).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            Button("Allow") { ComputerUse.allow(state) }
+                .buttonStyle(current ? AnyButtonStyle(OBPrimaryButton()) : AnyButtonStyle(OBSecondaryButton()))
+                .obControl("Allow computer use", hint: "Allows all of these at once. Change it later in Settings > Safety.")
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(current ? OB.cardOn : OB.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(current ? OB.action : OB.line, lineWidth: current ? 2 : 1))
     }
 
     /// An allowed permission, folded to one line.

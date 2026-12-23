@@ -266,6 +266,17 @@ public enum ChromeMediaTab {
         return "Couldn’t verify the Chrome tab."
     }
 
+    /// Lets macOS ask, once, whether Skyfall may control Chrome. Off the main
+    /// thread: the call waits for the answer. macOS can only ask while Chrome
+    /// runs; otherwise it asks at the first use, as before.
+    public static func requestControl() {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
+            _ = AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, true)
+        }
+    }
+
     public static func open(_ url: URL, show: Bool = false, newTab: Bool = false) -> Bool {
         guard trackable(url) else {return false}
         if !Thread.isMainThread {

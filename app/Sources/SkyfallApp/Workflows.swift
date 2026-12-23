@@ -361,7 +361,7 @@ extension AppState {
                 config.activates = false
                 NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: config) { [weak self] _, error in
                     DispatchQueue.main.async {
-                        if error == nil { self?.showAnswer("Requested \(url.host ?? "site") in the background. Page load unverified.") }
+                        if error == nil { self?.showAnswer("Opening \(url.host ?? "the site") in the background.") }
                         else { self?.showProblem("Couldn’t open the scheduled site. Review it in Skyfall.") }
                     }
                 }

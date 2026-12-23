@@ -102,12 +102,10 @@ def chrome_feedback(target, status):
     site = target.removesuffix(" in chrome").removesuffix(" in new tab")
     name = {"github":"GitHub","youtube":"YouTube","linkedin":"LinkedIn","gmail":"Gmail"}.get(site,site.title())
     if status == "finished":
-        return f"{name} is open in Chrome."
-    if status == "loading":
-        return f"{name} is loading in Chrome."
+        return f"{name} is open."
     if status == "selected":
-        return f"The {name} tab is selected in Chrome."
-    return f"I asked Chrome to open {name}."
+        return f"Switched to your {name} tab."
+    return f"Opening {name}."  # true whether or not Chrome confirmed the page
 
 
 def history_hint(history):
@@ -2985,7 +2983,7 @@ class Session:
                 status = "done"
                 if self.owner and self.mode == "background" and not self.target_app and not self.guard_tripped() and not self.stopping:
                     if intent.kind == "launch_group":
-                        await self.emit("say", text="Requested " + ", ".join(intent.apps) + ".")
+                        await self.emit("say", text="Opening " + " and ".join(intent.apps) + ".")
                     elif intent.kind == "open_apps":
                         await self.emit("say", text="Opened " + " and ".join(intent.apps) + ".")
                     elif intent.kind == "open":
@@ -2998,11 +2996,11 @@ class Session:
                                 await self.emit("say",text=chrome_feedback(intent.text, b.executor.chrome_status))
                             msg = None
                         else:
-                            msg = chrome_feedback(intent.text, b.executor.chrome_status) or "I asked your browser to open the link."
+                            msg = chrome_feedback(intent.text, b.executor.chrome_status) or "Opening the link."
                         if intent.text.startswith("https://mail.google.com/mail/#search/"):
                             msg = "Opened Gmail search. I haven’t verified the results."
                         elif intent.text in {"canva","photoshop","linkedin","instagram","outlook"}:
-                            msg = "I asked your browser to open " + ("LinkedIn" if intent.text == "linkedin" else intent.text.title()) + "."
+                            msg = "Opening " + ("LinkedIn" if intent.text == "linkedin" else intent.text.title()) + "."
                         if missing:
                             msg = f"{missing} isn’t installed, so I opened its website."
                         if msg:

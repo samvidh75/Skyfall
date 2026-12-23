@@ -123,23 +123,17 @@ struct SettingsView: View {
 
     var safetySection: some View {
         Section(header: FormHeader("Safety")) {
-            SingleQuitToggle()
+            ComputerUseSettings(state: state)
             Toggle(isOn: $state.confirmRisky) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Ask before sending, deleting, paying or entering a password")
-                    Text("App quit permissions are managed separately.").font(T.callout).foregroundStyle(P.ink2)
+                    Text("Computer use above does not change this.").font(T.callout).foregroundStyle(P.ink2)
                 }
             }
             Stepper(value: $state.countdown, in: 1...10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack { Text("Countdown"); Spacer(); Text("\(state.countdown) s").font(T.mono.monospacedDigit()).foregroundStyle(P.ink2) }
                     Text("How long a confirmation waits. If you don't choose Now, Skyfall does not do it.").font(T.callout).foregroundStyle(P.ink2)
-                }
-            }
-            Toggle(isOn: $state.driveConsent) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Allow Drive mode")
-                    Text("Drive uses your real mouse and keyboard. Press Esc twice to stop.").font(T.callout).foregroundStyle(P.ink2)
                 }
             }
             LabeledContent("Stop") { Text("Esc twice, always on").foregroundStyle(P.ink2) }
@@ -643,27 +637,5 @@ struct SettingsView: View {
                 Text(DiagnosticReport.contents).font(T.callout).foregroundStyle(P.ink2)
             }
         }
-    }
-}
-
-struct SingleQuitToggle: View {
-    @AppStorage(QuitPreference.key) private var enabled = false
-    @AppStorage(QuitPreference.windows) private var windows = false
-    @AppStorage(QuitPreference.groups) private var groups = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("Desktop permissions").font(.headline)
-            Text("Choose once on this Mac. Off means ask each time.").font(.callout)
-            Button("Allow single app and window closes") {
-                enabled = true
-                windows = true
-            }.disabled(enabled && windows)
-            Toggle("Quit one app without asking", isOn: $enabled)
-            Toggle("Close one identified window without asking", isOn: $windows)
-            Toggle("Quit 2–5 explicitly named apps without asking", isOn: $groups)
-            Text("Anyone heard during Live can request these actions. Save prompts still apply. Change these choices in Settings → Safety.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false, vertical:true)
-        }
-        .toggleStyle(.switch)
     }
 }

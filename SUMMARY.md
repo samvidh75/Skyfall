@@ -1,6 +1,6 @@
 # Summary
 
-State on 2026-12-23. **Nothing has been tried by hand on a Mac or with a real Gemini key.** The brain was tested on a simulated Mac. What only you can do is in [NEEDS_SAM.md](NEEDS_SAM.md).
+State on 2026-12-23. **First run on a real Mac:** the install, the setup and “Open Netflix” work. Everything else was tested only on a simulated Mac. What only you can do is in [NEEDS_SAM.md](NEEDS_SAM.md).
 
 ## What changed
 
@@ -31,7 +31,7 @@ Full Python suite: 6,000 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 
 
 ## Open issues
 
-- On GitHub’s Mac the client and its tests compile. In the first full run of 786 tests, 3 tests failed on timeouts or timing, probably because all ran at once. They now run one at a time; see [Actions](https://github.com/samvidh75/Skyfall/actions) for the result. The full app build with the newest code is still waiting for a free Mac.
+- On GitHub’s Mac the full app builds, passes its self-test, and all 786 Swift tests passed on 2026-12-23 (commit `1015062`). Newer commits: see [Actions](https://github.com/samvidh75/Skyfall/actions).
 - Skyfall read the real help of Photoshop (847 pages listed), Blender, iMovie, Figma, Premiere Pro and Illustrator. How well a real model uses it is unknown. The other help sites in the list were not opened.
 - Uploading to Instagram was tested only up to the plan. The file dialog in Background mode is the riskiest step.
 - Research finds real reports: 24 from 17 sites, plus the price, for NVIDIA in about a second. The verdict itself was tested only with a stand-in model.
@@ -56,7 +56,7 @@ Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
    bash skyfall-test/scripts/install_mac.sh
    ```
 
-3. In the setup, grant Microphone, Accessibility and Screen Recording, add your Gemini key and choose **Background**.
+3. In the setup, grant Microphone, Accessibility and Screen Recording, allow **Computer use**, add your Gemini key and choose **Background**.
 
 4. Turn on **Live** and say each line. Note what happens and how long it takes.
 

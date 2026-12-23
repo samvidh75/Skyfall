@@ -20,7 +20,7 @@ With a Google model selected, **Settings → Privacy → Watch the screen during
 
 A request Skyfall does not recognize is sent to your selected model with the date and the name of the app in front, never window titles or page text. If the model decides the answer is on the web, the search it writes from your words goes to the public lookup services. If no installed app has a name you ask to open, that name is sent to the model to find its website, unless it looks like a file, folder or something of yours.
 
-Setup and **Settings → Safety** have independent preferences for quitting one app, closing one identified window and quitting two to five named apps. Leaving a preference off retains confirmation. Enabling it also allows anyone heard during Live to request that action. macOS permissions and app save dialogs remain in effect.
+**Computer use** is one choice in setup and in **Settings → Safety**. Allowing it lets Skyfall quit an app or two to five named apps, close an identified window, control Chrome, read buttons and use Drive mode without asking each time. It is off until you allow it, and each part can still be set by itself in Settings. Anyone heard during Live can then request these actions. It does not cover sending, posting, paying, deleting or passwords, which have their own setting, and force quit always asks. macOS permissions, including its own question about Chrome, and app save dialogs remain in effect.
 
 ## What learning stores
 

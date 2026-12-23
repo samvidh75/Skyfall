@@ -511,11 +511,11 @@ def test_browser_feedback_uses_only_matching_client_observations(monkeypatch):
         async with client("background", platform="macos") as (ws,s):
             await ws.send(frame(41,"blue"))
             await send(ws,"media.frame.meta",seq=41,display=7)
-            for value, expected in [("finished","GitHub is open in Chrome."),
-                                    ("loading","GitHub is loading in Chrome."),
-                                    ("selected","The GitHub tab is selected in Chrome."),
-                                    ("unexpected","I asked Chrome to open GitHub."),
-                                    (None,"I asked Chrome to open GitHub.")]:
+            for value, expected in [("finished","GitHub is open."),
+                                    ("loading","Opening GitHub."),
+                                    ("selected","Switched to your GitHub tab."),
+                                    ("unexpected","Opening GitHub."),
+                                    (None,"Opening GitHub.")]:
                 await send(ws,"input.text.append",text="Open GitHub in Chrome")
                 c=(await until(ws,"computer.commands"))["cmds"][0]
                 obs={"open":"url"}

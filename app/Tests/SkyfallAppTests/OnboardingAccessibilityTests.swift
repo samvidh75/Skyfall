@@ -82,7 +82,7 @@ let expectedLabels: [OnboardingStep: [String]] = [
     .share: ["Step 1 of 3: Agent, what is sent", "What is sent, and to whom", "Skyfall sends your screen",
              "Share: Whole screen", "Share: Private mode: one app", "Back", "I understand"],
     .permissions: ["Step 2 of 3: Permissions", "Let Skyfall see, hear and act", "Accessibility: ", "Screen Recording: ",
-                   "Microphone: ", "Back", "Continue"],
+                   "Microphone: ", "Allow computer use", "Back", "Continue"],
     .voice: ["Step 3 of 3: Voice", "Talk to it", "to talk, in any app", "Speech to text", "Download Parakeet v3",
              "Cloud speech to text", "Also speak replies", "Reply voice: On this Mac", "Reply voice: OpenAI",
              "Play a test reply", "Skip", "Continue"],
@@ -143,4 +143,24 @@ let expectedLabels: [OnboardingStep: [String]] = [
     labels = await spoken(.agent, state).map(\.label)
     #expect(labels.contains("Add Anthropic key"))
     #expect(!labels.contains { $0.hasPrefix("Use Claude") })
+}
+
+@MainActor
+@Test func oneButtonAllowsAllComputerUse() throws {
+    let suite = "SkyfallComputerUseTest." + UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: suite))
+    defer { store.removePersistentDomain(forName: suite) }
+    let state = onboardingState()
+    let asks = state.confirmRisky
+    state.readsControls = false
+    #expect(!ComputerUse.allowed(state, store: store))
+
+    ComputerUse.set(true, state, store: store)
+    #expect(ComputerUse.allowed(state, store: store))
+    #expect(ComputerUse.choices.allSatisfy { store.bool(forKey: $0) } && state.driveConsent && state.readsControls)
+    #expect(state.confirmRisky == asks)  // sending, paying and deleting still ask
+
+    ComputerUse.set(false, state, store: store)
+    #expect(!ComputerUse.allowed(state, store: store) && !state.driveConsent)
+    #expect(!ComputerUse.choices.contains { store.bool(forKey: $0) })
 }
