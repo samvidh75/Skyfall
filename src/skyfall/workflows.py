@@ -485,7 +485,7 @@ def observe_only(text):
 
 
 ACTS = re.compile(
-    r"^(?:(?:can|could|will|would) you |please |now |just )*"
+    r"^(?:(?:can|could|will|would) you |please |now |just |no,? |yes,? |ok(?:ay)?,? |and |then )*"
     r"(?:(?:give|hand|show) (?!me\b|us\b)|(?:send|type|paste|put|write|enter|submit|copy|move|drag|click|press|tap|select|open|close|"
     r"delete|remove|rename|save|export|upload|download|post|reply|forward|share|attach|insert|add|fill|run|start|stop|play|pause|quit)\b)", re.I)
 

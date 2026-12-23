@@ -3058,6 +3058,12 @@ class Session:
             waited += (nap := wait + random.uniform(0.05, 0.4))
             await asyncio.sleep(nap)
 
+    def sister(self, spec=None):
+        """The model asked too when the chosen one is slow or fails. Same
+        company and key, so nothing goes anywhere new."""
+        other = mind.SISTERS.get(spec or self.cfg.provider)
+        return get_provider(other, self.cfg) if other else None
+
     def thinks(self, text):
         """Is `text` for the understanding step (mind.py)? Not when a rule
         knows exactly what it says, and never with secrets in it."""
@@ -3105,7 +3111,7 @@ class Session:
 
         began = time.monotonic()
         try:
-            plan = await self.when_allowed(text, lambda p: mind.decide(p, text, self.reason_facts(), earlier, unsure))
+            plan = await self.when_allowed(text, lambda p: mind.decide(p, text, self.reason_facts(), earlier, unsure, backup=self.sister()))
         except Exception as exc:
             log("Understanding failed: " + type(exc).__name__)
             plan = None
@@ -3133,7 +3139,7 @@ class Session:
             return (not self.stopping and not self.guard_tripped() and self.owner == owner and self.mode == "background"
                     and not self.target_app and not self.local and self.cfg.provider == spec and self.memory_epoch == epoch)
 
-        plan = await self.when_allowed(text, lambda p: mind.decide(p, text, self.reason_facts(), earlier, unsure, running))
+        plan = await self.when_allowed(text, lambda p: mind.decide(p, text, self.reason_facts(), earlier, unsure, running, self.sister()))
         if self.fresh_after != since or not active():
             return True  # stopped meanwhile: that was meant for this one too
         if plan is None:
@@ -4247,7 +4253,8 @@ class Session:
                     raise ValueError("only models of the chosen company")
                 provider = get_provider(model, self.cfg)
                 began = time.monotonic()
-                plan = await mind.decide(provider, str(args["text"])[:4000], self.reason_facts(), str(args.get("earlier") or "")[:4000], bool(args.get("unsure")))
+                plan = await mind.decide(provider, str(args["text"])[:4000], self.reason_facts(), str(args.get("earlier") or "")[:4000], bool(args.get("unsure")),
+                                         str(args.get("running") or "")[:300], self.sister(model))
                 return dict(plan=[[s.kind, s.value] for s in plan or ()], ms=round((time.monotonic() - began) * 1000))
             case "hear":
                 # The words in a recording (24 kHz, 16-bit mono, base64), with

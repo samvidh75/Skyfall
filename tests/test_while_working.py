@@ -173,3 +173,25 @@ def test_a_short_task_that_pressed_something_is_looked_at():
 
 def test_the_running_task_is_told_to_the_model():
     assert "{title}" in mind.RUNNING and "REPLACE" in mind.RUNNING and "APP" not in mind.ALONGSIDE
+
+
+@pytest.mark.parametrize("text,kind", [("click on the video", "APP"), ("no, click the other one", "APP"), ("what is this", "LOOK"), ("tell me what this says", "LOOK")])
+def test_a_click_is_not_a_question_about_the_screen(text, kind):
+    assert parse("LOOK Is there a video?", text)[0].kind == kind
+
+
+@pytest.mark.parametrize("slow,broken,asked", [(0, False, 1), (5, False, 2), (0, True, 2)])
+def test_a_slow_or_failing_model_gets_help(monkeypatch, slow, broken, asked):
+    monkeypatch.setattr(mind, "SECOND_ASK_S", .05)
+    calls = []
+
+    async def stream(model, *a, **k):
+        calls.append(model)
+        if model == "first":
+            await asyncio.sleep(slow)
+            if broken:
+                raise RuntimeError("503")
+        yield "ANSWER " + model
+    monkeypatch.setattr(workflows, "text_stream", stream)
+    plan = asyncio.run(asyncio.wait_for(mind.decide("first", "hi", backup="second"), 2))
+    assert plan[0].value == ("first" if asked == 1 else "second") and len(calls) == asked
