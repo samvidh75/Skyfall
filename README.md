@@ -52,4 +52,4 @@ Anyone near the microphone can issue commands. Local speech recognition keeps au
 
 ## Credits and license
 
-Skyfall builds on [Freefall](https://github.com/walidboulanouar/freefall/tree/67d375713405aab12cea4bc5eadab121d822af71). The [MIT license](LICENSE) preserves attribution to both contributor groups. See the [third-party notices](Native/Resources/Notices) for bundled components.
+Skyfall is available under the [MIT license](LICENSE). See the [third-party notices](Native/Resources/Notices) for bundled components.
