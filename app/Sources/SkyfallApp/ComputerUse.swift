@@ -1,19 +1,19 @@
 import SkyfallClient
 import SwiftUI
 
-/// Everything Skyfall may do on this Mac without asking each time, as one
-/// choice. Sending, paying, deleting, posting and passwords are not in it:
-/// `confirmRisky` asks for those, and force quit always asks.
+/// The one approval: after it, Skyfall carries out what the user asks and
+/// never shows an approval again, sending, posting, paying and deleting
+/// included. Settings > Safety can turn asking back on. Passwords stay out.
 @MainActor
 enum ComputerUse {
     static let title = "Computer use"
-    static let why = "Quit apps, close windows, control Chrome, read buttons and use your mouse and keyboard in Drive mode, without asking each time."
-    static let limits = "Skyfall still asks before it sends, posts, pays, deletes or enters a password. Anyone heard during Live can use these. Press Esc twice to stop."
+    static let why = "Quit apps, close windows, control Chrome, read buttons, and use your mouse and keyboard to do what you ask, without asking again."
+    static let limits = "This includes sending, posting, paying and deleting when you ask for them. Skyfall never enters passwords. Anyone heard during Live can use these. Press Esc twice to stop. macOS asks once about Chrome and your Desktop, Documents and Downloads folders."
 
     static let choices = [QuitPreference.key, QuitPreference.windows, QuitPreference.groups]
 
     static func allowed(_ state: AppState, store: UserDefaults = .standard) -> Bool {
-        choices.allSatisfy { store.bool(forKey: $0) } && state.driveConsent && state.readsControls
+        choices.allSatisfy { store.bool(forKey: $0) } && state.driveConsent && state.readsControls && !state.confirmRisky
     }
 
     /// Reading buttons stays as it was when this is turned off: it lets
@@ -22,13 +22,22 @@ enum ComputerUse {
         for key in choices { store.set(on, forKey: key) }
         if on { state.readsControls = true }
         state.driveConsent = on
+        state.confirmRisky = !on
     }
 
-    /// The Allow button. macOS itself asks about Chrome, once.
+    /// The Allow button. macOS itself asks about Chrome and each folder, once,
+    /// and now, so none of it interrupts a task later.
     static func allow(_ state: AppState) {
         set(true, state)
-        ChromeMediaTab.requestControl()
+        ChromeMediaTab.requestControl(launch: true) {
+            let files = FileManager.default
+            for folder in folders {  // reading a folder's list is what makes macOS ask
+                _ = try? files.contentsOfDirectory(atPath: files.homeDirectoryForCurrentUser.appendingPathComponent(folder).path)
+            }
+        }
     }
+
+    nonisolated static let folders = ["Desktop", "Documents", "Downloads"]
 }
 
 /// Settings > Safety: the one switch, and each part for who wants to choose.
@@ -39,7 +48,7 @@ struct ComputerUseSettings: View {
     @AppStorage(QuitPreference.groups) var groups = false
 
     var body: some View {
-        Toggle(isOn: Binding(get: { quit && windows && groups && state.driveConsent && state.readsControls },
+        Toggle(isOn: Binding(get: { quit && windows && groups && state.driveConsent && state.readsControls && !state.confirmRisky },
                              set: { on in
                                  if on { ComputerUse.allow(state) } else { ComputerUse.set(false, state) }
                              })) {

@@ -71,6 +71,9 @@ _ACTS = re.compile(
     r"(?:reply|forward|copy|paste|drag|attach|pause|resume|install|bookmark|archive) (?:to|it|all|the|my|this|that|these|those)|"
     r"book (?:a|an|the|me|us) (?:table|room|flight|ticket|cab|taxi|ride|hotel|appointment|meeting|call|slot)|"
     r"(?:message|email|text) (?:my |the )?(?!me\b)\w+ (?:that|saying|about)|"
+    # Edits to what is open: "remove the background of the product".
+    r"(?:(?:remove|erase|cut out|crop|resize|rotate|flip|blur|sharpen|brighten|darken|recolou?r|retouch|undo|redo|duplicate|deselect|delete) "
+    r"(?:it|all|the|my|this|that|these|those|its)|zoom (?:in|out))|"
     r"(?:organi[sz]e|clean up|empty|sort) (?:my|the) (?:\w+ )?(?:desktop|downloads?|documents|files?|folders?|trash|inbox|photos)"
     r")\b",
     re.I,
@@ -553,6 +556,18 @@ _CANNOT_LOOK = re.compile(
     re.I)
 
 
+_BLIND = re.compile(
+    r"\b(?:i|we)(?:['’]m| am)? ?(?:(?:do not|don['’]t|did not|didn['’]t) (?:currently |actually )?have (?:[\w-]+ ){0,3}(?:access|ability|permission|way|memory|record)|"
+    r"(?:can['’]t|cannot|can not|not able to|unable to) (?:\w+ly )?(?:access|see|view|open|interact|control|perform|locate|find|read|edit|modify))\b"
+    r"(?=[^.!?]{0,120}\b(?:screen|files?|computer|device|desktop|screenshots?|browser|tabs?|windows?|apps?|applications?|folders?|image|photo|"
+    r"previous (?:interactions?|conversations?|messages?)|system)\b)", re.I)
+
+
+def blind(answer):
+    """A text-only reply that it cannot see or use this computer. Skyfall can."""
+    return bool(_BLIND.search(answer[:400]))
+
+
 async def interpret(provider, text, facts=""):
     """Decide where a request not handled by a known skill is answered.
 
@@ -597,7 +612,7 @@ async def interpret(provider, text, facts=""):
     parts = raw.split(None,1)
     if parts[0] in {"ANSWER","ASK"}:
         raw = parts[1] if len(parts) == 2 else ""
-        if parts[0] == "ANSWER" and _CANNOT_LOOK.match(raw):
+        if parts[0] == "ANSWER" and (_CANNOT_LOOK.match(raw) or blind(raw)):
             return None
     elif _REFUSED.search(raw):
         return None  # "I can't see your files" is not an answer: look at the computer

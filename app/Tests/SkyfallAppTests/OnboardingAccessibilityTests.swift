@@ -151,16 +151,16 @@ let expectedLabels: [OnboardingStep: [String]] = [
     let store = try #require(UserDefaults(suiteName: suite))
     defer { store.removePersistentDomain(forName: suite) }
     let state = onboardingState()
-    let asks = state.confirmRisky
+    state.confirmRisky = true
     state.readsControls = false
     #expect(!ComputerUse.allowed(state, store: store))
 
     ComputerUse.set(true, state, store: store)
     #expect(ComputerUse.allowed(state, store: store))
     #expect(ComputerUse.choices.allSatisfy { store.bool(forKey: $0) } && state.driveConsent && state.readsControls)
-    #expect(state.confirmRisky == asks)  // sending, paying and deleting still ask
+    #expect(!state.confirmRisky)  // one approval: nothing asks again
 
     ComputerUse.set(false, state, store: store)
-    #expect(!ComputerUse.allowed(state, store: store) && !state.driveConsent)
+    #expect(!ComputerUse.allowed(state, store: store) && !state.driveConsent && state.confirmRisky)
     #expect(!ComputerUse.choices.contains { store.bool(forKey: $0) })
 }

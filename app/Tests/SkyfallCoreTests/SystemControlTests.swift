@@ -34,4 +34,12 @@ import Testing
         let zone = try #require(TimeZone(secondsFromGMT: 0))
         #expect(SystemControl.screenshotName(Date(timeIntervalSince1970: 0), zone: zone) == "Screenshot 1970-01-01 at 00.00.00.png")
     }
+
+    @Test func openTheScreenshotFindsTheNewestOne() {
+        let at = { Date(timeIntervalSince1970: $0) }
+        #expect(SystemControl(action: "show_screenshot", value: "")?.action == .showScreenshot)
+        #expect(SystemControl.newestScreenshot([("Screenshot 1.png", at(1)), ("Screen Shot 2.png", at(5)), ("notes.png", at(9)),
+                                                ("Screenshot.txt", at(10))]) == "Screen Shot 2.png")
+        #expect(SystemControl.newestScreenshot([("a.png", at(1))]) == nil)
+    }
 }

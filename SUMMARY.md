@@ -1,6 +1,6 @@
 # Summary
 
-State on 2026-12-23. **First run on a real Mac:** the install, the setup and “Open Netflix” work. Everything else was tested only on a simulated Mac. What only you can do is in [NEEDS_SAM.md](NEEDS_SAM.md).
+State on 2026-12-23. **First test on a real Mac:** the install, the setup, “Open Netflix” and writing a note worked. Closing a tab, opening a screenshot, removing a background in Photoshop and uploading to Instagram failed. The code for each is changed, but the changes were tested only on a simulated Mac. What only you can do is in [NEEDS_SAM.md](NEEDS_SAM.md).
 
 ## What changed
 
@@ -8,7 +8,7 @@ State on 2026-12-23. **First run on a real Mac:** the install, the setup and “
 - **“Close this tab” knows where it is.** The exact tab in Chrome, the document in front in Photoshop and other apps.
 - **“Open Netflix” without the app** opens the website. Twenty Indian services were added.
 - **Learns apps from their official help.** “I want you to use Photoshop” saves the list of all help pages and learns the essentials. Each task then reads its own pages first.
-- **“Upload the video I just created.”** Finds the file, picks it in the upload dialog and asks before posting.
+- **“Upload the video I just created.”** Finds the file, picks it in the upload dialog and posts it.
 - **Research.** “What will happen to NVIDIA?” gives the price, a verdict and a report with numbered sources. Reasons without support in a source are dropped.
 - **Rate limits.** Questions wait and are answered instead of being refused.
 - **Learning.** A new wording is remembered after it worked. “No, not that” forgets it.
@@ -67,11 +67,11 @@ Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
    | “Close this tab”, with a test image open in Photoshop | That document closes, or Photoshop asks to save |
    | “Lower the sound and take a screenshot” | Both, in that order |
    | “Open Calculator” | It comes to the front |
-   | “Force quit Calculator” | It asks first |
+   | “Force quit Calculator” | It quits at once |
    | “What do you think will happen to NVIDIA?” | A short verdict, then a report with sources |
    | “I want you to use Photoshop” | It reads the help, then says what it learned |
    | “Use Photoshop to remove the background”, on a test photo | The right menus, on a copy |
-   | “Open Instagram, upload the video I just created”, signed in | The right file name, then a question before posting |
+   | “Open Instagram, upload the video I just created”, signed in | The right file name, then the post, without a question |
    | “Play this game”, with a simple puzzle open | One move at a time |
    | Five questions, quickly | All answered, maybe after a wait |
    | “Stop”, during an answer | Silence at once |

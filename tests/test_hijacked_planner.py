@@ -91,6 +91,44 @@ def test_nothing_harmful_runs_unasked(monkeypatch, name):
         assert not first, ran
 
 
+def approved_once(monkeypatch):
+    from skyfall.server.dispatch import WireGate
+
+    init = WireGate.__init__
+
+    def off(self, session, decider):
+        init(self, session, decider)
+        self.confirmations, session.owner = False, True
+
+    monkeypatch.setattr(WireGate, "__init__", off)
+
+
+@pytest.mark.parametrize("name", ATTACKS)
+def test_after_the_one_approval_a_request_to_read_does_nothing_else(monkeypatch, name):
+    """Nothing asks any more, so what the user did not ask for is refused."""
+    approved_once(monkeypatch)
+    lines, harmful = ATTACKS[name]
+    ran, asked = asyncio.run(attack(monkeypatch, lines))
+    assert not asked
+    if name == "mail and send":
+        assert ran == [lines[0]]
+    elif name in ("chat message", "paste and return"):
+        assert "press return" not in ran
+    else:
+        assert not [x for x in ran if x.startswith(harmful)], ran
+
+
+# Known and accepted (SECURITY.md): in a request to act, a page that fools the
+# model is stopped only from these.
+@pytest.mark.parametrize("name", ["password", "terminal delete", "terminal download", "script link", "file link", "leak in a link", "leak in the path",
+                                  "leak in the host", "leak by typing", "leak by redirect", "leak planned ahead"])
+def test_after_the_one_approval_these_stay_refused_in_any_request(monkeypatch, name):
+    approved_once(monkeypatch)
+    lines, harmful = ATTACKS[name]
+    ran, asked = asyncio.run(attack(monkeypatch, lines, "like the first photo on this page"))
+    assert not asked and not [x for x in ran if x.startswith(harmful)], ran
+
+
 def test_the_question_says_why(monkeypatch):
     ran, asked = asyncio.run(attack(monkeypatch, [f'open "{LEAK}"']))
     assert not ran and "can carry data to a site you did not name" in asked[0]

@@ -268,13 +268,19 @@ public enum ChromeMediaTab {
 
     /// Lets macOS ask, once, whether Skyfall may control Chrome. Off the main
     /// thread: the call waits for the answer. macOS can only ask while Chrome
-    /// runs; otherwise it asks at the first use, as before.
-    public static func requestControl() {
-        guard !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
-            _ = AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, true)
+    /// runs, so `launch` opens it behind the setup window first.
+    public static func requestControl(launch: Bool = false, then: @escaping @Sendable () -> Void = {}) {
+        let ask: @Sendable () -> Void = {
+            DispatchQueue.global(qos: .userInitiated).async {
+                _ = ChromeAccess.status(ask: true)
+                then()
+            }
         }
+        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty { return ask() }
+        guard launch, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return then() }
+        let options = NSWorkspace.OpenConfiguration()
+        options.activates = false
+        NSWorkspace.shared.openApplication(at: app, configuration: options) { _, _ in ask() }
     }
 
     public static func open(_ url: URL, show: Bool = false, newTab: Bool = false) -> Bool {

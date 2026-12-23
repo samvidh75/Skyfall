@@ -264,3 +264,17 @@ import Testing
     #expect(!QuitPreference.allows(action:"quit",names:6,complete:true,store:fresh))
     #expect(!QuitPreference.allows(action:"quit",names:2,complete:false,store:fresh))
 }
+
+@Suite struct ChromeMenuCloseTests {
+    @Test func onlyCloseTabIsPressedNeverCloseWindow() {
+        #expect(ChromeMenuClose.isCloseTab(key: "W", modifiers: 0))
+        #expect(!ChromeMenuClose.isCloseTab(key: "W", modifiers: 1))
+        #expect(!ChromeMenuClose.isCloseTab(key: "Q", modifiers: 0))
+        #expect(!ChromeMenuClose.isCloseTab(key: nil, modifiers: nil))
+    }
+
+    @Test func privateWindowsAreLeftAlone() {
+        #expect(ChromeMenuClose.isPrivate("New Tab - Google Chrome (Incognito)"))
+        #expect(!ChromeMenuClose.isPrivate("What is Incognito mode? - Google Chrome"))
+    }
+}

@@ -4,6 +4,7 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | Computer use, allowed once in setup, is the only approval. Sending, posting, paying, deleting and force quitting no longer ask. | You asked for it twice after the first Mac test. It replaces the two older rows about confirmation and force quit. Passwords stay out, and Settings can turn asking back on. |
 | 2026-12-23 | Skyfall learns apps only from a fixed list of official help sites, not from search results. | Text from any website could carry instructions. Search engines also ignored the filter for official sites. |
 | 2026-12-23 | It saves the whole list of help pages but reads only the pages a task needs. | All of Photoshop’s help does not fit in one model request, and a free key could not pay for it. |
 | 2026-12-23 | Live acts on “print this” without “Skyfall”, but not on “pay my electricity bill”. | People say the second one to each other, and it costs money. |

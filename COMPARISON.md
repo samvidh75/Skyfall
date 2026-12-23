@@ -14,26 +14,26 @@ Written 2026-12-23. **No benchmark here shows that Skyfall beats either one.** N
 | Research with checked citations | Yes; searches work on the live web, the verdict is untried with a real model | Unknown | ChatGPT has mature research tools | **Skydive** |
 | Unknown games | Told how to learn the rules; never measured | Unknown | Faster loop, so likely better | **Skydive** |
 | Local models | Yes | Yes | No | Skyfall, Freefall |
-| Asks before sending or deleting | Yes | Has confirmation controls | Yes, plus a published safety evaluation | **Skydive** (evidence) |
+| Asks before sending or deleting | Only if you turn it on; Computer use is one approval for everything | Has confirmation controls | Yes, plus a published safety evaluation | **Skydive** (evidence) |
 | Tested by many people | No | Thousands of GitHub stars | Launched product | **Both others** |
 | Installs for anyone | Needs signing by you | Homebrew | In the ChatGPT app | **Both others** |
 
 ## Rating
 
-These scores are the author’s judgement, from 0 to 10. They are **not measurements**: Skydive was never run here, and Skyfall never ran by hand on a real Mac. Skyfall’s evidence is its tests; Skydive’s is OpenAI’s own claims and early reviews.
+These scores are the author’s judgement, from 0 to 10. They are **not measurements**: Skydive was never run here, and Skyfall had one short test on a real Mac, on 2026-12-23. In it, closing a tab, a Photoshop edit and an Instagram upload failed. The fixes are not yet tried on a Mac. Skyfall’s evidence is its tests; Skydive’s is OpenAI’s own claims and early reviews.
 
 | Area | Weight | Skyfall | Skydive | Why |
 |---|---:|---:|---:|---|
-| Finishing long tasks on screen | 25 | 4 | 8 | Skyfall works from single pictures. Skydive watches live video |
+| Finishing long tasks on screen | 25 | 2 | 8 | Both long tasks in the first real test failed. Skyfall works from single pictures. Skydive watches live video |
 | Speed of long tasks | 15 | 5 | 9 | OpenAI reports about 2 minutes instead of 11 for its earlier agent. Skyfall can now plan across several screens in one reply (3 model calls became 1 in a [stand-in test](BENCHMARKS.md)), untried with a real model |
-| Proven reliability | 15 | 3 | 7 | Skyfall has no users yet. Skydive is a launched product with early reviews |
-| Short everyday commands | 10 | 8 | 7 | Skyfall needs no model for them, but misses 31% of wordings it has not seen |
-| Safety | 10 | 8 | 8 | Both ask before sending or deleting. OpenAI published results for prohibited actions, but none for prompt injection. Skyfall stops or asks about all 29 of its own [hijack cases](SECURITY.md) |
+| Proven reliability | 15 | 2 | 7 | Several basic requests failed in the first real test. Skydive is a launched product with early reviews |
+| Short everyday commands | 10 | 6 | 7 | Skyfall needs no model for them, but could not close a tab in the real test, and misses 31% of wordings it has not seen |
+| Safety | 10 | 5 | 8 | Skydive asks before sending or deleting. Skyfall does not, once Computer use is allowed: that was a choice. OpenAI published results for prohibited actions, but none for prompt injection. With that choice, Skyfall refuses 11 of its own 29 [hijack cases](SECURITY.md) during a request to act |
 | Price and openness | 10 | 9 | 4 | Free and open source, against a paid plan |
 | Research | 5 | 6 | 9 | Skyfall’s verdicts are untried with a real model |
 | Privacy | 5 | 6 | 6 | Skyfall keeps short commands local, but pictures go to your model provider. OpenAI says it does not store the screen |
 | Easy to install | 5 | 3 | 9 | Skyfall is not signed |
-| **Weighted total** | **100** | **5.5** | **7.5** | |
+| **Weighted total** | **100** | **4.3** | **7.5** | |
 
 Left out because nothing is known about Skydive: Hinglish, learning your wordings, and learning an app from its manual. Skyfall has all three.
 

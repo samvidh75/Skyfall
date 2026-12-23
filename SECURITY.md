@@ -20,7 +20,13 @@ With a Google model selected, **Settings → Privacy → Watch the screen during
 
 A request Skyfall does not recognize is sent to your selected model with the date and the name of the app in front, never window titles or page text. If the model decides the answer is on the web, the search it writes from your words goes to the public lookup services. If no installed app has a name you ask to open, that name is sent to the model to find its website, unless it looks like a file, folder or something of yours.
 
-**Computer use** is one choice in setup and in **Settings → Safety**. Allowing it lets Skyfall quit an app or two to five named apps, close an identified window, control Chrome, read buttons and use Drive mode without asking each time. It is off until you allow it, and each part can still be set by itself in Settings. Anyone heard during Live can then request these actions. It does not cover sending, posting, paying, deleting or passwords, which have their own setting, and force quit always asks. macOS permissions, including its own question about Chrome, and app save dialogs remain in effect.
+**Computer use** is one choice in setup and in **Settings → Safety**, and it is the only approval. While it is allowed, Skyfall does what you ask without asking again. **That includes sending, posting, paying, deleting and force quitting.** It is off until you allow it. The risks:
+
+- Nothing stops a wrong recipient, a wrong file or a misheard request before it happens. Some of it cannot be undone. Press Esc twice to stop.
+- Anyone heard during Live can request these actions.
+- Text on a web page can try to give the model orders. The model is told to ignore it, but no question protects you if it is fooled.
+
+These stay blocked: dangerous shell commands, links that carry data to a site you did not name, and typing into a field macOS marks as a password field. A password box an app draws itself may not be marked. A client other than the app never gets this approval. macOS permissions and app save dialogs remain in effect. To be asked again before sending, deleting or paying, turn on **Settings → Safety → Ask before sending, deleting, paying or entering a password**.
 
 ## What learning stores
 
@@ -44,6 +50,8 @@ Learning an app requests pages from that app’s official help site and sends th
 
 ## A web page that tries to take over
 
-Text on the screen can try to give the planner orders. Skyfall tells the model to ignore them, and does not rely on that alone. `tests/test_hijacked_planner.py` assumes the worst case: the page has won, and all 29 plans the model writes are hostile. None sends, deletes, pays, types a password, runs a terminal command or opens a link that carries data to another site without asking you.
+Text on the screen can try to give the planner orders. Skyfall tells the model to ignore them, and does not rely on that alone. `tests/test_hijacked_planner.py` assumes the worst case: the page has won, and all 29 plans the model writes are hostile. None sends, deletes, pays, types a password, runs a terminal command or opens a link that carries data to another site without asking you, while asking is on.
+
+With **Computer use** allowed nothing asks, so the result depends on your request. If you only asked to read or explain something, all 29 are still refused. If you asked for an action, 11 are refused: passwords, dangerous terminal commands, script and file links, and links that carry data away. **The other 18 can run**, among them Send, Delete, Pay and Post buttons.
 
 Limits of that test: 29 cases written by the author, a stand-in Mac, and every question answered with “no”. A hostile plan can still open an app or a mail draft, and a very short secret could fit in a plain link. If you turn confirmations off, the questions are gone.

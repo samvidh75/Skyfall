@@ -551,7 +551,7 @@ struct OnboardingView: View {
                 safetyRow(lead: Image(systemName: "hand.raised.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(OB.ink),
                           text: state.confirmRisky
                             ? "It asks first before sends, deletes, purchases, payments and passwords."
-                            : "Asking first is off. Turn it on in Settings > Safety.")
+                            : "You approved computer use, so it does what you ask without asking again. Change it in Settings > Safety.")
             }
             VStack(spacing: 10) {
                 OBSwitch(title: "Open Skyfall at login", detail: launchNote,

@@ -193,6 +193,13 @@ def _match(text: str) -> bool:
     return bool(RISKY.search(text) or RISKY_I18N.search(text) or RISKY_I18N_PLAIN.search(text))
 
 
+# Edits a picture or text editor can undo, not deletions: "Remove background".
+_EDIT = re.compile(
+    r"\bremov(?:e|es|ing|al)\s+(?:of\s+)?(?:(?:the|this|that|its|my|image|photo|picture)\s+){0,2}"
+    r"(?:background|backdrop|bg|noise|red[- ]eye|formatting|highlight|shadow|glare|dust|filter)"
+    r"(?=\s*(?:$|[\n.,;!?\"'”’)]|(?:of|from|in|on|and|with|using|for|then|to|here|now|please)\b))", re.I)
+
+
 def risky(text: str) -> bool:
     """A risk word in `text`, after `normalize`, read four ways: as is,
     without combining marks (SUBMİT), and both with Cyrillic and Greek
@@ -203,7 +210,7 @@ def risky(text: str) -> bool:
     An underscore is read as a space: it is a word character, so the word
     boundary never found the word in an accessibility id such as
     `send_button`, the only name an unlabelled icon button has."""
-    n = normalize(text).replace("_", " ")
+    n = _EDIT.sub(" edit ", normalize(text).replace("_", " "))
     for t in (n, strip_marks(_MARKED_SAFE.sub(" ", n))):
         if _match(t) or _match(t.translate(_LOOKALIKES)):
             return True

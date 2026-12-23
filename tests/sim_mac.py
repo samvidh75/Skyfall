@@ -30,7 +30,7 @@ from skyfall.safety import acting
 from skyfall.server import Hub
 from skyfall.server.session import HEADER, Session
 
-BUNDLES = {CHROME: "com.google.Chrome", SAFARI: "com.apple.Safari", SHOP: "com.adobe.Photoshop"}
+BUNDLES = {CHROME: "com.google.Chrome", SAFARI: "com.apple.Safari", SHOP: "com.adobe.Photoshop", "Notes": "com.apple.Notes"}
 INSTALLED = {"calculator": "Calculator", "spotify": "Spotify", "safari": SAFARI, "google chrome": CHROME, "chrome": CHROME,
              "notes": "Notes", "finder": "Finder", "adobe photoshop 2026": SHOP, "calendar": "Calendar"}
 SPEECH = b"\x00\x10" * 480 * 15 + bytes(960 * 32)
@@ -56,6 +56,7 @@ class Desktop:
         self.minimized, self.hidden, self.full = set(), set(), set()
         self.volume, self.muted, self.playing = 50, False, True
         self.scroll, self.history, self.reloads, self.shots = 1000, 5, 0, 0
+        self.shown = 0
         self.urls: list[str] = []
         self.videos: list[str] = []
         self.keys: list[str] = []
@@ -164,6 +165,10 @@ class Desktop:
             self.volume = int(value)
         elif action == "screenshot":
             self.shots += 1
+        elif action == "show_screenshot":
+            if not self.shots:
+                return False
+            self.shown = self.shots
         elif action in ("pause", "resume"):  # one key on a keyboard: it toggles
             self.playing = not self.playing
         else:
@@ -221,6 +226,7 @@ class Mac:
         self.seq = 0
         self.changed_at = 0.0
         self.ack_s = 0.0
+        self.asked_ok: list[str] = []  # approvals the user was shown
 
     async def send(self, kind, **data):
         await self.ws.send(json.dumps({"type": kind, "data": data}))
@@ -253,6 +259,7 @@ class Mac:
                 self.desktop.videos.append(d["title"])
                 await self.send("video.result", id=d["id"], result="playing")
             elif kind == "confirm.request":
+                self.asked_ok.append(d["summary"])
                 await self.send("confirm.reply", confirm_id=d["confirm_id"], approved=True)
             elif kind in ("apps.close", "desktop.navigate", "system.control"):
                 ok = self.desktop.native(kind, d)

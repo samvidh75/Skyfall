@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Fixed after the first test on a real Mac:
+
+- **Computer use is the only approval.** Once allowed in setup, no step asks again, sending, posting, paying and deleting included. Before, words such as “buy” in a request made every step ask. Passwords are never typed. [What this risks](SECURITY.md).
+- “Close this tab” no longer needs Chrome’s Automation permission: without it, Skyfall presses Chrome’s own Close Tab.
+- A screenshot plays the shutter sound and shows a preview in the corner. “Open the screenshot” opens it.
+- Setup triggers the macOS questions about Chrome and your folders, so they do not interrupt a task.
+- “Edvidia” is understood as NVIDIA. A misheard name is looked up again under the name it sounds like.
+- “I can’t see your screen” is no longer an answer: the request goes to the planner, which gets a picture of the screen.
+- An edit such as “remove the background” is compared with the picture before. If no change is visible, Skyfall says so instead of “done”.
+- “Continue” resumes the last task. “Yes” answers Skyfall’s own question about an older file.
+- Updating with `scripts/install_mac.sh` keeps the macOS permissions when the signature is the same.
+
+Earlier:
+
 - Everyday commands are understood in many more wordings, in Hinglish and when misheard, without a model call. A new wording is learned after it worked.
 - Several everyday commands in one breath run in order: “Lower the sound and close the tab.”
 - New spoken controls: volume, mute, pause, next song, brightness, minimize, hide, full screen, screenshot, lock screen, show desktop, force quit.

@@ -233,6 +233,7 @@ public final class ClientSession {
         speakLive = config.speakLive
         self.overlay = overlay
         executor = Executor(mode: config.mode, targetApp: config.targetApp, clock: clock)
+        executor.refusesPasswords = !config.confirmations
         executor.restrictClicksToTarget = config.captureMode.restrictsClicks(targetApp: config.targetApp)
         simulation.targetApp = config.targetApp  // element commands check the target even in dry-run
         executor.actsOnFrontElements = config.listsFrontElements
@@ -1035,6 +1036,57 @@ public final class ClientSession {
         send(EventType.nativeResult, ["id": JSONValue.string(id), "ok": .bool(verified)])
     }
 
+    /// Chrome's tabs can only be named once macOS lets Skyfall ask Chrome.
+    /// The first time, macOS shows its question and the request goes on after it.
+    private func withChrome(needed: Bool = true, _ work: @escaping () -> Void) {
+        guard needed, ChromeAccess.undecided else { work(); return }
+        Task { @MainActor [weak self] in
+            _ = await ChromeAccess.ensure()
+            guard let self, self.config.ownerToken != nil, self.brainVerified, self.config.mode == .background,
+                  self.config.targetApp == nil, !self.stopped else { return }
+            work()
+        }
+    }
+
+    private func closeApps(names: String, action: String, receipt: String?) {
+        guard let overlay, overlay.model.confirm == nil else {
+            nativeResult(receipt, false); say("Finish the current confirmation first."); return
+        }
+        let request = AppClose(names: names.components(separatedBy: "\n"), action: action)
+        guard request.available else { nativeResult(receipt, false); say(request.failure); return }
+        let count = names.components(separatedBy: "\n").count
+        let directQuit = QuitPreference.allows(action:action, names:count,
+            complete:request.targets.count == count && request.failure.isEmpty)
+        if action == "namedTab" || action == "focusTab" || request.closesVisibleTab || directQuit || !config.confirmations {
+            Task { @MainActor [weak self] in
+                guard let self, self.config.ownerToken != nil, self.brainVerified,
+                      self.config.mode == .background, self.config.targetApp == nil,
+                      !self.stopped else { return }
+                guard self.pendingClose == nil else {
+                    self.nativeResult(receipt, false)
+                    self.say("Finish the previous close request first.")
+                    return
+                }
+                var verified = false
+                if directQuit && self.config.confirmations && (!QuitPreference.allows(action:action, names:count, complete:true)
+                    || (["frontApp", "frontItem", "frontWindow"].contains(action) && request.targets.first?.isActive != true)) {
+                    self.nativeResult(receipt, false)
+                    self.say("The active app or quit permission changed. I left it open.")
+                    return
+                }
+                let outcome = await request.perform { verified = true }
+                self.nativeResult(receipt, verified)
+                // The selected tab is the feedback. A long-lived success
+                // banner could refer to an earlier tab after another switch.
+                if !self.stopped && !(verified && action == "focusTab") { self.say(outcome) }
+            }
+            return
+        }
+        let id = UUID().uuidString
+        pendingClose = (id, request, receipt)
+        overlay.model.requestConfirm(id: id, summary: request.summary, countdown: confirmCountdown)
+    }
+
     func handle(_ env: Envelope) {
         // Before the brain is verified only session.created counts: no
         // command, AX query or confirmation from it runs.
@@ -1044,42 +1096,9 @@ public final class ClientSession {
             guard config.ownerToken != nil, brainVerified, config.mode == .background,
                   config.targetApp == nil, !stopped, let data = try? env.payload([String:String].self),
                   let names = data["names"], let action = data["action"] else { return }
-            guard let overlay, overlay.model.confirm == nil else {
-                nativeResult(data["id"], false); say("Finish the current confirmation first."); return
+            withChrome(needed: ["namedTab", "focusTab", "tab"].contains(action)) { [weak self] in
+                self?.closeApps(names: names, action: action, receipt: data["id"])
             }
-            let request = AppClose(names: names.components(separatedBy: "\n"), action: action)
-            guard request.available else { nativeResult(data["id"], false); say(request.failure); return }
-            let count = names.components(separatedBy: "\n").count
-            let directQuit = QuitPreference.allows(action:action, names:count,
-                complete:request.targets.count == count && request.failure.isEmpty)
-            if action == "namedTab" || action == "focusTab" || request.closesVisibleTab || directQuit {
-                Task { @MainActor [weak self] in
-                    guard let self, self.config.ownerToken != nil, self.brainVerified,
-                          self.config.mode == .background, self.config.targetApp == nil,
-                          !self.stopped else { return }
-                    guard self.pendingClose == nil else {
-                        self.nativeResult(data["id"], false)
-                        self.say("Finish the previous close request first.")
-                        return
-                    }
-                    var verified = false
-                    if directQuit && (!QuitPreference.allows(action:action, names:count, complete:true)
-                        || (["frontApp", "frontItem", "frontWindow"].contains(action) && request.targets.first?.isActive != true)) {
-                        self.nativeResult(data["id"], false)
-                        self.say("The active app or quit permission changed. I left it open.")
-                        return
-                    }
-                    let outcome = await request.perform { verified = true }
-                    self.nativeResult(data["id"], verified)
-                    // The selected tab is the feedback. A long-lived success
-                    // banner could refer to an earlier tab after another switch.
-                    if !self.stopped && !(verified && action == "focusTab") { self.say(outcome) }
-                }
-                return
-            }
-            let id = UUID().uuidString
-            pendingClose = (id, request, data["id"])
-            overlay.model.requestConfirm(id: id, summary: request.summary, countdown: confirmCountdown)
         case EventType.systemControl:
             guard config.ownerToken != nil, brainVerified, config.mode == .background,
                   config.targetApp == nil, !stopped, let data = try? env.payload([String:String].self) else { return }
@@ -1106,7 +1125,7 @@ public final class ClientSession {
                   let value = data["value"], value.count <= 80 else { return }
             switch data["destination"] {
             case "history": searchHistory?(value)
-            case "tab": say(ChromeMediaTab.selectTab(value))
+            case "tab": withChrome { [weak self] in self?.say(ChromeMediaTab.selectTab(value)) }
             default: return
             }
         case EventType.browserInspect:
@@ -1114,6 +1133,10 @@ public final class ClientSession {
                   !stopped, let data = try? env.payload([String:String].self), let action=data["action"],
                   let field=Int(data["field"] ?? "0") else { return }
             if action == "tabs" {
+                if ChromeAccess.undecided {
+                    withChrome { [weak self] in if !ChromeAccess.undecided { self?.handle(env) } }
+                    return
+                }
                 guard let tabs = NamedChromeTab.read() else { events.say("I couldn’t read Chrome’s tabs."); return }
                 let titles = tabs.filter { !$0.host.isEmpty && ($0.url.hasPrefix("https://") || $0.url.hasPrefix("http://")) }
                 let line = titles.prefix(10).map { String($0.title.prefix(48)) }.joined(separator:" • ")

@@ -200,6 +200,9 @@ _CONTROLS = [(re.compile("^(?:" + rx + ")$"), out, action) for rx, out, action i
     (rf"(?:(?:go|enter|make {_WIN}|put {_WIN} in|take {_WIN}|open {_WIN} in|turn on|switch to|expand to|view|show {_WIN} in|use)(?: into)? )?full ?-?screen(?: {_WIN})?(?: mode)?", "full screen", "full_screen"),
     (r"(?:exit|leave|get out of|close|turn off|end) (?:the )?full ?-?screen(?: mode)?", "exit full screen", "exit_full_screen"),
     (r"(?:(?:take|grab|snap|get|capture|save|make) (?:me )?(?:a |the |another )?)?screen ?-?shot(?: (?:this|it|the screen|my screen|of (?:this|the screen|my screen)))?|(?:capture|snap) (?:the |my |this )?screen|screen capture|take a (?:picture|photo|pic) of (?:the|my|this) screen", "take a screenshot", "screenshot"),
+    (r"(?:open|show|display|view|see|pull up|bring up|let me see|let['’]?s see|where(?: is|['’]?s))(?: me)? (?:the |my |that |this )?(?:last |latest |new |newest |recent )?screen ?-?shot"
+     r"(?: (?:(?:that |which )?(?:you|i)(?: have|['’]?ve)? (?:just )?(?:took|taken|captured|saved|made)|you just took|from (?:the |my )?desktop|again))?|screen ?shot (?:kholo|dikhao|khol do|dikha do)",
+     "open the screenshot", "show_screenshot"),
     (r"(?:increase|raise|turn up) (?:the )?(?:screen )?brightness|(?:screen )?brightness up|turn (?:the )?brightness up|(?:make (?:the screen|it) )?brighter", "brightness up", "brightness_up"),
     (r"(?:decrease|lower|reduce|turn down|dim) (?:the )?(?:screen )?brightness|(?:screen )?brightness down|turn (?:the )?brightness down|(?:make (?:the screen|it) )?dimmer|dim (?:the|my) screen", "brightness down", "brightness_down"),
     (r"lock (?:the |my )?(?:screen|mac|computer|laptop)", "lock the screen", "lock_screen"),

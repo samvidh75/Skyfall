@@ -39,11 +39,11 @@ Closing and switching tabs, opening and quitting apps, scrolling, sound, windows
 | “Pause”, “next song” | Presses the media key. Pause and play are the same key, so “pause” can start music when nothing plays |
 | “Minimize this”, “full screen”, “hide Spotify” | Changes the window |
 | “Take a screenshot” | Saves it where your screenshots go. It is not sent anywhere |
-| “Force quit Spotify” | Always asks first, because unsaved work is lost |
+| “Force quit Spotify” | Quits at once when Computer use is allowed. Unsaved work is lost |
 
 Two to four of these in one breath run in order: “Lower the sound and close the tab”. If one fails, the rest is not done.
 
-Deleting is never treated as closing: “Delete this file” goes to the planner, which asks first.
+Deleting is never treated as closing: “Delete this file” goes to the planner. It asks first only when Computer use is not allowed.
 
 If a wording is new, the model works out which command you mean. With Memory and Learning on, Skyfall remembers it once it worked, and the next time needs no model. Closing something has to work twice. Say “No, not that” right after a wrong action to forget the wording. “Reset learning” forgets all of them.
 
@@ -57,9 +57,9 @@ If a wording is new, the model works out which command you mean. With Memory and
 
 ## Files you just made
 
-“Open Instagram and upload the video I just created” finds the newest video in Desktop, Downloads, Movies, Pictures or Documents and says its name. It works the same with “my latest screenshot”, “the PDF I just downloaded” or “the video called beach day”. If the newest one is more than two days old, Skyfall asks you to say its name.
+“Open Instagram and upload the video I just created” finds the newest video in Desktop, Downloads, Movies, Pictures or Documents and says its name. It works the same with “my latest screenshot”, “the PDF I just downloaded” or “the video called beach day”. If the newest one is more than two days old, Skyfall names it and asks whether to use it. Say “yes” or another name.
 
-Sign in to the website yourself first. Skyfall asks before the button that posts or sends. The file’s name and folder go to your model provider. Videos inside the Photos app are not found; export them first.
+Sign in to the website yourself first. With Computer use allowed, Skyfall also presses the button that posts or sends. Otherwise it asks first. The file’s name and folder go to your model provider. Videos inside the Photos app are not found; export them first.
 
 ## Research
 

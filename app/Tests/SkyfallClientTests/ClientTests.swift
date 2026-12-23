@@ -1134,6 +1134,14 @@ import Testing
         #expect(value == "486")
     }
 
+    @Test func passwordRefusalIsOffUnlessApprovalsAreOff() {
+        let ex = Executor(mode: .background, poster: RecordingPoster())
+        #expect(!ex.refusesPasswords)
+        ex.refusesPasswords = true
+        #expect(!ex.refusesPassword(.type(text: "hello"), pid: nil))
+        #expect(!ex.refusesPassword(.wait(ms: 1), pid: 1))
+    }
+
     @Test func axTypeAcceptsNBSPNormalizationAndSecureFieldsWithoutFallback() {
         let ex = Executor(mode: .background, poster: RecordingPoster())
         ex.axTypeSettleTimeout = 0.03

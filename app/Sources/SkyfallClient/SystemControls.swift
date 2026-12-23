@@ -22,6 +22,7 @@ import SkyfallCore
             guard app.hide() else { return failed("I couldn’t hide " + name(app) + ".") }
             return Outcome(done: true, say: "")
         case .screenshot: return await screenshot()
+        case .showScreenshot: return showScreenshot()
         case .lockScreen: return lock()
         case .showNextOpen: return failed("")  // ClientSession: the executor does it
         case .showDesktop, .missionControl:
@@ -133,21 +134,27 @@ import SkyfallCore
 
     // MARK: Screenshot
 
-    /// Saved where the user's own screenshots go. The picture is never sent.
-    private static func screenshot() async -> Outcome {
+    private static var lastScreenshot: URL?
+
+    /// Where the user's own screenshots go.
+    private static func screenshotFolder() -> URL {
         let files = FileManager.default
         let chosen = UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location").map { ($0 as NSString).expandingTildeInPath }
         var isFolder: ObjCBool = false
-        let folder: URL
         if let chosen, files.fileExists(atPath: chosen, isDirectory: &isFolder), isFolder.boolValue {
-            folder = URL(fileURLWithPath: chosen, isDirectory: true)
-        } else {
-            folder = files.homeDirectoryForCurrentUser.appendingPathComponent("Desktop", isDirectory: true)
+            return URL(fileURLWithPath: chosen, isDirectory: true)
         }
+        return files.homeDirectoryForCurrentUser.appendingPathComponent("Desktop", isDirectory: true)
+    }
+
+    /// Saved like the user's own, with the same shutter sound and a preview in
+    /// the corner. The picture is never sent.
+    private static func screenshot() async -> Outcome {
+        let folder = screenshotFolder()
         let file = folder.appendingPathComponent(SystemControl.screenshotName(Date()))
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        task.arguments = ["-x", file.path]
+        task.arguments = [file.path]
         let ended: Bool = await withCheckedContinuation { done in
             task.terminationHandler = { done.resume(returning: $0.terminationStatus == 0) }
             do { try task.run() } catch {
@@ -155,9 +162,86 @@ import SkyfallCore
                 done.resume(returning: false)
             }
         }
-        guard ended, files.fileExists(atPath: file.path) else {
+        guard ended, FileManager.default.fileExists(atPath: file.path) else {
             return failed("I couldn’t save a screenshot. Check Skyfall’s Screen Recording permission.")
         }
-        return Outcome(done: true, say: "Screenshot saved in " + folder.lastPathComponent + ".")
+        lastScreenshot = file
+        ScreenshotPreview.show(file)
+        return Outcome(done: true, say: "Screenshot saved in " + folder.lastPathComponent + ". Say “open the screenshot” to see it.")
+    }
+
+    /// "Open the screenshot": the one just taken, else the newest.
+    private static func showScreenshot() -> Outcome {
+        let files = FileManager.default
+        var file = lastScreenshot.flatMap { files.fileExists(atPath: $0.path) ? $0 : nil }
+        if file == nil {
+            let folder = screenshotFolder()
+            guard let all = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else {
+                return failed("macOS doesn’t let me read " + folder.lastPathComponent + ". Allow it in System Settings → Privacy & Security → Files & Folders.")
+            }
+            let dated = all.map { (name: $0.lastPathComponent,
+                                   date: (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) }
+            file = SystemControl.newestScreenshot(dated).map { folder.appendingPathComponent($0) }
+        }
+        guard let file else { return failed("I couldn’t find a screenshot. Say “take a screenshot” first.") }
+        guard NSWorkspace.shared.open(file) else { return failed("I couldn’t open " + file.lastPathComponent + ".") }
+        return Outcome(done: true, say: "Opened your screenshot.")
+    }
+}
+
+/// The small picture in the corner after a screenshot, like the one from
+/// macOS. A click opens the file; it goes away by itself.
+@MainActor enum ScreenshotPreview {
+    private static var panel: NSPanel?
+
+    private final class Picture: NSImageView {
+        var file: URL?
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            if let file { NSWorkspace.shared.open(file) }
+            ScreenshotPreview.close()
+        }
+    }
+
+    static func show(_ file: URL) {
+        close()
+        guard let image = NSImage(contentsOf: file), image.size.width > 0, let screen = NSScreen.main else { return }
+        let width: CGFloat = 200
+        let size = NSSize(width: width, height: min(220, width * image.size.height / image.size.width))
+        let area = screen.visibleFrame
+        let end = NSRect(x: area.maxX - size.width - 20, y: area.minY + 20, width: size.width, height: size.height)
+        let made = NSPanel(contentRect: end.offsetBy(dx: size.width + 40, dy: 0), styleMask: [.borderless, .nonactivatingPanel],
+                           backing: .buffered, defer: false)
+        made.level = .statusBar
+        made.isReleasedWhenClosed = false
+        made.hidesOnDeactivate = false
+        made.hasShadow = true
+        made.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let picture = Picture(frame: NSRect(origin: .zero, size: size))
+        picture.file = file
+        picture.image = image
+        picture.imageScaling = .scaleProportionallyUpOrDown
+        picture.wantsLayer = true
+        picture.layer?.cornerRadius = 8
+        picture.layer?.masksToBounds = true
+        picture.layer?.borderWidth = 2
+        picture.layer?.borderColor = NSColor.white.cgColor
+        picture.setAccessibilityLabel("Screenshot saved. Click to open it.")
+        made.contentView = picture
+        panel = made
+        made.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { step in
+            step.duration = 0.3
+            made.animator().setFrame(end, display: true)
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(5))
+            if panel === made { close() }
+        }
+    }
+
+    static func close() {
+        panel?.orderOut(nil)
+        panel = nil
     }
 }

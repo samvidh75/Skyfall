@@ -36,6 +36,12 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Skyfall finds and saves the files you ask for, such as a screenshot or a video to upload.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Skyfall finds and saves the files you ask for, such as a screenshot or a video to upload.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Skyfall finds and saves the files you ask for, such as a screenshot or a video to upload.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Skyfall records your spoken request while you hold Control + Option + K.</string>
 	<key>NSPrincipalClass</key>

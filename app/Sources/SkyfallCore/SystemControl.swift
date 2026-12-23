@@ -8,7 +8,7 @@ public struct SystemControl: Equatable, Sendable {
         case volumeUp = "volume_up", volumeDown = "volume_down", volumeSet = "volume_set", mute, unmute
         case pause, resume, nextTrack = "next_track", previousTrack = "previous_track"
         case minimize, hide, fullScreen = "full_screen", exitFullScreen = "exit_full_screen"
-        case screenshot, brightnessUp = "brightness_up", brightnessDown = "brightness_down"
+        case screenshot, showScreenshot = "show_screenshot", brightnessUp = "brightness_up", brightnessDown = "brightness_down"
         case lockScreen = "lock_screen", showDesktop = "show_desktop", missionControl = "mission_control"
         /// The user asked for the next `open` in words: bring it to the front,
         /// although Background mode otherwise opens behind their work.
@@ -72,6 +72,15 @@ public struct SystemControl: Equatable, Sendable {
         if let volume { line += " output volume \(min(100, max(0, volume)))" }
         if let muted { line += muted ? " with output muted" : " without output muted" }
         return line
+    }
+
+    /// The newest of `names` that is a screenshot: ones from macOS or Skyfall.
+    public static func newestScreenshot(_ files: [(name: String, date: Date)]) -> String? {
+        files.filter { file in
+            let low = file.name.lowercased()
+            return ["png", "jpg", "jpeg", "heic"].contains((low as NSString).pathExtension)
+                && (low.hasPrefix("screenshot") || low.hasPrefix("screen shot"))
+        }.max { $0.date < $1.date }?.name
     }
 
     /// A screenshot's name, like the one macOS gives.

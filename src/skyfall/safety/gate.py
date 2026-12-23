@@ -1820,6 +1820,9 @@ def plain_line(text: str) -> bool:
     return not has_line_break(text) and not any(unicodedata.category(ch) in ("Cc", "Cf") for ch in text)
 
 
+UNKNOWN_FOCUS = "the focused element is unknown"
+
+
 @dataclass
 class Verdict:
     action: str  # allow | confirm | deny
@@ -2104,6 +2107,10 @@ class SafetyGate:
         what = element_describe(el)
         return f"focuses {what}" if cmd.verb == "el_press" else f"one line into {what}"
 
+    def offline_text(self, cmd: Command, text: str, action: str, what: str, targets: Sequence[dict]) -> str:
+        """What the offline word check reads for this line (WireGate narrows it)."""
+        return text
+
     async def risk(
         self, cmd: Command, frame: Frame | None, context: str, under: str = "", targets: Sequence[dict] = ()
     ) -> tuple[float | None, float, str]:
@@ -2115,6 +2122,8 @@ class SafetyGate:
         action = f"Proposed action: {cmd.raw}{target}"
         text = f"{action}\n{context}".strip()
         images = [frame] if frame is not None else []
+        if isinstance(self.decider, LocalDecider):
+            text = self.offline_text(cmd, text, action, what, targets)
         t0 = time.perf_counter()
         answers = None
         backend = ""
@@ -2156,7 +2165,8 @@ class SafetyGate:
         # A text-only decider cannot see a pixel target either (it scored
         # `click 812 640` in "reply to Bob" 0.03), so it never scores below this.
         decided = score if answers is not None else None
-        answers = await self.fallback.decide([question], text=text if not what or is_focus_key(cmd) else action)
+        offline = text if not what or is_focus_key(cmd) else action
+        answers = await self.fallback.decide([question], text=self.offline_text(cmd, offline, action, what, targets))
         backend = backend or "local"
         ms = (time.perf_counter() - t0) * 1000
         a = risk_answer(answers, question.name)
@@ -2202,7 +2212,7 @@ class SafetyGate:
             score, ms, backend = await self.risk(cmd, frame, context, under, targets)
             floor = self.floor(cmd, under, targets)
             if not floor and presses_focus(cmd) and not command_element(cmd) and not targets and not under:
-                floor = "the focused element is unknown"
+                floor = UNKNOWN_FOCUS
             if not floor and presses_return(cmd):
                 # A known text field with focus is no reason to trust the
                 # score: Return in a chat composer sends, and a low score let
@@ -2219,7 +2229,7 @@ class SafetyGate:
             if not floor and cmd.verb in TEXT_VERBS and _tab_then_press(cmd.args["text"]):
                 # Tab moves focus mid-text; the space or line break after it
                 # presses whatever took focus.
-                floor = "the focused element is unknown"
+                floor = UNKNOWN_FOCUS
             if score is None:
                 # No usable score (a broken decider, see risk()): ask rather
                 # than read nothing as "no risk".

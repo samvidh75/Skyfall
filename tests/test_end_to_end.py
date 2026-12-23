@@ -302,7 +302,7 @@ def test_done_without_doing_anything_is_not_believed(monkeypatch):
     asyncio.run(run())
 
 
-def look_again(monkeypatch, *plans, looks):
+def look_again(monkeypatch, *plans, looks, request="Rename the newest file on my desktop to report"):
     """A two-turn task; the model's answers to "is it finished?" are `looks`."""
 
     async def run():
@@ -319,7 +319,7 @@ def look_again(monkeypatch, *plans, looks):
                 return next(replies)
 
             me.google.plan = plan
-            at = await me.say("Rename the newest file on my desktop to report")
+            at = await me.say(request)
             clicks = 0
             while not (ended := [d for k, d in me.events[at:] if k == "task.updated" and d["state"] in ("done", "failed", "stopped")]):
                 if (now := sum(line.startswith("click") for line in me.lines(at))) > clicks:
@@ -350,3 +350,25 @@ def test_a_result_missing_twice_is_not_called_done(monkeypatch):
 def test_only_a_clear_no_sends_a_task_back(monkeypatch, verdict):
     task, seen, _ = look_again(monkeypatch, *TWO_TURNS, looks=[verdict])
     assert task["state"] == "done" and len(seen) == 1
+
+
+EDIT = "Remove the background of the product"
+
+
+def test_a_picture_edit_is_compared_with_how_it_looked_before(monkeypatch):
+    """The first Mac test: "Removed the background" over an unchanged picture."""
+    task, seen, prompts = look_again(monkeypatch, 'click 10 10\ndone "Removed the background."', 'click 20 20\ndone "Removed the background."',
+                                     looks=["MISSING: the picture looks the same", "MISSING: the picture looks the same"], request=EDIT)
+    assert task["state"] != "done" and [len(x) for x in seen] == [2, 2]  # before and after, although the first run was one turn
+    assert any("Compare the picture being edited" in p for p in prompts)
+
+
+def test_a_picture_edit_nobody_could_see_is_not_called_done(monkeypatch):
+    task, _, _ = look_again(monkeypatch, 'click 10 10\ndone "Removed the background."', 'click 20 20\ndone "Removed the background."',
+                            looks=["UNSURE", "UNSURE"], request=EDIT)
+    assert task["state"] != "done"
+
+
+def test_a_picture_edit_that_shows_is_done(monkeypatch):
+    task, _, _ = look_again(monkeypatch, 'click 10 10\ndone "Removed the background."', looks=["DONE"], request=EDIT)
+    assert task["state"] == "done"

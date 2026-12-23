@@ -21,7 +21,10 @@ from ..elements import _clean_text
 from ..open_links import carries_data
 from ..platforms import resolve_platform
 from ..act.keys import normalize_key
-from ..safety.gate import MODIFIER_KEYS, SafetyGate, Verdict, _unside
+from ..safety import ordinary
+from ..safety.gate import (
+    DOCUMENT_APPS, MODIFIER_KEYS, TEXT_INPUT_ROLES, UNKNOWN_FOCUS, SafetyGate, Verdict, _unside, command_element, plain_line,
+)
 from ..tasks.routines import Recording
 
 
@@ -134,6 +137,7 @@ def planner_feedback(text: str) -> str:
     return text
 
 
+ONLY_READS = "you asked only to read or explain, and this step does more"
 LINK_DATA = "this link can carry data to a site you did not name"
 
 
@@ -151,7 +155,7 @@ class WireGate(SafetyGate):
             # risk_check = "off" only applies to dry runs. In background and
             # drive mode, sends, deletes, purchases, payments and credentials
             # are always risk-checked, whatever the config file says; they ask
-            # first unless the user turned confirmations off in the app.
+            # first unless the user allowed computer use (confirmations off).
             mode=cfg.risk_check if not live else "mutating",
             confirmations=getattr(session, "confirmations", True),
             platform=getattr(session, "platform", None),
@@ -163,12 +167,59 @@ class WireGate(SafetyGate):
         # The request a model plans for (Session.start). None: the lines come
         # from the user's own words, so a link in them is the user's.
         self.planned_for: str | None = None
+        # Keys go to the note or document app the last `open` line opened,
+        # in front or (Background) behind the user's window.
+        self.opened_document = False
 
     async def assess(self, cmd, *args, **kwargs):
         v = await super().assess(cmd, *args, **kwargs)
         if (v.action == "allow" and self.planned_for is not None and cmd.verb in ("open", "type", "el_type")
                 and carries_data(cmd.args["text"], self.planned_for)):
             return Verdict("confirm", LINK_DATA, v.risk, v.decision_ms, v.backend)
+        return v
+
+    def offline_text(self, cmd, text, action, what, targets):
+        """The user allowed ordinary computer use once, at setup. The words of
+        the request only make a step ask when that step could carry them out."""
+        if ordinary.opens_app(cmd) or ordinary.starts_or_formats(cmd):
+            return action  # opening an app or a new note sends nothing
+        if cmd.verb in ("type", "el_type") and plain_line(cmd.args["text"]):
+            # What is written is text; Return or a button would send it.
+            els = self._elements(cmd, targets)
+            if els and all(el.get("role") in TEXT_INPUT_ROLES for el in els):
+                return f"type into {what}"
+            text = ordinary.typed_removed(text)
+        return ordinary.without_dictation(text) if text != action else text
+
+    def writes_in_document(self, cmd, v) -> bool:
+        """One line typed in a note or document app in front. After a new note
+        opens, no field is named yet, but its text is where keys go."""
+        return (v.action == "confirm" and v.reason == UNKNOWN_FOCUS and cmd.verb == "type" and self.platform == "macos"
+                and plain_line(cmd.args["text"])
+                and (self.opened_document or str(self.s.state.get("frontmost_bundle") or "").lower() in DOCUMENT_APPS)
+                and not self.held_keys() and not self.mouse_held())
+
+    def ordered_verdict(self, cmd, v):
+        """After the one approval at setup nothing asks. What the user never
+        asked for is refused instead: a planned link that carries data to a
+        site they did not name, and every deny rule."""
+        s = self.s
+        if self.confirmations or not getattr(s, "owner", False) or self.platform != "macos":
+            return super().ordered_verdict(cmd, v)
+        field = command_element(cmd) or (s.state.get("ax_focus") if cmd.verb == "type" else None)
+        if cmd.verb in ("type", "el_type") and isinstance(field, dict) and field.get("role") == "AXSecureTextField":
+            return Verdict("deny", "types into a password field", v.risk, v.decision_ms, v.backend)
+        if v.action == "confirm" and v.reason == LINK_DATA:
+            v = Verdict("deny", LINK_DATA, v.risk, v.decision_ms, v.backend)
+        self.confirmations = True  # name what would have asked, then decide
+        try:
+            v = super().ordered_verdict(cmd, v)
+        finally:
+            self.confirmations = False
+        if v.action == "confirm":
+            if self.planned_for is not None and ordinary.only_reads(self.planned_for):
+                return Verdict("deny", ONLY_READS, v.risk, v.decision_ms, v.backend)
+            return Verdict("allow", v.reason + " (confirmations off)", v.risk, v.decision_ms, v.backend)
         return v
 
     def reported_held(self) -> set[str]:
@@ -221,6 +272,10 @@ class WireGate(SafetyGate):
         return approved is True
 
     async def finalize(self, cmd, v):
+        if self.writes_in_document(cmd, v):
+            v = Verdict("allow", "text in a document", v.risk, v.decision_ms, v.backend)
+        self.opened_document = (ordinary.opens_document(cmd) or
+                                self.opened_document and (cmd.verb in ("type", "say", "wait", "note") or ordinary.starts_or_formats(cmd)))
         v = self.ordered_verdict(cmd, v)
         s = self.s
         await s.emit(
@@ -411,6 +466,8 @@ RECOVERY_HINTS = {
     "website or online service, open its https address instead. Otherwise do the job in an app that is already open.",
     "off_target_app": "this session is limited to one app, so another app or a folder cannot be opened. Do the "
     "task inside the shared app, or tell the user with say what you need them to share.",
+    "password_field": "that is a password field, and Skyfall never types into one. Ask the user with say to type it "
+    "themselves, then stop.",
     "element_disabled": "that element is disabled right now. Look at the screenshot for what must happen first.",
     "off_target_element": "that element is not in the app you are working in, or another window covers it. "
     "Use the elements listed this turn.",
@@ -420,7 +477,7 @@ RECOVERY_HINTS = {
 }
 # The client looks the name or the element up before it touches any input, and
 # the rest of the turn is skipped, so nothing can land in the wrong app.
-DRIVE_RECOVERABLE = frozenset({"open_not_found", "element_disabled"})
+DRIVE_RECOVERABLE = frozenset({"open_not_found", "element_disabled", "password_field"})
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it
 

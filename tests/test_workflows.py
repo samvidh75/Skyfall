@@ -74,7 +74,7 @@ def test_multiple_voice_skills():
         await s.close()
     asyncio.run(go())
 
-def test_multi_app_instructions_reach_planner_with_confirmation():
+def test_multi_app_instructions_reach_planner_with_the_one_approval():
     async def go():
         s=session()
         s.confirmations=False
@@ -88,7 +88,8 @@ def test_multi_app_instructions_reach_planner_with_confirmation():
         await s.start("Open Canva and then publish a LinkedIn post using a Photoshop graphic",user=True)
         await s.job
         s.plan.assert_awaited_once()
-        assert brain.gate.confirmations is True
+        assert any("approved computer use once" in m and "exactly once" in m for m in brain.hints)
+        assert not any("Ask for approval before sending" in m for m in brain.hints)
         assert any("layer mask" in m and "editable text" in m and "audience" in m for m in brain.hints)
         await s.close()
     asyncio.run(go())

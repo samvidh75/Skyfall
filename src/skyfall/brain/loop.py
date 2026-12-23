@@ -494,6 +494,7 @@ class Brain:
         self._doubted = False  # this run's "done" was already sent back for doing nothing
         self._later: list[str] = []  # lines waiting for a control to appear (ahead.py)
         self._script: list[str] | None = None  # those lines, once it has
+        self._first_frame: Frame | None = None  # the screen before the task did anything
         self._looks = 0  # second looks at the finished screen (_look_again)
         self.pending_control = None
         # Hints that go to the model but stay out of run logs (the user's memory).
@@ -2446,7 +2447,7 @@ class Brain:
             or not (self.cfg.verify_done and self._acted)
             or self.cfg.dry_run
             or self.cfg.guide
-            or (turn < 2 and commands <= 3)
+            or (turn < 2 and commands <= 3 and not edits_picture(self.task))
             or getattr(self.decider, "name", "") != "local"
             or not getattr(self.provider, "supports_images", False)
             or str(getattr(self.provider, "name", "")).startswith("fake")
@@ -2456,28 +2457,41 @@ class Brain:
             return None
         ready_in = getattr(self.provider, "ready_in", None)
         if ready_in and ready_in():
-            return None
+            return self._unseen_edit()
         self._looks += 1
+        images = [frame]
+        compare = ""
+        first = self._first_frame
+        if edits_picture(self.task) and first is not None and first.display == frame.display and first.seq != frame.seq:
+            images = [first, frame]
+            compare = "\n" + COMPARE
         messages = [Message("system", LOOK_AGAIN), Message(
-            "user", f"Task: {self.task}\nClaimed result: {summary}{completion_checks(self.task)}")]
+            "user", f"Task: {self.task}\nClaimed result: {summary}{completion_checks(self.task)}{compare}")]
         reply = ""
-        stream = self.provider.stream(messages, images=[frame], max_tokens=300)
+        stream = self.provider.stream(messages, images=images, max_tokens=300)
         try:
             async with asyncio.timeout(LOOK_AGAIN_S):
                 async for delta in stream:
                     reply += delta
         except (ProviderError, TimeoutError, httpx.HTTPError) as exc:
             self._log("done_look", answer="none", reason=type(exc).__name__)
-            return None
+            return self._unseen_edit()
         finally:
             if aclose := getattr(stream, "aclose", None):
                 with suppress(Exception):
                     await aclose()
         m = re.match(r"\W*(DONE|MISSING|UNSURE)\b[\s:*-]*(.*)", reply.strip(), re.S)
         self._log("done_look", answer=m[1].lower() if m else "none")
-        if not m or m[1] != "MISSING":
+        if not m or m[1] == "UNSURE":
+            return self._unseen_edit()
+        if m[1] == "DONE":
             return None
         return " ".join(m[2].split())[:200] or "the result is not on the screen"
+
+    def _unseen_edit(self) -> str | None:
+        """An edit to a picture must be seen to be believed: when nobody could
+        tell, it is not reported as done."""
+        return "nobody could see that the picture changed" if edits_picture(self.task) else None
 
     async def _early_done(self) -> float | None:
         """step_done about the whole task on the settled frame."""
@@ -2665,7 +2679,7 @@ class Brain:
             else:
                 # Another CLI job may have taken and released the active slot.
                 self.tasks.activate(self.note_task_id)
-        first = await self.ring.wait_first(timeout=5.0)
+        first = self._first_frame = await self.ring.wait_first(timeout=5.0)
         if first is None:
             return RunResult(
                 "error",
@@ -3010,6 +3024,18 @@ LOOK_AGAIN = (
     "MISSING: <what is missing, in at most 15 words> if it clearly shows that a requested part is not finished or went wrong.\n"
     "UNSURE if the result would not be visible here, for example because another app or page is in front. When in doubt, UNSURE."
 )
+
+
+COMPARE = ("Two screenshots: the first is from before the task, the last is from now. Compare the picture being edited. DONE only if the "
+           "requested change is visible in the last one. If the picture looks the same in both, reply MISSING.")
+_PICTURE_EDIT = re.compile(
+    r"\b(?:remov(?:e|ing)|eras(?:e|ing)|cut(?:ting)? out|crop|resize|rotate|flip|blur|sharpen|brighten|darken|recolou?r|retouch|replac(?:e|ing)|chang(?:e|ing)|add)\b"
+    r"[^.;]{0,60}\b(?:background|backdrop|picture|photo|image|layer|canvas|product|subject|sky|noise|shadow|text|colou?r)\b", re.I)
+
+
+def edits_picture(task: str) -> bool:
+    """A change that shows on the canvas: "remove the background of the product"."""
+    return bool(_PICTURE_EDIT.search(task))
 
 
 def completion_checks(task):

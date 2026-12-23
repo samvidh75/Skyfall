@@ -11,10 +11,12 @@ struct AppClose {
     let window: Bool
     private let force: Bool
     private var tab: ChromeCloseTarget? = nil
+    private var menu: ChromeMenuClose? = nil
     private var named: (NamedChromeTab, NSRunningApplication, String, Bool)? = nil
     private(set) var closesVisibleTab = false
-    var available: Bool { named != nil || tab != nil || !targets.isEmpty }
+    var available: Bool { named != nil || menu != nil || tab != nil || !targets.isEmpty }
     var summary: String {
+        if menu != nil { return "Close the Chrome tab in front" }
         if let named { return "Close Chrome tab “" + named.0.display + "”" }
         if let tab { return "Close the " + tab.host + " tab in Chrome" }
         if force {
@@ -40,6 +42,14 @@ struct AppClose {
             }
             var reason = "The selected tab changed. I left it open."
             guard let selected = NamedChromeTab.current(in:browser, reason:&reason) else {
+                // The user is looking at the tab: Chrome's own Close Tab closes
+                // exactly that one, through Accessibility.
+                if [NamedChromeTab.noAccess, NamedChromeTab.unmatched].contains(reason), let own = ChromeMenuClose(browser) {
+                    menu = own
+                    closesVisibleTab = true
+                    failure = ""
+                    return
+                }
                 failure = reason
                 return
             }
@@ -152,6 +162,7 @@ struct AppClose {
 
     @MainActor func perform(verified: () -> Void = {}) async -> String {
         if let named { return await named.0.apply(in:named.1, query:named.2, focus:named.3, requireSelected:closesVisibleTab, verified:verified) }
+        if let menu { return await menu.close(verified:verified) }
         if let tab { return tab.close(verified:verified) }
         if window, let app = targets.first {
             let name = app.localizedName ?? "app"
@@ -181,6 +192,117 @@ struct AppClose {
         }
         if !apps.isEmpty && failure.isEmpty && apps.allSatisfy({ $0.0.isTerminated }) { verified() }
         return (results + [failure]).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+/// Whether macOS lets Skyfall control Chrome.
+enum ChromeAccess {
+    static func status(ask: Bool) -> OSStatus {
+        let target = NSAppleEventDescriptor(bundleIdentifier:"com.google.Chrome")
+        return AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,ask)
+    }
+
+    static var granted: Bool { status(ask:false) == noErr }
+    /// macOS was never asked (errAEEventWouldRequireUserConsent), so asking helps.
+    static var undecided: Bool { status(ask:false) == -1744 }
+
+    /// Lets macOS ask when it never has. Off the main thread: it waits for the answer.
+    static func ensure() async -> Bool {
+        guard undecided else { return granted }
+        return await withCheckedContinuation { done in
+            DispatchQueue.global(qos:.userInitiated).async { done.resume(returning: status(ask:true) == noErr) }
+        }
+    }
+}
+
+/// Closes the tab in front with Chrome's own menu item for ⌘W, pressed through
+/// Accessibility. It goes to Chrome only, whatever app has the keyboard.
+struct ChromeMenuClose {
+    let browser: NSRunningApplication
+    private let window: AXUIElement
+    private let title: String
+
+    private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var out: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element,name as CFString,&out) == .success ? out : nil
+    }
+
+    private static func children(_ element: AXUIElement) -> [AXUIElement] {
+        value(element,kAXChildrenAttribute) as? [AXUIElement] ?? []
+    }
+
+    private static func app(_ browser: NSRunningApplication) -> AXUIElement {
+        let app = AXUIElementCreateApplication(browser.processIdentifier)
+        AXUIElementSetMessagingTimeout(app,0.5)
+        return app
+    }
+
+    private static func front(_ browser: NSRunningApplication) -> AXUIElement? {
+        guard let ref = value(app(browser),kAXFocusedWindowAttribute), CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
+        return (ref as! AXUIElement)
+    }
+
+    static func isPrivate(_ title: String) -> Bool {
+        title.range(of:#"\((?:Incognito|Guest)\)\s*$"#,options:[.regularExpression,.caseInsensitive]) != nil
+    }
+
+    /// ⌘W alone. ⇧⌘W closes the whole window.
+    static func isCloseTab(key: String?, modifiers: Int?) -> Bool { key?.uppercased() == "W" && modifiers == 0 }
+
+    init?(_ browser: NSRunningApplication) {
+        guard browser.isActive, !browser.isTerminated, let window = Self.front(browser),
+              let title = Self.value(window,kAXTitleAttribute) as? String, !Self.isPrivate(title) else { return nil }
+        self.browser = browser
+        self.window = window
+        self.title = title
+    }
+
+    private func item() -> AXUIElement? {
+        guard let ref = Self.value(Self.app(browser),kAXMenuBarAttribute), CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
+        for menu in Self.children(ref as! AXUIElement).prefix(5) {
+            for entry in Self.children(menu).flatMap(Self.children)
+            where Self.isCloseTab(key:Self.value(entry,kAXMenuItemCmdCharAttribute) as? String,
+                                  modifiers:Self.value(entry,kAXMenuItemCmdModifiersAttribute) as? Int) { return entry }
+        }
+        return nil
+    }
+
+    /// The tabs in the window's own tab strip, never anything inside a page.
+    private func tabs() -> Int? {
+        var queue = Self.children(window).map { ($0,1) }
+        var seen = 0
+        while !queue.isEmpty, seen < 300 {
+            let (element,depth) = queue.removeFirst()
+            seen += 1
+            let role = Self.value(element,kAXRoleAttribute) as? String
+            if role == "AXWebArea" { continue }
+            if role == "AXTabGroup" {
+                return Self.children(element).filter { Self.value($0,kAXRoleAttribute) as? String == "AXRadioButton" }.count
+            }
+            if depth < 8 { queue += Self.children(element).map { ($0,depth+1) } }
+        }
+        return nil
+    }
+
+    @MainActor func close(verified: () -> Void = {}) async -> String {
+        let before = tabs()
+        guard browser.isActive, let now = Self.front(browser), CFEqual(now,window),
+              Self.value(now,kAXTitleAttribute) as? String == title else { return "The tab in front changed. I left it open." }
+        guard let item = item(), AXUIElementPerformAction(item,kAXPressAction as CFString) == .success else {
+            return "Chrome didn’t take Close Tab. Check Skyfall’s Accessibility permission."
+        }
+        // Ask for Chrome control now, so names and lists of tabs work next time.
+        if ChromeAccess.undecided { ChromeMediaTab.requestControl() }
+        for _ in 0..<12 {
+            try? await Task.sleep(for:.milliseconds(80))
+            let after = Self.value(window,kAXTitleAttribute) as? String
+            // The window went with its last tab, it has one tab fewer, or it shows another page.
+            if browser.isTerminated || after == nil { verified(); return "Closed the tab." }
+            if let before, before > 0, let left = tabs() {
+                if left < before { verified(); return "Closed the tab." }
+            } else if after != title { verified(); return "Closed the tab." }
+        }
+        return "Chrome hasn’t confirmed the tab closed. Check for a save prompt."
     }
 }
 
@@ -319,10 +441,13 @@ struct NamedChromeTab: Equatable {
         return matches.count == 1 ? matches.first : nil
     }
 
+    static let noAccess = "Check Skyfall’s Chrome access in System Settings → Privacy & Security → Automation."
+    static let unmatched = "I couldn’t match the visible page to one Chrome tab. Try its title."
+
     static func current(in browser:NSRunningApplication, reason:inout String) -> Self? {
         let target = NSAppleEventDescriptor(bundleIdentifier:"com.google.Chrome")
         guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else {
-            reason = "Check Skyfall’s Chrome access in System Settings → Privacy & Security → Automation."
+            reason = noAccess
             return nil
         }
         var error: NSDictionary?
@@ -347,7 +472,7 @@ struct NamedChromeTab: Equatable {
         // a lone inventory row as proof of selection or issue a global Cmd-W.
         guard let (window,document) = focusedPage(in:browser), let tabs = read(),
               let match = recover(tabs,window:window,document:document) else {
-            reason = "I couldn’t match the visible page to one Chrome tab. Try its title."
+            reason = unmatched
             return nil
         }
         return match

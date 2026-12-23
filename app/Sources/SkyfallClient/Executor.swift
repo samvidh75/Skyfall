@@ -261,6 +261,16 @@ public final class Executor {
 
     // MARK: - Execute
 
+    /// Without approvals no person looks at what is typed, so a password field
+    /// is refused here, where its role is read at the moment of typing.
+    public var refusesPasswords = false
+    static let passwordField = "password_field"
+
+    func refusesPassword(_ cmd: Command, pid: pid_t?) -> Bool {
+        guard refusesPasswords, case .type = cmd, let pid else { return false }
+        return AXNode.application(pid: pid).focused?.isSecure ?? false
+    }
+
     /// Marks the time this executor acts, so nothing it posts can approve
     /// the confirmation pill.
     var injected = InjectedInput.shared
@@ -316,6 +326,9 @@ public final class Executor {
             return ExecOutcome(ok: true, via: cmd.isMutating || cursor != nil ? "dry-run" : "noop", postedAt: clock.now(),
                                planned: planned, cursor: cursor)
         case .drive:
+            if refusesPassword(cmd, pid: frontmostPID()) {
+                return ExecOutcome(ok: false, error: Self.passwordField, via: "none", planned: planned, cursor: cursor)
+            }
             // A release without a point (`release_mouse`) always goes through.
             if targetApp != nil, restrictClicksToTarget, planned.contains(where: { $0.kind == .mouseDown || $0.kind == .scroll || ($0.kind == .mouseUp && $0.x != nil) }) {
                 // HID events land on the frontmost window under the point:
@@ -450,6 +463,7 @@ public final class Executor {
             return replaceSelection(selection, text: text, pid: pid, requested: nil, planned: planned)
         }
         let app = AXNode.application(pid: pid)
+        if refusesPassword(cmd, pid: pid) { return fail(Self.passwordField) }
 
         // AX first.
         switch preferAX ? cmd : .wait(ms: 0) {
@@ -1064,6 +1078,7 @@ public final class Executor {
             if focus() { return ExecOutcome(ok: true, via: "ax-focus", postedAt: t, observed: node.summary, cursor: center) }
             return atCenter(.click(x: 0, y: 0, button: .left, count: 1))
         case .typeElement(_, let text):
+            if refusesPasswords, node.isSecure { return fail(Self.passwordField) }
             if let selection {
                 var out = replaceSelection(selection, text: text, pid: pid, requested: node, planned: [])
                 if out.ok { out.cursor = center }
