@@ -4,6 +4,10 @@
 
 Fixed after the first test on a real Mac:
 
+- **During Live, tasks get your screen as a short video**, not one picture: the last 15 seconds, up to three earlier moments with each step. Before, only questions used the live feed; clicking and closing did not.
+- “Close my tab” with Live off closes the tab in front. If Skyfall cannot tell which tab you mean, it asks to turn on Live, with a button, and then closes it.
+- If Live cannot watch your screen, Skyfall says why once. Before, it only wrote it to the log.
+- The setup asks for Chrome access again, also after an earlier “Don’t Allow”, and opens the right settings page if macOS refuses.
 - **Computer use is the only approval.** Once allowed in setup, no step asks again, sending, posting, paying and deleting included. Before, words such as “buy” in a request made every step ask. Passwords are never typed. [What this risks](SECURITY.md).
 - “Close this tab” no longer needs Chrome’s Automation permission: without it, Skyfall presses Chrome’s own Close Tab.
 - A screenshot plays the shutter sound and shows a preview in the corner. “Open the screenshot” opens it.

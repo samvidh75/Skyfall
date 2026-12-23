@@ -46,6 +46,7 @@ from ..redact import error_text, redact
 from ..safety.acting import AgentActing, LockUnavailable
 from ..safety import egress
 from ..audio import handsfree
+from ..live.eyes import Eyes, Reel, why_off
 from .. import self_settings
 from .. import site_audit, connection_check
 from ..safety.gate import TypedLine
@@ -308,6 +309,9 @@ NO = re.compile(r"no|nope|nah|no thanks|not that(?: one)?|don't|do not|nahi|canc
 CALLED = re.compile(r"(?:no[, ]+)?(?:use |it's |it is )?(?:the )?(?:\w+ )?(?:called|named) (?P<name>[\w][\w .&'()-]{0,60})", re.I)
 CONTINUE = re.compile(r"(?:please )?(?:continue|carry on|keep going|go on|go ahead|resume|proceed|finish it|complete it|do it|try again|try it again|do it again)"
                       r"(?: (?:it|that|this|with (?:it|that|this|the task)|the task|now|please))*|you (?:did not|didn't) (?:do|finish) it")
+LIVE_ON = re.compile(r"(?:yes[, ]+)?(?:please )?(?:turn|switch) (?:it|live|the live)(?: mode)? on|(?:yes[, ]+)?(?:please )?(?:turn|switch) on (?:the )?live(?: mode)?")
+# "Close the red one": only someone who sees the screen knows which.
+SEEN_ONLY = re.compile(r"(?:please )?(?:close|shut|dismiss) (?:the |that |this |my )(?P<what>[\w][\w ]{0,40}) (?:one|thing)", re.I)
 SHOW_IT = re.compile(r"(?:can you |please )?(?:open|show|see|view|display)(?: me)? (?:it|that|this)(?: (?:to me|please|now))*|where is it|show me")
 WRONG_WORDING = {"no", "no no", "wrong", "not that", "no not that", "that's wrong", "that’s wrong", "that is wrong", "galat", "nahi"}
 
@@ -363,6 +367,8 @@ class Session:
         self.recall_enabled = False
         self.awaiting_movie = None
         self.offer = None  # (until, what "yes" does, what a file's name does): one open question
+        self.after_live = None  # (until, request): goes on once Live can see
+        self.reel = Reel()
         self.last_work = None  # (when, request): what "continue" goes on with
         self.shot_at = None  # when a screenshot was last asked for: "open it"
         self.memory_epoch = 0
@@ -737,6 +743,12 @@ class Session:
             ),
             seq=seq,
         )
+        if self.watching_live() and self.frame_hold() is None:
+            self.reel.add(self.ring.newest())
+
+    def watching_live(self):
+        """Hands-free Live is on and the user lets it watch the screen."""
+        return self.wants_eyes and not self.target_app and isinstance(self.live, handsfree.HandsFree) and not self.live.waiting
 
     def guard_tripped(self):
         return self.frame_guard is not None and bool(self.frame_guard.tripped)
@@ -1338,6 +1350,8 @@ class Session:
         )
         if planning and not self.local:
             b.visual_trace = log
+        if planning and self.watching_live():
+            b.clip = lambda frame, n, since: self.reel.clip(frame, n, lambda f: self.frame_hold(f) is not None, since)
         if observe:
             b.answer_only = True
             b.hints.append("Answer the question about the visible screen directly using say. End after the answer. Do not point or draw. Inspect fresh evidence only. "
@@ -1763,7 +1777,13 @@ class Session:
                 if "visible.close" not in self.capabilities:
                     await self.emit("say", text="I couldn’t safely identify the foreground target. Please try again.")
                     return False
-                await self.native_action("apps.close", action=front, names="foreground")
+                job = await self.native_action("apps.close", action=front, names="foreground")
+                if front == "frontTab" and isinstance(job, asyncio.Future) and handsfree.panel_reads.get() is None:
+                    self.queue_read(self.if_not_found, job, text, cloud=True)
+                return
+            if (self.owner and not _routed and not routines.match(self.routines, text) and SEEN_ONLY.fullmatch(workflows.clean(text).strip(" .!?"))
+                    and not workflows.tab_operation(text)):
+                self.queue_read(self.see_then_close, text, cloud=True)
                 return
             # One explicit tab operation may run alongside independent reads.
             # Never infer a destructive action from quoted or conditional prose.
@@ -1798,8 +1818,11 @@ class Session:
                         await self.emit("browser.inspect", action="tabs", field="0")
                     else:
                         job = await self.native_action("apps.close", action=action, names=label)
-                        if job is not None and self.eyes is not None and self.eyes.ready and handsfree.panel_reads.get() is None:
-                            self.queue_read(self.tab_by_look, job, action, label, cloud=True)
+                        if job is not None and handsfree.panel_reads.get() is None:
+                            if self.eyes is not None and self.eyes.ready:
+                                self.queue_read(self.tab_by_look, job, action, label, cloud=True)
+                            elif action == "namedTab":
+                                self.queue_read(self.if_not_found, job, text, cloud=True)
                     return
             if self.owner and not self.local and not _routed and not routines.match(self.routines,text):
                 from .. import public_lookup
@@ -2489,14 +2512,16 @@ class Session:
         self.last_reply = None
         self.visual_turn = None
         self.awaiting_movie = None
-        self.offer = self.last_work = self.shot_at = None
+        self.offer = self.last_work = self.shot_at = self.after_live = None
+        self.reel.clear()
 
     def expects(self, text):
         """A short reply that only makes sense to Skyfall right now: "yes" to
         its question, "continue" after a task, "open it" after a screenshot."""
         line = workflows.clean(text).lower().strip(" .!?")
         now = self.clock.now()
-        if self.offer and now < self.offer[0] and (YES.fullmatch(line) or NO.fullmatch(line) or CALLED.fullmatch(line) or (
+        if self.offer and now < self.offer[0] and (
+                YES.fullmatch(line) or NO.fullmatch(line) or (self.after_live and LIVE_ON.fullmatch(line)) or (self.offer[2] and CALLED.fullmatch(line)) or (
                 self.offer[3] and re.fullmatch(r"[\w .&'()-]{2,60}", line) and len(line.split()) <= 6
                 and not understand(text) and not workflows.question(text) and not workflows.acts_on_computer(text) and not is_stop(text))):
             return "offer"
@@ -2518,12 +2543,16 @@ class Session:
                 "The user asked to continue this earlier task. Look at what is already done and do only what is left. "
                 "Never open the same site twice, and never repeat a send, post, upload, purchase or deletion."))
         (_, yes, named, open_question), self.offer = self.offer, None
-        if m := CALLED.fullmatch(line):
+        if named and (m := CALLED.fullmatch(line)):
             return await named(m["name"])
-        if YES.fullmatch(line.lower()):
+        if YES.fullmatch(line.lower()) or LIVE_ON.fullmatch(line.lower()):
             return await yes()
         if open_question and not NO.fullmatch(line.lower()):
             return await named(line)
+        self.after_live = None
+        if named is None:
+            await self.emit("answer.preview", text="OK, I left it.")
+            return
         await self.emit("answer.preview", text="OK, I left it. Tell me the name of the file to use instead.")
 
     def recall(self):
@@ -3202,7 +3231,6 @@ class Session:
         Live is on, when the user's Live choice (`vision`) asks for it. Never
         another company, and never audio. Before the wake word nothing runs."""
         from ..live import DEFAULT_LIVE, LIVE_VENDORS, fallbacks, make_backend
-        from ..live.eyes import Eyes
         from ..providers import VENDORS
 
         cfg = self.cfg
@@ -3220,11 +3248,18 @@ class Session:
             return [lambda one=one: make_backend(one, cfg, media_resolution="MEDIA_RESOLUTION_MEDIUM")
                     for one in (spec, *fallbacks(spec))]
 
+        explained = False
+
         async def told(state):
+            nonlocal explained
             if state == "connecting":
                 return
             if state == "off" and self.eyes is not None and self.eyes.error:
                 log("Live vision: " + " ".join(redact(self.eyes.error).split())[:200])
+                if not explained and not self.eyes.frames_sent:
+                    explained = True  # once each time Live is on
+                    await self.emit("answer.preview", text="Live can hear you, but can’t watch your screen as video: "
+                                    + why_off(self.eyes.error) + ". I’ll look at pictures of it instead.")
             await self.emit("live.vision", watching=state == "watching")
 
         self.eyes = Eyes(self.ring, backends, on_state=told, held=lambda f: (
@@ -3269,6 +3304,8 @@ class Session:
         began = time.monotonic()
         if (await job) is not False or time.monotonic() - began > 3 or not (eyes := self.eyes):
             return False
+        if action != "focusTab" and not self.confirmations:
+            return await self.see_then_close("close the " + label + " tab")
         title = await eyes.ask("The user means one of the open browser tabs and calls it " + json.dumps(label, ensure_ascii=False) +
                                ". Reply with only the exact title text shown on that tab, or LOOK if you are not sure.")
         found = title and workflows.named_tab_close("close the tab named " + title.strip(' ."“”…'))
@@ -3278,6 +3315,51 @@ class Session:
         if action != "focusTab":
             await self.emit("answer.preview", text="I think you mean this tab. Say “close this tab” to close it.")
         return True
+
+    async def if_not_found(self, job, text):
+        """A tab the app could not tell apart: look at the screen for it."""
+        began = time.monotonic()
+        if (await job) is not False or time.monotonic() - began > 6 or self.stopping:
+            return False
+        return await self.see_then_close(text)
+
+    async def see_then_close(self, text):
+        """Close what the user means, found on the live screen. Without Live,
+        ask to turn it on, then go on with the same request."""
+        if not self.watching_live():
+            if self.live is not None:
+                return False  # another kind of Live, or it waits for "Hey Skyfall"
+            self.after_live = (self.clock.now() + 180, text)
+            self.offer = (self.clock.now() + 180, self.turn_live_on, None, False)
+            await self.emit("settings.request", action="offer_live")
+            return False
+        eyes, epoch, live = self.eyes, self.memory_epoch, self.live
+        title = await eyes.ask(
+            "The user says: " + json.dumps(text, ensure_ascii=False) + ". Which open browser tab do they mean? Reply with only the exact "
+            "title text shown on that tab, or LOOK if it is not a tab or you are not sure.") if eyes else None
+        if self.stopping or self.guard_tripped() or epoch != self.memory_epoch or self.live is not live or self.mode != "background":
+            return False
+        found = title and workflows.named_tab_close("close the tab named " + title.strip(' ."“”…'))
+        if found and not self.native_lock.locked():
+            job = await self.native_action("apps.close", action="focusTab" if self.confirmations else "namedTab", names=found)
+            if self.confirmations:
+                await self.emit("answer.preview", text="I think you mean this tab. Say “close this tab” to close it.")
+                return True
+            if not isinstance(job, asyncio.Future) or await job is not False:
+                return True
+        # Not a tab, or no tab with that title: the planner sees the same video.
+        return await self.start(text, user=True, _routed=True, _approach=(
+            "Find what the user means on the screen and close only that. If two things fit, ask which one."))
+
+    async def turn_live_on(self):
+        await self.emit("settings.request", action="live")
+
+    async def go_on_after_live(self, text):
+        """The feed is up, or a picture has to do: do what was asked before."""
+        end = time.monotonic() + 8
+        while time.monotonic() < end and self.eyes is not None and not self.eyes.ready:
+            await asyncio.sleep(0.05)
+        return await self.see_then_close(text) if self.watching_live() else False
 
     async def live_start(self, provider=None, speak=False, vision=False):
         from ..live import LiveAgent, ProviderGrounder, Resolver, fallbacks, make_backend
@@ -3301,6 +3383,10 @@ class Session:
             self.wants_eyes = vision
             if not self.live.waiting:
                 self.open_eyes()
+            waiting, self.after_live = self.after_live, None
+            if waiting and self.clock.now() < waiting[0] and not self.live.waiting:
+                self.offer = None
+                self.queue_read(self.go_on_after_live, waiting[1], cloud=True)
             return
         spec = provider or cfg.live_provider
         # The app that started the brain sends the user's Live choice; any
@@ -3383,6 +3469,7 @@ class Session:
             self.last_video = None
         self.session_aliases.clear()
         self.last_focus = None
+        self.reel.clear()
         agent, self.live = self.live, None
         if agent is None:
             return

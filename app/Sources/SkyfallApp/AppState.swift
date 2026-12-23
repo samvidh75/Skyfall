@@ -366,6 +366,8 @@ final class AppState: ObservableObject {
     var browserOpened: (() -> Void)?
     var presentHistory: (() -> Void)?
     var resultBanner: ((String) -> Void)?
+    /// Shows a question with a "Turn on Live" button.
+    var offerLive: ((String) -> Void)?
     var appBehindPanel: () -> String? = {
         guard Thread.isMainThread else { return nil }
         return MainActor.assumeIsolated { BehindPanel.visibleName() }

@@ -80,13 +80,15 @@ TRASH
     # Permissions hold, but the one approval for computer use was not given yet.
     defaults write "$id" onboarded -bool false
     defaults delete "$id" onboardingStep >/dev/null 2>&1 || true
+    # A "Don't Allow" for Chrome is never asked again: let the setup ask afresh.
+    tccutil reset AppleEvents "$id" >/dev/null 2>&1 || true
   fi
   if [[ -z "$keep" ]]; then
     # All copies share these settings, so a new one skips the setup an old one finished.
     defaults write "$id" onboarded -bool false
     defaults delete "$id" onboardingStep >/dev/null 2>&1 || true
     # macOS ties permissions to a copy's signature; stale ones look granted and do nothing.
-    for service in Accessibility ScreenCapture Microphone; do tccutil reset "$service" "$id" >/dev/null 2>&1 || true; done
+    for service in Accessibility ScreenCapture Microphone AppleEvents; do tccutil reset "$service" "$id" >/dev/null 2>&1 || true; done
   fi
 
   open "$target"

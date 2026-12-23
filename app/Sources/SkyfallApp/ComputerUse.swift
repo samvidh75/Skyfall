@@ -30,6 +30,10 @@ enum ComputerUse {
     static func allow(_ state: AppState) {
         set(true, state)
         ChromeMediaTab.requestControl(launch: true) {
+            if ChromeMediaTab.controlRefused,
+               let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+                DispatchQueue.main.async { NSWorkspace.shared.open(pane) }  // turn on Google Chrome under Skyfall
+            }
             let files = FileManager.default
             for folder in folders {  // reading a folder's list is what makes macOS ask
                 _ = try? files.contentsOfDirectory(atPath: files.homeDirectoryForCurrentUser.appendingPathComponent(folder).path)

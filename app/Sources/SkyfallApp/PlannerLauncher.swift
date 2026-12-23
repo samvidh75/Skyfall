@@ -149,6 +149,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if self.state.draft.isEmpty { self.commandPanel?.close() }
             self.results.show(text)
         }
+        state.offerLive = { [weak self] text in
+            guard let self else { return }
+            if self.state.draft.isEmpty { self.commandPanel?.close() }
+            self.results.ask(text, button: "Turn on Live") { [weak self] in
+                guard let self else { return }
+                let reply = self.state.localSettings("live")
+                if !self.state.live { self.results.show(reply) }
+            }
+        }
         state.presentCode = { [weak self] draft in
             guard let self else { return }
             if self.state.draft.isEmpty { self.commandPanel?.close() }

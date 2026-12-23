@@ -27,7 +27,7 @@ State on 2026-12-23. **First test on a real Mac:** the install, the setup, “Op
 
 The 69% is the honest one: it is closest to what you will see. Details: [BENCHMARKS.md](BENCHMARKS.md).
 
-Full Python suite: 6,142 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 failures and all 22 errors also happen without these changes, because files are missing from this snapshot or the tests need a Mac. The other one, `test_gate_backtracking`, measures time; see the open issues.
+Full Python suite: 6,164 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 failures and all 22 errors also happen without these changes, because files are missing from this snapshot or the tests need a Mac. The other one, `test_gate_backtracking`, measures time; see the open issues.
 
 ## Open issues
 

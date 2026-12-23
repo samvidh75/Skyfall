@@ -40,6 +40,13 @@ extension AppState {
             return "Settings are unchanged in this mode. Use Settings, then Voice."
         }
         switch action {
+        case "offer_live":
+            let text = "Turn on Live so I can see what you mean. Say yes, or press the button, and I’ll do it."
+            offerLive?(text)
+            return text
+        case "live":
+            setHandsFree(true)
+            return live ? "Live is on. I can see your screen." : "Live did not start. Check the speech model in Settings, then Voice."
         case "mute": voiceOn = false
         case "unmute": voiceOn = true
         case "system":

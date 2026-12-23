@@ -266,6 +266,9 @@ public enum ChromeMediaTab {
         return "Couldn’t verify the Chrome tab."
     }
 
+    /// The user or an earlier version said no: macOS does not ask again.
+    public static var controlRefused: Bool { ChromeAccess.status(ask: false) == -1743 }
+
     /// Lets macOS ask, once, whether Skyfall may control Chrome. Off the main
     /// thread: the call waits for the answer. macOS can only ask while Chrome
     /// runs, so `launch` opens it behind the setup window first.

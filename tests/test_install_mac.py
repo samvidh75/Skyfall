@@ -105,4 +105,4 @@ def test_an_update_shows_setup_once_when_computer_use_was_never_approved(mac):
         (path / "signed").write_text("same")
     assert run("y\n", ASKS="1").returncode == 0
     log = (home / "log").read_text()
-    assert "onboarded -bool false" in log and "tccutil" not in log
+    assert "onboarded -bool false" in log and "reset AppleEvents" in log and "reset Accessibility" not in log

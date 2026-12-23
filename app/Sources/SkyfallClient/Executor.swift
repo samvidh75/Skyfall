@@ -266,8 +266,8 @@ public final class Executor {
     public var refusesPasswords = false
     static let passwordField = "password_field"
 
-    func refusesPassword(_ cmd: Command, pid: pid_t?) -> Bool {
-        guard refusesPasswords, case .type = cmd, let pid else { return false }
+    func refusesPassword(_ cmd: Command, pid: @autoclosure () -> pid_t?) -> Bool {
+        guard refusesPasswords, case .type = cmd, let pid = pid() else { return false }
         return AXNode.application(pid: pid).focused?.isSecure ?? false
     }
 

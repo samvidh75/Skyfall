@@ -5,7 +5,7 @@ Nothing here could be done without you.
 1. **Try it on your Mac.** The first test found nine faults. The fixes were tested only on a simulated Mac and in GitHub's Mac build. The steps are in SUMMARY.md.
 2. **A Gemini key.** No real key was used. Speed, cost and answer quality with a real model are unknown.
 3. **Mac permissions.** Microphone, Accessibility, Screen Recording and Automation (Chrome) must be granted by you.
-4. **The “REA tool”.** Nothing with that name is in the repository, the tools or the plugin catalog. Send a link or its full name.
+4. ~~The REA tool~~ Found: [morluto/rea](https://github.com/morluto/rea) takes finished apps apart. It was read, not used. Skydive’s sight is a model on OpenAI’s servers, so the Mac app would not contain it, and Freefall’s source is already public.
 5. **Freefall and Skydive.** They could not be run here. A fair benchmark needs both installed on the same Mac.
 6. **Cloud features.** Sync, cloud tasks, shared skills and more integrations need hosting, accounts and a privacy policy.
 7. **Release signing.** A download other people can open needs your Apple Developer account.

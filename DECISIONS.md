@@ -4,6 +4,8 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | “Close my tab” asks for Live only when the tab cannot be identified. | The tab in front is known without a camera. Asking every time would be slower. |
+| 2026-12-23 | Tasks during Live get a few earlier moments as pictures, not a video file. | It works with every model that sees pictures, and one second between frames is Google’s own limit. |
 | 2026-12-23 | Computer use, allowed once in setup, is the only approval. Sending, posting, paying, deleting and force quitting no longer ask. | You asked for it twice after the first Mac test. It replaces the two older rows about confirmation and force quit. Passwords stay out, and Settings can turn asking back on. |
 | 2026-12-23 | Skyfall learns apps only from a fixed list of official help sites, not from search results. | Text from any website could carry instructions. Search engines also ignored the filter for official sites. |
 | 2026-12-23 | It saves the whole list of help pages but reads only the pages a task needs. | All of Photoshop’s help does not fit in one model request, and a free key could not pay for it. |

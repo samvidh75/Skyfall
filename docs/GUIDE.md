@@ -104,7 +104,10 @@ With a Google model, Live streams the screen to Google for as long as it is on, 
 - Your voice is not part of the stream. Nothing is streamed before “Hey Skyfall” is heard or after Live is turned off. Password fields are covered in the pictures, and when one cannot be covered the stream pauses.
 - Text that is too small for the stream is read from a full-size picture instead.
 - The stream can only describe. Actions still go through the usual checks.
-- If you describe a tab in other words, Skyfall can find it and bring it up. It does not close a tab it found this way until you say “Close this tab”.
+- If you describe a tab in other words, Skyfall can find it and bring it up. With Computer use allowed it closes that tab when you asked for that; otherwise it waits for “Close this tab”.
+- Tasks use it too: each step gets the last seconds of the screen, so “close the one I just opened” makes sense.
+- With Live off, Skyfall asks to turn it on when it cannot tell what you mean. Say “yes” or press **Turn on Live**, and it goes on.
+- Google accepts about one picture a second. Fast games and quick motion are not followed smoothly.
 - Turn it off in **Settings → Privacy → Watch the screen during Live**. With that off, or with another company’s model, Skyfall looks at the screen only when you ask.
 
 The stream uses your Gemini key and counts toward its limits.

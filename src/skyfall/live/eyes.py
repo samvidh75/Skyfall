@@ -13,11 +13,13 @@ from __future__ import annotations
 import asyncio
 import re
 import time
+from collections import deque
 from io import BytesIO
 from typing import Any, Callable
 
 from PIL import Image
 
+from ..types import Frame
 from .agent import diff_box
 from .base import LiveBackend
 
@@ -35,6 +37,54 @@ PROMPT = (
 STALE_S = 90.0  # no screen this long: a still picture is the better source
 RETRY_S = (3.0, 10.0, 30.0, 120.0)
 SEND_S = 6.0
+
+
+class Reel:
+    """The last seconds of the screen during Live, one frame a second while it
+    changes. The planner gets them with each picture, so it knows what the user
+    just did and what its own steps did. In memory only."""
+
+    GAP_S = 0.9
+    KEEP_S = 15.0
+
+    def __init__(self) -> None:
+        self._frames: deque[Frame] = deque(maxlen=int(self.KEEP_S / self.GAP_S))
+
+    def add(self, frame: Frame) -> None:
+        if not self._frames or (frame.changed and frame.t - self._frames[-1].t >= self.GAP_S):
+            self._frames.append(frame)
+
+    def clear(self) -> None:
+        self._frames.clear()
+
+    def clip(self, now: Frame, n: int, held: Callable[[Any], bool], since: float = float("-inf")) -> list[Frame]:
+        """Up to `n` earlier frames that differ from `now`, oldest first and small."""
+        old = [f for f in self._frames if max(since, now.t - self.KEEP_S) <= f.t < now.t and f.jpeg != now.jpeg
+               and (f.width, f.height) == (now.width, now.height) and not held(f)]
+        if len(old) > n:  # spread over the time, the newest one included
+            old = [old[round((i + 1) * len(old) / n) - 1] for i in range(n)]
+        return [self._small(f) for f in old]
+
+    @staticmethod
+    def _small(f: Frame) -> Frame:
+        with Image.open(BytesIO(f.jpeg)) as im:
+            im = im.convert("RGB")
+            im.thumbnail((768, 768))
+            out = BytesIO()
+            im.save(out, "JPEG", quality=70)
+        return Frame(out.getvalue(), im.width, im.height, f.t, seq=f.seq, display=f.display)
+
+
+def why_off(error: str) -> str:
+    """A failed live connection in the user's words."""
+    e = error.upper()
+    if re.search(r"\b429\b|QUOTA|RESOURCE_EXHAUSTED|RATE", e):
+        return "your Google key has no live video quota left for now"
+    if re.search(r"\b40[13]\b|API[_ ]KEY|PERMISSION|UNAUTH", e):
+        return "Google refused live video for your key"
+    if re.search(r"\b404\b|NOT[_ ]FOUND|NOT SUPPORTED", e):
+        return "Google’s live video model is not available to your key"
+    return "the live video connection failed"
 
 
 class Eyes:

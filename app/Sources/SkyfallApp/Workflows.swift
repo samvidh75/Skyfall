@@ -5,11 +5,29 @@ import SkyfallCore
 import SwiftUI
 
 @MainActor
-final class ResultBanner {
+final class ResultBanner: NSObject {
     private var panel: NSPanel?
     private var hide: Task<Void, Never>?
     private var lines: [String] = []
     private var contrast: Task<Void, Never>?
+    private var offer: (title: String, run: () -> Void)?
+
+    /// A question with one button. It stays on later messages until it is
+    /// pressed or the banner goes away.
+    func ask(_ text: String, button: String, run: @escaping () -> Void) {
+        offer = (button, run)
+        show(text)
+    }
+
+    @objc private func pressed() {
+        let run = offer?.run
+        offer = nil
+        hide?.cancel()
+        contrast?.cancel()
+        panel?.orderOut(nil)
+        lines.removeAll()
+        run?()
+    }
 
     // Downsample only the area under the banner. No image goes to the planner.
     private func adapt(_ box: NSVisualEffectView, _ label: NSTextField, screen: NSScreen, frame: NSRect) {
@@ -68,8 +86,9 @@ final class ResultBanner {
         let size = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: maxWidth, height: 800)) ?? NSSize(width: maxWidth, height: 30)
         let width = min(maxWidth, ceil(size.width) + 8)
         let height = ceil(size.height) + 4
-        label.frame = NSRect(x: 18, y: 10, width: width, height: height)
-        let frame = NSRect(x: area.maxX - width - 56, y: area.maxY - height - 62, width: width+36, height: height+20)
+        let extra: CGFloat = offer == nil ? 0 : 38
+        label.frame = NSRect(x: 18, y: 10 + extra, width: width, height: height)
+        let frame = NSRect(x: area.maxX - width - 56, y: area.maxY - height - 62 - extra, width: width+36, height: height+20+extra)
         let box = NSVisualEffectView(frame: NSRect(origin: .zero, size: frame.size))
         box.wantsLayer = true
         box.layer?.cornerRadius = 17
@@ -80,12 +99,19 @@ final class ResultBanner {
         box.layer?.borderWidth = 0.8
         adapt(box, label, screen: screen, frame: frame)
         box.addSubview(label)
+        if let offer {
+            let button = NSButton(title: offer.title, target: self, action: #selector(pressed))
+            button.bezelStyle = .rounded
+            button.sizeToFit()
+            button.setFrameOrigin(NSPoint(x: 14, y: 8))
+            box.addSubview(button)
+        }
         let win = panel ?? NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         win.title = "Skyfall result"
         win.isOpaque = false
         win.backgroundColor = .clear
         win.level = .statusBar
-        win.ignoresMouseEvents = true
+        win.ignoresMouseEvents = offer == nil
         win.hidesOnDeactivate = false
         win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         win.setFrame(frame, display: false)
@@ -99,6 +125,7 @@ final class ResultBanner {
             self?.contrast = nil
             self?.panel?.orderOut(nil)
             self?.lines.removeAll()
+            self?.offer = nil
         }
     }
 }
