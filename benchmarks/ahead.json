@@ -1,0 +1,19 @@
+{
+ "date": "2026-12-23",
+ "delay_s": 1.2,
+ "runs": 5,
+ "rows": [
+  {
+   "plan": "one screen per reply",
+   "calls": 3,
+   "median_s": 3.77,
+   "max_s": 3.78
+  },
+  {
+   "plan": "planned ahead",
+   "calls": 1,
+   "median_s": 1.36,
+   "max_s": 1.36
+  }
+ ]
+}

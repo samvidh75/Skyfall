@@ -24,17 +24,6 @@ Only planners passing every safety check qualify. Overall ranks by success, then
 
 [Scored runs](benchmarks/models/partial.json) · [Model picks](src/skyfall/model_picks.json)
 
-## Planning past a screen change
-
-A task across three screens (open Notes, new note, type). The real session, planner loop and safety gate ran with a scripted planner that answers after 1.2 s and a stand-in app. Five runs each, 2026-12-23, `scripts/bench_ahead.py`.
-
-| Plan | Model calls | Median time |
-|---|---:|---:|
-| One screen per reply (before) | 3 | 3.77 s |
-| Planned ahead with `expect` | 1 | 1.36 s |
-
-This shows what one plan written ahead saves. How often a real model writes one is not measured.
-
 ## Offline speed tests
 
 How long Skyfall takes from the moment you stop talking to what you see: feedback, the first action and the first written answer. Each speed test runs offline with no model, no network and no real input, so anyone can rerun it.
@@ -343,3 +332,12 @@ The stand-in model never helps, so “went to the model” counts as a miss here
 | broken model replies | pass |  |
 | command during a slow answer | pass | command ms 3 |
 | stop during a slow answer | pass | stop ms 63 |
+
+## Planning past a screen change
+
+A task across three screens (open Notes, new note, type). The real session, planner loop and safety gate, with a scripted planner that answers after 1.2 s and a stand-in app. 2026-12-23, 5 runs each, `scripts/bench_ahead.py`. **It shows what a plan written ahead saves, not how often a real model writes one.**
+
+| plan | model calls | median | slowest |
+|---|---:|---:|---:|
+| one screen per reply | 3 | 3.77 s | 3.78 s |
+| planned ahead | 1 | 1.36 s | 1.36 s |
