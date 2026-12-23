@@ -66,3 +66,16 @@ def test_an_unknown_game_is_played_move_by_move(monkeypatch, tmp_path):
     r, prompts = asyncio.run(asyncio.wait_for(go(), 30))
     assert "I won." in r.said
     assert len(prompts) >= 2 and all(n for _, n in prompts) and "choose one move toward the goal" in prompts[0][0]
+
+
+def test_two_commands_in_one_breath_run_in_order(monkeypatch, tmp_path):
+    brain_host.as_brain_host(monkeypatch, "macos")
+    monkeypatch.setenv("SKYFALL_DATA_DIR", str(tmp_path))
+
+    async def go():
+        async with bench_scenarios.Simulation() as sim, sim.client() as mac:
+            return await sim.say(mac, "lower the sound and close the tab, then quit spotify")
+
+    r = asyncio.run(asyncio.wait_for(go(), 30))
+    assert r.asked == 0
+    assert len(r.after.tabs) == len(r.before.tabs) - 1 and "Spotify" in r.before.running and "Spotify" not in r.after.running

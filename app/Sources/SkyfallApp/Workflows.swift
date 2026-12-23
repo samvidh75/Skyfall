@@ -110,8 +110,12 @@ struct WorkDraft: Identifiable, Codable {
     var text: String
     var code = false
 
+    // A research report: a title, a verdict and numbered sources (research.py).
+    var report: Bool { !email && !code && text.hasPrefix("# ") && text.contains("\n## Verdict\n") && text.contains("\n## Sources\n") }
+
     // Save a single complete fenced source, or preserve a multi-file response as notes.
     var export: (name: String, content: String) {
+        if report { return ("Research.md", text) }
         let parts = text.components(separatedBy: "```")
         guard parts.count == 3, let newline = parts[1].firstIndex(of: "\n") else {
             return ("Draft.md", text)
@@ -296,6 +300,7 @@ extension AppState {
             presentCode(WorkDraft(email: false, text: text, code: true))
             return
         }
+        if type == "writing.preview", data["format"] == "report", summary == nil { return }
         resultBanner?(summary ?? (type == "writing.preview" ? "Draft ready · Open Skyfall to review" : "Open Skyfall to confirm the time"))
         if type == "writing.preview", let copy = data["text"], !copy.isEmpty, copy.count <= (data["format"] == "code" ? 64000 : 12000) {
             workDrafts.insert(WorkDraft(email: data["format"] == "email", text: copy, code: data["format"] == "code"), at: 0)
@@ -368,6 +373,41 @@ extension AppState {
     }
 }
 
+/// A research report to read: headings, reasons and sources that open in the
+/// browser. Everything in it came from the web, so only https links are live
+/// and no other markup is interpreted.
+struct ReportView: View {
+    let text: String
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(text.split(separator: "\n").enumerated()), id: \.offset) { _, line in
+                    row(String(line))
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
+        }
+        .frame(height: 260).background(P.surfaceSunken, in: RoundedRectangle(cornerRadius: 8))
+        .textSelection(.enabled)
+    }
+
+    @ViewBuilder private func row(_ line: String) -> some View {
+        if line.hasPrefix("## ") {
+            Text(verbatim: String(line.dropFirst(3))).font(T.body.weight(.semibold)).foregroundStyle(P.canopy)
+                .padding(.top, 6).accessibilityAddTraits(.isHeader)
+        } else if line.hasPrefix("# ") {
+            Text(verbatim: String(line.dropFirst(2))).font(T.body.weight(.bold)).accessibilityAddTraits(.isHeader)
+        } else if line.hasPrefix("- ") {
+            Text(verbatim: "• " + line.dropFirst(2)).font(T.body)
+        } else if let at = line.range(of: " https://", options: .backwards), let url = URL(string: String(line[at.lowerBound...].dropFirst())) {
+            Link(destination: url) { Text(verbatim: String(line[..<at.lowerBound])).font(T.caption).multilineTextAlignment(.leading) }
+                .help(url.absoluteString)
+        } else {
+            Text(verbatim: line).font(T.body)
+        }
+    }
+}
+
 struct DraftEditor: View {
     @Binding var draft: WorkDraft
     @State private var note = ""
@@ -377,7 +417,7 @@ struct DraftEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label(draft.code ? "Code · Unrun" : draft.email ? "Email draft" : "Writing draft", systemImage: draft.code ? "chevron.left.forwardslash.chevron.right" : draft.email ? "envelope" : "pencil")
+                Label(draft.code ? "Code · Unrun" : draft.email ? "Email draft" : draft.report ? "Research report" : "Writing draft", systemImage: draft.code ? "chevron.left.forwardslash.chevron.right" : draft.email ? "envelope" : draft.report ? "doc.text.magnifyingglass" : "pencil")
                     .font(T.body).foregroundStyle(P.canopy)
                 Spacer()
                 Button(draft.pinned ? "Unpin" : "Keep") {
@@ -389,9 +429,13 @@ struct DraftEditor: View {
             if draft.pinned {
                 Text("Saved on this Mac · Unpin to remove the saved copy").font(T.caption)
             }
-            TextEditor(text: $draft.text).font(draft.code ? .system(size: 13, design: .monospaced) : T.body).scrollContentBackground(.hidden)
-                .onChange(of: draft.text) { _, _ in if draft.pinned { checkpoint() } }
-                .frame(height: draft.code ? 230 : 152).padding(6).background(P.surfaceSunken, in: RoundedRectangle(cornerRadius: 8))
+            if draft.report {
+                ReportView(text: draft.text)
+            } else {
+                TextEditor(text: $draft.text).font(draft.code ? .system(size: 13, design: .monospaced) : T.body).scrollContentBackground(.hidden)
+                    .onChange(of: draft.text) { _, _ in if draft.pinned { checkpoint() } }
+                    .frame(height: draft.code ? 230 : 152).padding(6).background(P.surfaceSunken, in: RoundedRectangle(cornerRadius: 8))
+            }
             HStack {
                 Button("Copy") {
                     NSPasteboard.general.clearContents()
@@ -403,12 +447,12 @@ struct DraftEditor: View {
                         draft.composeGmail { note = "Couldn’t open Gmail in Chrome" }
                     }.buttonStyle(SecondaryButton()).disabled(draft.text.isEmpty)
                 }
-                if draft.code {
+                if draft.code || draft.report {
                     Button("Save As…") {
                         let file = draft.export
                         let panel = NSSavePanel()
                         panel.nameFieldStringValue = file.name
-                        panel.message = file.name == "Draft.md" ? "Save the full reply as notes." : "Save the source block only."
+                        panel.message = draft.report ? "Save the report with its sources." : file.name == "Draft.md" ? "Save the full reply as notes." : "Save the source block only."
                         panel.begin { response in
                             guard response == .OK, let url = panel.url else { return }
                             do {

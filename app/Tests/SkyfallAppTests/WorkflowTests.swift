@@ -51,6 +51,20 @@ import Testing
         #expect(state.scheduledWork.isEmpty)
     }
 
+    @Test func aResearchReportIsShownAsOne() {
+        let state = onboardingState()
+        state.mode = .background
+        var banners: [String] = []
+        state.resultBanner = { banners.append($0) }
+        let text = "# NVIDIA\n\n## Verdict\n\nUp.\n\n## Sources\n\n1. A (a.com) https://a.com/\n"
+        state.receiveWork("writing.preview", ["format":"report","text":text,"combined":"NVDA is up."])
+        #expect(banners == ["NVDA is up."])
+        #expect(state.workDrafts.first?.report == true)
+        #expect(state.workDrafts.first?.export.name == "Research.md")
+        #expect(!WorkDraft(email: false, text: "A poem").report)
+        #expect(!WorkDraft(email: false, text: text, code: true).report)
+    }
+
     @Test func gmailDraftIsEncodedAndUnsent() throws {
         let state = onboardingState()
         state.mode = .background

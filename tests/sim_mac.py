@@ -349,7 +349,7 @@ class Simulation:
             await asyncio.sleep(0.01)
             while quiet < 3:
                 live = s.live
-                busy = (s.turn_busy() or any(not t.done() for t in s.read_jobs) or any(not t.done() for t in s.native_pending)
+                busy = (s.turn_busy() or (s.several_job and not s.several_job.done()) or any(not t.done() for t in s.read_jobs) or any(not t.done() for t in s.native_pending)
                         or live is None or live.queue or (live.worker and not live.worker.done()) or live.pending)
                 quiet = 0 if busy else quiet + 1
                 await asyncio.sleep(0.004)

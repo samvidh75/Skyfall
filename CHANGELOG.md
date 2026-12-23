@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Everyday commands are understood in many more wordings, in Hinglish and when misheard, without a model call. A new wording is learned after it worked.
+- Several everyday commands in one breath run in order: “Lower the sound and close the tab.”
 - New spoken controls: volume, mute, pause, next song, brightness, minimize, hide, full screen, screenshot, lock screen, show desktop, force quit.
 - “Close this tab” also closes the document in front in Photoshop and other apps.
 - “Open Calculator” brings the app to the front in Background mode.

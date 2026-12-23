@@ -37,7 +37,7 @@ class Said:
 # ---------------------------------------------------------------- the words
 _LEAD = re.compile(
     r"^(?:(?:(?:hey|hi|ok|okay) sky ?fall|sky ?fall|hey|ok|okay|alright|so|um+|uh+|erm+|hmm+|now|just|please|kindly|quickly|"
-    r"(?:can|could|would|will) you|i(?:['’]d| would) like (?:you )?to|i (?:want|need) (?:you )?to|go ahead and|let['’]?s|let us|"
+    r"(?:can|could|would|will) you|i(?:['’]d| would) like (?:you )?to|i (?:want|need) (?:you )?to|go ahead and|if you can|if possible|let['’]?s|let us|"
     r"zara|jara|bhai|yaar|arre|are bhai|abhi|jaldi|jaldi se)[, .!]+)+", re.I)
 _TRAIL = re.compile(
     r"(?:[, ]+(?:please|now|right now|right away|immediately|for me|thanks|thank you|thank you very much|ok|okay|quickly|real quick|"
@@ -269,7 +269,8 @@ def _tab_name(s: str) -> str | None:
 
 def core(text: str) -> str:
     """`text` in lower case without the fillers around it."""
-    s = " ".join(text.replace("’", "'").casefold().split()).strip(" .!?,")
+    s = re.sub(r"[\u2600-\u27bf\U0001f000-\U0001faff\ufe0f]", " ", text.replace("’", "'"))  # no emoji
+    s = " ".join(s.casefold().split()).strip(" .!?,")
     return _TRAIL.sub("", _LEAD.sub("", s)).strip(" .!?,")
 
 
@@ -333,6 +334,32 @@ def understand(text: str, wordings: dict[str, str] | None = None) -> Said | None
     return Said(own, said.control, said.value) if own != said.text else said
 
 
+_AND = re.compile(r"\s*(?:,|;|\.|\b(?:and|then|after that|aur|phir)\b)[\s,]*(?:(?:and|then|after that|also|aur|phir)\b[\s,]*)*", re.I)
+_FRONT = re.compile(r"^(?:open|switch|play|search|new tab|next tab|previous tab|reopen|go back)\b", re.I)
+_THIS = re.compile(r"^(?:close|quit|hide|minimize) this\b|^force quit", re.I)
+
+
+def several(text: str, wordings: dict[str, str] | None = None) -> list[str] | None:
+    """Two to four everyday commands said in one breath, in order: "lower the
+    sound and close the tab". None unless every part is one of them.
+
+    "Open Netflix and close this tab" is None too: after the first step "this
+    tab" is another one, and nobody can tell which was meant."""
+    if understand(text, wordings) or not isinstance(text, str) or len(text) > 220 or NEGATIVE.search(text) or LITERAL.search(text):
+        return None
+    parts = [p for p in _AND.split(core(text)) if p and p.strip()]
+    if not 2 <= len(parts) <= 4:
+        return None
+    own = [text[at : at + len(p)] if (at := text.casefold().find(p)) >= 0 else p for p in parts]
+    said = [understand(p, wordings) for p in own]
+    if not all(said):
+        return None
+    out = [x.text for x in said]
+    if any(_THIS.match(x) and any(map(_FRONT.match, out[:i])) for i, x in enumerate(out)):
+        return None
+    return out
+
+
 def _own_case(out: str, text: str) -> str:
     """Names keep the capitals they were written with."""
     plain = " ".join(text.split()).strip(" .!?,")
@@ -352,6 +379,8 @@ def _understand(text: str, wordings: dict[str, str] | None = None) -> Said | Non
     s = core(text)
     if not s:
         return None
+    if re.match(r"(?:never|do(?:n't| not))\b", s) and not _NEGATED_OK.match(s):
+        return None  # before the searches: "never google that"
     if wordings and (said := _learned(s, wordings)):
         return said
     if re.match(r"(?:the )?tv\b", s) or (_DELETES.search(s) and _THINGS.search(s) and not re.search(rf"\b{_T}$", s)) or re.match(r"google class [ac]\b|.*\b(?:next|another|previous) (?:video|movie)\b", s):

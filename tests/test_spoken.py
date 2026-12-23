@@ -9,7 +9,7 @@ from sim_mac import Simulation
 from sim_phrases import CHROME, SAFARI, SHOP
 
 from skyfall import adaptive, reason
-from skyfall.spoken import lesson, nearly, understand
+from skyfall.spoken import lesson, nearly, understand, several
 
 
 @pytest.mark.parametrize("text, command, control", [
@@ -175,3 +175,25 @@ def test_nothing_is_learned_when_learning_is_off(tmp_path):
         assert not list(tmp_path.glob("*.sqlite"))
 
     run(scenario)
+
+
+@pytest.mark.parametrize("text, want", [
+    ("lower the sound and close the tab", ["volume down", "close this tab"]),
+    ("Netflix chalao, Spotify ko band karo", ["open netflix", "close spotify"]),
+    ("mute it, then go back and then take a screenshot", ["mute", "go back", "take a screenshot"]),
+])
+def test_several_in_one_breath(text, want):
+    assert [x.casefold() for x in several(text)] == want
+
+
+@pytest.mark.parametrize("text", [
+    "open netflix and close this tab", "don't mute it and close the tab", "close the tab and tell me a joke", "salt and pepper", "close this tab",
+    "he said mute it and close the tab", "never google that and close the tab", "",
+])
+def test_not_several(text):
+    assert several(text) is None
+
+
+def test_never_is_never_a_search():
+    assert understand("never best laptops google karo") is None and understand("don't google best laptops") is None
+    assert understand("close this tab 😀").text == "close this tab"
