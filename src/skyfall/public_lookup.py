@@ -5,6 +5,7 @@ from email.utils import parsedate_to_datetime
 import math
 import re
 import json
+import sys
 from urllib.parse import urlsplit,quote
 from xml.etree import ElementTree
 import httpx
@@ -385,8 +386,8 @@ async def lookup(q,provider=None):
                         if feed_task.done() and not feed_task.cancelled() and feed_task.exception() is None:
                             evidence.extend(feed_task.result()[:8])
                         return PublicResult(answer + "\nSource · " + source, evidence)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    print("Grounded lookup failed: " + type(exc).__name__, file=sys.stderr)
             hits = await feed_task
         finally:
             if not feed_task.done():
@@ -399,8 +400,8 @@ async def lookup(q,provider=None):
             result=await summarize(provider,q,hits[:6])
             if result:
                 return PublicResult(result,hits)
-        except Exception:
-            pass
+        except Exception as exc:
+            print("Lookup summary failed: " + type(exc).__name__, file=sys.stderr)
     if re.match(r"why\b",q,re.I):
         if re.search(r"share price|stock price|shares?|stock\b",q,re.I):
             return PublicResult("I couldn’t confirm the cause of that price move from recent reports.",hits)

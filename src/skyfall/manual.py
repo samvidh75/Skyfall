@@ -139,6 +139,17 @@ def task_app(text: str) -> str | None:
     return _app(m["a"]) if topic(text) and not (_ONLY_OPEN.match(q) and not re.search(r"\b(?:and|then)\b|,", q)) else None
 
 
+def front_app(text: str, front: str | None) -> str | None:
+    """The app in front, when the task names no app but is work in this one:
+    "remove the background" with Photoshop in front. One word such as "zoom"
+    is no reason to stop and read."""
+    from .workflows import PRIVATE, clean
+
+    if learn_request(text) or PRIVATE.search(text) or _MENTION.search(text) or _ONLY_OPEN.match(clean(text)) or len(topic(text)) < 2:
+        return None
+    return known_app(front)
+
+
 def _stem(word: str) -> str:
     for end in ("ing", "ies", "es", "ed", "s"):
         if word.endswith(end) and len(word) - len(end) >= 3:

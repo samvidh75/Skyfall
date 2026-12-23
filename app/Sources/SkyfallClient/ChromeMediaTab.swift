@@ -33,8 +33,7 @@ public enum ChromeMediaTab {
         guard Thread.isMainThread, syncBrowser(), !created.isEmpty else {
             return "No recent Chrome tabs I can safely identify. I left other tabs alone."
         }
-        let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else {
+        guard ChromePermission.shared.allowed() else {
             return "Chrome automation is unavailable. No tabs closed."
         }
         var found = [String]()
@@ -209,8 +208,7 @@ public enum ChromeMediaTab {
         if !Thread.isMainThread { return DispatchQueue.main.sync { activeStatus(url) } }
         guard let source = statusScript(url.absoluteString),
               NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle else { return nil }
-        let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else { return nil }
+        guard ChromePermission.shared.allowed() else { return nil }
         var error: NSDictionary?
         guard let status = NSAppleScript(source: source)?.executeAndReturnError(&error).stringValue,
               error == nil, ["selected","finished","loading"].contains(status) else { return nil }
@@ -252,8 +250,7 @@ public enum ChromeMediaTab {
         guard Thread.isMainThread, let source = selectionScript(value), syncBrowser() else {
             return "Open a normal Chrome window first."
         }
-        let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false) == noErr else {
+        guard ChromePermission.shared.allowed() else {
             return "Chrome automation is unavailable. No tab selected."
         }
         var error: NSDictionary?
@@ -272,7 +269,7 @@ public enum ChromeMediaTab {
     public static func requestControl(launch: Bool = false, then: @escaping @Sendable () -> Void = {}) {
         let ask: @Sendable () -> Void = {
             DispatchQueue.global(qos: .userInitiated).async {
-                _ = ChromeAccess.status(ask: true)
+                _ = ChromePermission.shared.status(ask: true, wait: 120)
                 then()
             }
         }
@@ -290,10 +287,9 @@ public enum ChromeMediaTab {
         }
         guard syncBrowser(),
               !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty else { return false }
-        let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
         let ask = !attempted && !ChromeTabs.available  // macOS opens the link without Automation: never interrupt a task to ask
         attempted = true
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, ask) == noErr,
+        guard ChromePermission.shared.allowed(ask: ask),
               let source = script(url.absoluteString, previous: accepts(url.absoluteString) ? owned : nil,show:show,newTab:newTab),
               let script = NSAppleScript(source: source) else { return false }
         var error: NSDictionary?
@@ -366,8 +362,7 @@ extension ChromeMediaTab {
     static func inspect(_ operation:String, field:Int) -> String {
         guard let code = inspectionScript(operation,field:field),
               NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle else { return "Select the Chrome page first." }
-        let target = NSAppleEventDescriptor(bundleIdentifier:bundle)
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else { return pageControls() ?? "Chrome automation is unavailable." }
+        guard ChromePermission.shared.allowed() else { return pageControls() ?? "Chrome automation is unavailable." }
         var error:NSDictionary?
         guard let result = NSAppleScript(source:code)?.executeAndReturnError(&error).stringValue,
               error == nil else { return (operation == "inspect" ? pageControls() : nil) ?? "Chrome didn’t allow page inspection." }

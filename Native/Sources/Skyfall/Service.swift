@@ -64,7 +64,7 @@ enum CommandCorrection {
         guard VideoRequest.canRepair(transcript), let session else { return nil }
         // Background requests consume only the in-memory value.
         guard !Task.isCancelled, let key = session.value else { return nil }
-        let endpoint = URL(string:"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent")!
+        let endpoint = URL(string:"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")!
         var request = URLRequest(url:endpoint,timeoutInterval:5)
         request.httpMethod = "POST"
         request.setValue(key,forHTTPHeaderField:"x-goog-api-key")
@@ -78,7 +78,7 @@ enum CommandCorrection {
         let body:Object = [
             "systemInstruction":["parts":[["text":rules]]],
             "contents":[["parts":[["text":transcript]]]],
-            "generationConfig":["temperature":0, "maxOutputTokens":96]
+            "generationConfig":["temperature":0, "maxOutputTokens":96, "thinkingConfig":["thinkingLevel":"minimal"]]
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject:body)
         let client = URLSession(configuration:.ephemeral)

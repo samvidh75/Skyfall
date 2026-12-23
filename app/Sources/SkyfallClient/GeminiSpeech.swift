@@ -84,15 +84,21 @@ public final class GeminiSpeech: NSObject, SpeechEngine, AVAudioPlayerDelegate {
         [404,405,408,429,500,502,503,504].contains(code)
     }
 
+    /// Google shuts the preview voice down on 30 January 2027. Once it says the
+    /// model is gone, go straight to its successor instead of asking twice per reply.
+    static func gone(_ code: Int) -> Bool { code == 404 || code == 410 }
+    @MainActor private static var previewGone = false
+
     private static func synthesize(_ text:String, voice:String, key:String) async throws -> Data {
         let session = URLSession(configuration:.ephemeral)
         defer { session.invalidateAndCancel() }
-        for legacy in [true,false] {
+        for legacy in await previewGone ? [false] : [true,false] {
             try Task.checkCancellation()
             let req = try request(text,voice:voice,key:key,legacy:legacy)
             let (data,reply) = try await session.data(for:req)
             let code = (reply as? HTTPURLResponse)?.statusCode ?? 0
-            if legacy && Self.retryable(code) { continue }
+            if legacy && gone(code) { await MainActor.run { previewGone = true } }
+            if legacy && (Self.retryable(code) || gone(code)) { continue }
             guard code == 200 else { throw OpenAISpeech.FetchError.status(code) }
             do { return try audio(data) }
             catch {
@@ -126,12 +132,15 @@ public final class GeminiSpeech: NSObject, SpeechEngine, AVAudioPlayerDelegate {
     }
 
     @MainActor private func stream(_ text: String, id: UUID) async throws {
+        guard !Self.previewGone else { throw URLError(.resourceUnavailable) }
         var req = try Self.request(text,voice:voice,key:key,legacy:true)
         req.url = URL(string:"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:streamGenerateContent?alt=sse")
         let session = URLSession(configuration:.ephemeral)
         defer { session.invalidateAndCancel() }
         let (events,response) = try await session.bytes(for:req)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if Self.gone(code) { Self.previewGone = true }
+        guard code == 200 else { throw URLError(.badServerResponse) }
         var pending = Data()
         var end = 0.0
         var count = 0

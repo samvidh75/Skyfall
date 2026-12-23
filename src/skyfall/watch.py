@@ -29,10 +29,10 @@ _NOT_LEARNED = re.compile(r"1password|bitwarden|lastpass|dashlane|keepass|keycha
 _EVERYDAY = {"press cmd+tab", "press cmd+c", "press cmd+v", "press cmd+x", "press cmd+z", "press cmd+a", "press cmd+space", "press cmd+q", "press cmd+w"}
 
 _WATCH = re.compile(
-    r"(?:ok |okay |hey |now |please )*(?:watch(?: and learn)?(?: what| how)?(?: me| i)(?: do(?: it| this| that)?)?|let me show you|i(?:['’]ll| will) show you|learn (?:this |it )?from me|"
+    r"(?:ok |okay |hey |now |please )*(?:watch(?: and learn)?(?: what| how| as| while)?(?: me| i)(?: do(?: it| this| that)?)?|let me show you|i(?:['’]ll| will) show you|learn (?:this |it )?from me|"
     r"see how i(?: do(?: it| this| that)?)?)(?:[:,]? (?:how to|how i|how you|while i|when i|as i)? ?(?P<task>.{3,120}))?", re.I)
 _SHOWN = re.compile(
-    r"(?:ok |okay |now |and |there |so )*(?:(?:i['’]?m |i am |that['’]?s |all )?(?:done|finished)|that['’]?s (?:it|how(?: you do it| it['’]?s done| i do it)?|all)|"
+    r"(?:ok |okay |now |and |there |so )*(?:(?:i['’]?m |i am |that['’]?s |all )?(?:done|finished)|that['’]?s (?:it|how(?: you do it| it['’]?s done| i do it|(?: you| i| we| to) .{2,80})?|all)|"
     r"(?:did you )?(?:got it|see|learn(?:ed)?(?: it| that)?)|stop watching)", re.I)
 _BARE = {"do", "do it", "do this", "do that", "it", "this", "that"}
 

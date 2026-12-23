@@ -278,3 +278,8 @@ import Testing
         #expect(!ChromeMenuClose.isPrivate("What is Incognito mode? - Google Chrome"))
     }
 }
+
+@Test func aRetiredPreviewVoiceIsNotAskedAgain() {
+    #expect(GeminiSpeech.gone(404) && GeminiSpeech.gone(410))
+    for code in [200, 401, 429, 500, 503] { #expect(!GeminiSpeech.gone(code)) }
+}

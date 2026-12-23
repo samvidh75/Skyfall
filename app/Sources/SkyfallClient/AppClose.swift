@@ -219,20 +219,18 @@ struct AppClose {
 
 /// Whether macOS lets Skyfall control Chrome.
 enum ChromeAccess {
-    static func status(ask: Bool) -> OSStatus {
-        let target = NSAppleEventDescriptor(bundleIdentifier:"com.google.Chrome")
-        return AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,ask)
-    }
+    static var granted: Bool { ChromePermission.shared.allowed() }
+    /// macOS was never asked, so asking helps.
+    static var undecided: Bool { ChromePermission.shared.status() == ChromePermission.notAsked }
 
-    static var granted: Bool { status(ask:false) == noErr }
-    /// macOS was never asked (errAEEventWouldRequireUserConsent), so asking helps.
-    static var undecided: Bool { status(ask:false) == -1744 }
-
-    /// Lets macOS ask when it never has. Off the main thread: it waits for the answer.
+    /// Lets macOS ask when it never has. Off the main thread: it waits for the
+    /// answer, but not for ever, so the command behind it still runs.
     static func ensure() async -> Bool {
         guard undecided else { return granted }
         return await withCheckedContinuation { done in
-            DispatchQueue.global(qos:.userInitiated).async { done.resume(returning: status(ask:true) == noErr) }
+            DispatchQueue.global(qos:.userInitiated).async {
+                done.resume(returning: ChromePermission.shared.status(ask:true,wait:60) == noErr)
+            }
         }
     }
 }
@@ -366,8 +364,7 @@ struct ChromeCloseTarget {
         """
     }
     static func run(_ code: String) -> String? {
-        let target = NSAppleEventDescriptor(bundleIdentifier:"com.google.Chrome")
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else { return nil }
+        guard ChromePermission.shared.allowed() else { return nil }
         var error: NSDictionary?
         let result = NSAppleScript(source:code)?.executeAndReturnError(&error).stringValue
         return error == nil ? result : nil
@@ -465,8 +462,7 @@ struct NamedChromeTab: Equatable {
     static let unmatched = "I couldn’t match the visible page to one Chrome tab. Try its title."
 
     static func current(in browser:NSRunningApplication, reason:inout String) -> Self? {
-        let target = NSAppleEventDescriptor(bundleIdentifier:"com.google.Chrome")
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else {
+        guard ChromePermission.shared.allowed() else {
             reason = noAccess
             return nil
         }
@@ -566,8 +562,7 @@ struct NamedChromeTab: Equatable {
     private static let actionScript = NSAppleScript(source: removal)
 
     static func read() -> [Self]? {
-        let target = NSAppleEventDescriptor(bundleIdentifier:"com.google.Chrome")
-        guard AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,false) == noErr else { return nil }
+        guard ChromePermission.shared.allowed() else { return nil }
         var error: NSDictionary?
         guard let result = inventoryScript?.executeAndReturnError(&error),
               error == nil, result.descriptorType == typeAEList else { return nil }

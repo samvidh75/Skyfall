@@ -2266,7 +2266,9 @@ class Session:
                 and provider is None and decider is None and resolve_platform(self.platform) == "macos"
                 and (mode or self.mode) in ("background", "drive") and not self.target_app):
             want = recent_files.wanted(text)
-            app = manual.task_app(text) if self.may_learn_apps() else None
+            app = None
+            if self.may_learn_apps():
+                app = manual.task_app(text) or (None if want else manual.front_app(text, self.state.get("frontmost_app")))
             if want or app:  # reading takes a moment; "stop" must get through meanwhile
                 self.idle()
                 options = {"_routed": _routed, "_approach": _approach}
