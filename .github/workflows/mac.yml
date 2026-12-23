@@ -11,29 +11,10 @@ concurrency:
   group: mac-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  swift-tests:
-    name: Swift tests
-    runs-on: macos-15-intel  # the arm64 Macs were often out of capacity; the app job builds on arm64
-    timeout-minutes: 60
-    env:
-      SKYFALL_KEYCHAIN_SERVICE: ai.skyfall.tests  # never the app's own Keychain items
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - run: swift --version
-      - name: Build the client and its tests
-        run: swift build --package-path app --build-tests
-      - name: Test the client
-        timeout-minutes: 20  # one at a time: many wait for real timers and the main thread
-        run: scripts/mac_tests.sh app 900 --skip-build --no-parallel
-      - name: Test Live
-        timeout-minutes: 15
-        run: swift test --package-path Native
   app:
-    name: Full app
+    name: Mac app and Swift tests
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -57,3 +38,17 @@ jobs:
       - name: Planner log
         if: failure()
         run: cat "$RUNNER_TEMP/selftest/brain.log" || true
+      # In the same job: Apple silicon Macs are often out of capacity, so one
+      # machine does everything. Intel Macs there cannot draw SwiftUI images.
+      - run: swift --version
+      - name: Build the client and its tests
+        run: swift build --package-path app --build-tests
+      - name: Test the client
+        timeout-minutes: 15  # one at a time: many wait for real timers and the main thread
+        run: scripts/mac_tests.sh app 780 --skip-build --no-parallel
+        env:
+          SKYFALL_KEYCHAIN_SERVICE: ai.skyfall.tests  # never the app's own Keychain items
+      - name: Test Live
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: swift test --package-path Native

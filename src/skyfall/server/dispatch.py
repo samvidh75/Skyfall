@@ -18,9 +18,10 @@ from ..brain.loop import STOPPED_BEFORE_SEND, Brain
 from ..clock import ActionTiming
 from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, describe_command, parse_line
 from ..elements import _clean_text
+from ..open_links import carries_data
 from ..platforms import resolve_platform
 from ..act.keys import normalize_key
-from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside
+from ..safety.gate import MODIFIER_KEYS, SafetyGate, Verdict, _unside
 from ..tasks.routines import Recording
 
 
@@ -133,6 +134,9 @@ def planner_feedback(text: str) -> str:
     return text
 
 
+LINK_DATA = "this link can carry data to a site you did not name"
+
+
 class WireGate(SafetyGate):
     def __init__(self, session, decider):
         self.s = session
@@ -156,6 +160,16 @@ class WireGate(SafetyGate):
 
         self.held = session.held
         self.line = session.typed_line
+        # The request a model plans for (Session.start). None: the lines come
+        # from the user's own words, so a link in them is the user's.
+        self.planned_for: str | None = None
+
+    async def assess(self, cmd, *args, **kwargs):
+        v = await super().assess(cmd, *args, **kwargs)
+        if (v.action == "allow" and self.planned_for is not None and cmd.verb in ("open", "type", "el_type")
+                and carries_data(cmd.args["text"], self.planned_for)):
+            return Verdict("confirm", LINK_DATA, v.risk, v.decision_ms, v.backend)
+        return v
 
     def reported_held(self) -> set[str]:
         """Keys the client says are down (client.state `held`), named as the
@@ -191,6 +205,8 @@ class WireGate(SafetyGate):
             if verdict.reason.startswith("target is ")
             else (verdict.reason if verdict.reason.startswith("the focused element") else "")
         )
+        if verdict.reason == LINK_DATA:
+            target = LINK_DATA
         what = f"{cmd.raw} ({target})" if target else describe_command(cmd)
         approved = await s.request(
             key,

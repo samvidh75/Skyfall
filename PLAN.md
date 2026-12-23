@@ -21,6 +21,7 @@ What Skyfall still lacks, most valuable first. Rank = impact × how often it com
 
 | Gap | Proof |
 |---|---|
+| A hijacked model could leak data in a link | `tests/test_hijacked_planner.py` |
 | Every new screen cost a model call | `tests/test_ahead.py`, `scripts/bench_ahead.py` |
 | A wrong “done” was believed for everyone without an OpenAI key | `tests/test_end_to_end.py` |
 | Everyday commands failed in most wordings | [BENCHMARKS.md](BENCHMARKS.md): 13% before; 69% on wordings never tuned on |

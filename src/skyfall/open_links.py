@@ -34,6 +34,34 @@ def instant_link(name: str) -> str | None:
     return None
 
 
+# Sites a planner may search without asking: what follows the ? reaches only
+# them, not whoever wrote the page the planner is reading.
+_SEARCHED = re.compile(
+    r"(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|bing\.com|duckduckgo\.com|youtube\.com|wikipedia\.org|amazon\.(?:com|in|co\.uk|de)|"
+    r"flipkart\.com|netflix\.com|spotify\.com|apple\.com|adobe\.com|microsoft\.com)$")
+_PLAIN_PATH = 60
+
+
+def carries_data(text: str, task: str) -> bool:
+    """A web address with room for data (a query, a fragment, a long path or
+    host) on a site the user's request does not name. A page that takes over
+    the planner could use one to send away what is on the screen: opening it
+    is enough, no button is pressed."""
+    link = instant_link(text.strip()) or ""
+    if link_error(link) or not link.lower().startswith(("http://", "https://")):
+        return False
+    url = urlsplit(link)
+    host = (url.hostname or "").lower().removeprefix("www.")
+    words = re.sub(r"[^\w]+", "", task.casefold())
+    labels = host.split(".")
+    site = labels[-3] if len(labels) > 2 and labels[-2] in {"co", "com", "org", "gov", "ac", "net"} else labels[-2] if len(labels) > 1 else host
+    if len(site) >= 3 and re.sub(r"[^\w]+", "", site) in words and len(labels) <= 4 and max(map(len, labels)) <= 30:
+        return False
+    if _SEARCHED.search(host) and not url.path.startswith(("/url", "/ck")) and host.count(".") <= 3:
+        return False
+    return bool(url.query or url.fragment or len(url.path) > _PLAIN_PATH or len(labels) > 4 or max(map(len, labels)) > 30)
+
+
 def link_error(name: str) -> str | None:
     """Plain app and folder names are resolved by the client as before."""
     name = name.strip()
