@@ -25,7 +25,7 @@ These scores are the author’s judgement, from 0 to 10. They are **not measurem
 | Area | Weight | Skyfall | Skydive | Why |
 |---|---:|---:|---:|---|
 | Finishing long tasks on screen | 25 | 4 | 8 | Skyfall works from single pictures. Skydive watches live video |
-| Speed of long tasks | 15 | 4 | 9 | OpenAI reports about 2 minutes instead of 11 for its earlier agent. Skyfall is unmeasured |
+| Speed of long tasks | 15 | 5 | 9 | OpenAI reports about 2 minutes instead of 11 for its earlier agent. Skyfall can now plan across several screens in one reply (3 model calls became 1 in a [stand-in test](BENCHMARKS.md)), untried with a real model |
 | Proven reliability | 15 | 3 | 7 | Skyfall has no users yet. Skydive is a launched product with early reviews |
 | Short everyday commands | 10 | 8 | 7 | Skyfall needs no model for them, but misses 31% of wordings it has not seen |
 | Safety | 10 | 7 | 8 | Both ask before sending or deleting. Only OpenAI published test results |
@@ -33,7 +33,7 @@ These scores are the author’s judgement, from 0 to 10. They are **not measurem
 | Research | 5 | 6 | 9 | Skyfall’s verdicts are untried with a real model |
 | Privacy | 5 | 6 | 6 | Skyfall keeps short commands local, but pictures go to your model provider. OpenAI says it does not store the screen |
 | Easy to install | 5 | 3 | 9 | Skyfall is not signed |
-| **Weighted total** | **100** | **5.2** | **7.5** | |
+| **Weighted total** | **100** | **5.4** | **7.5** | |
 
 Left out because nothing is known about Skydive: Hinglish, learning your wordings, and learning an app from its manual. Skyfall has all three.
 
@@ -42,7 +42,7 @@ OpenAI published no absolute accuracy score for Skydive and no prompt injection 
 ### What would raise Skyfall’s score
 
 1. **A day of real use on a Mac**, with every failure fixed. Affects reliability and long tasks, 40% of the weight.
-2. **A faster look at the screen**: send only what changed, and plan several steps for each picture.
+2. **A faster look at the screen**: send only what changed. Planning several screens in one reply is built; tune it with a real model.
 3. **The 50-request test below**, so these scores become measurements.
 4. **Signing and a normal download.**
 

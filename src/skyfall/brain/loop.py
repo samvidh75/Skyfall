@@ -27,6 +27,7 @@ from ..act.mapping import Mapping
 from ..clock import ActionTiming, SessionClock
 from ..tool_learning import CONTROL_LABELS
 from .. import draw
+from . import ahead
 from ..commands import (
     GUIDE_VERBS,
     MAX_LABEL_CHARS,
@@ -35,7 +36,6 @@ from ..commands import (
     MUTATING,
     NORM1000,
     Command,
-    LineParser,
     Rejected,
     coordinate_space,
     element_name,
@@ -492,6 +492,8 @@ class Brain:
         self._turn_ran = False  # an action line of this turn ran without an error
         self._acted = False  # an action line of this run ran without an error
         self._doubted = False  # this run's "done" was already sent back for doing nothing
+        self._later: list[str] = []  # lines waiting for a control to appear (ahead.py)
+        self._script: list[str] | None = None  # those lines, once it has
         self._looks = 0  # second looks at the finished screen (_look_again)
         self.pending_control = None
         # Hints that go to the model but stay out of run logs (the user's memory).
@@ -1765,6 +1767,68 @@ class Brain:
             or (self.frame_ready and frame is not None and not self.frame_ready(frame))
         )
 
+    async def _replay(self, lines: list[str], table):
+        """A held-back part of the model's reply, as a stream of its own."""
+        ready, why = ahead.resolve(lines, table)
+        if why:
+            self.feedback.append(f"The rest of your plan did not run: {why}. Look at the new screenshot and plan from there.")
+        yield "\n".join(ready) + "\n"
+
+    async def _turn_through(self, turn: int) -> tuple[int, bool]:
+        """A turn, and the parts of its reply that waited for a new screen."""
+        self._later, self._script = [], None
+        start = len(self.confirmed)
+        total, stopped = await self._turn(turn)
+        for _ in range(ahead.MAX_STAGES):
+            later, self._later = self._later, []
+            if not later or stopped or self._stopping() or self._done_summary is not None:
+                break
+            name = ahead.expected(later[0])
+            if any(not re.search(r"\(ok(?:, [a-z ]+)?\)$", c) for c in self.confirmed[start:]):
+                why = "an earlier line did not run"
+            elif name is None:
+                why = 'write expect "Name" with the name of one control'
+            else:
+                why = await self._await_control(name)
+            if why is None and len(later) > 1:
+                start = len(self.confirmed)
+                self._script = later[1:]
+                self._log("ahead", turn=turn, lines=len(later) - 1)
+                n, stopped = await self._turn(turn)
+                total += n
+                continue
+            if why:
+                self._log("ahead_dropped", turn=turn, lines=len(later) - 1)
+                self.feedback.append(f"The lines after {later[0]!r} did not run: {why}. Look at the new screenshot and plan from there.")
+            break
+        self._later = []
+        return total, stopped
+
+    async def _await_control(self, name: str) -> str | None:
+        """Wait until a control called `name` is on the screen that followed
+        the last action. None when it is, else why the plan stops here."""
+        if self.elements is None or self.cfg.dry_run or self.cfg.guide:
+            return "the controls on the screen cannot be read here"
+        seq = self._seq_at_mutation if self._last_mutating_cmd is not None else None
+        if await self._settle():
+            return "the last action changed nothing on screen"
+        end = self.clock.now() + ahead.EXPECT_S
+        while not self._stopping():
+            frame, table = self.ring.newest(), self.elements.latest
+            if (
+                frame is not None
+                and table is not None
+                and table.fits(frame.width, frame.height)
+                and (seq is None or table.frame_seq > seq)
+                and not self._frames_held_now()
+                and ahead.named(table, name)
+            ):
+                return None
+            if self.clock.now() >= end:
+                return f"no control named {name!r} appeared in {ahead.EXPECT_S:.0f} s"
+            await asyncio.sleep(0.02)
+        return "stopped"
+
     async def _turn(self, turn: int) -> tuple[int, bool]:
         """Run one planner turn. Returns (#commands, stopped_early)."""
         frames = self.ring.latest(self.cfg.frames_per_turn)
@@ -1841,9 +1905,13 @@ class Brain:
         logged = build_context(
             **{**parts, "hints": [h for h in self.hints if h not in self.private_hints], "app_notes": None}
         )
-        self.feedback = []
-        images = list(frames) + self.extra_images
-        self.extra_images = []
+        script, self._script = self._script, None
+        if script is None:  # the model reads these; a held-back plan does not
+            self.feedback = []
+            images = list(frames) + self.extra_images
+            self.extra_images = []
+        else:
+            images = []
         prompt = system_prompt(
             self.space,
             pointer=self.pointer is not None and not self.cfg.guide,
@@ -1879,7 +1947,7 @@ class Brain:
             elements=len(table) if table else 0,
         )
 
-        parser = LineParser(width=frame.width, height=frame.height, space=self.space, elements=table if table else None)
+        parser = ahead.AheadParser(width=frame.width, height=frame.height, space=self.space, elements=table if table else None)
         queue: asyncio.Queue = asyncio.Queue()
         n_cmds = 0
         watchers: list[asyncio.Task] = []
@@ -1911,7 +1979,10 @@ class Brain:
         if trace := getattr(self, "visual_trace", None):
             trace(f"Screen request seq={frame.seq} age_ms={max(0,round((request_t-obs_t)*1000))} "
                   f"images={len(images)} controls={len(table) if table else 0} observe={self.cfg.guide}")
-        stream = self.provider.stream(messages, images=images, max_tokens=self.cfg.max_tokens)
+        if script is None:
+            stream = self.provider.stream(messages, images=images, max_tokens=self.cfg.max_tokens)
+        else:
+            stream = self._replay(script, table)
         line_start: float | None = None
         stopped = False
         text_parts: list[str] = []
@@ -2021,6 +2092,8 @@ class Brain:
                     )
                 else:
                     handle(parser.flush(), self.clock.now(), line_start)
+                    if not (rejected or done_queued):
+                        self._later = parser.later
             queue.put_nowait(None)
             await disp_task
         except (asyncio.CancelledError, Exception) as exc:
@@ -2070,7 +2143,7 @@ class Brain:
                 f"The {len(skipped)} line(s) after the rejected line did not run: {shown}. "
                 "Look at the new screenshot and plan from there."
             )
-        if n_cmds == 0 and not cut and not skipped:
+        if n_cmds == 0 and not cut and not skipped and not parser.later and script is None:
             self.feedback.append("Your last reply had no valid command lines. Reply with commands only.")
             if parser.prose:
                 self.print(f"model prose (ignored): {parser.prose[-1][:160]!r}")
@@ -2655,7 +2728,7 @@ class Brain:
             # _turn hands these to the model and clears them; a turn planned
             # again after a model blip gets them back.
             feedback_before, images_before = list(self.feedback), list(self.extra_images)
-            turn_task = asyncio.create_task(self._turn(turn))
+            turn_task = asyncio.create_task(self._turn_through(turn))
             if early is not None:
                 try:
                     p = await early

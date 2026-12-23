@@ -1,0 +1,79 @@
+"""Planning past a screen change without asking the model again.
+
+    open "Notes"
+    expect "New Note"
+    press #"New Note"
+    type "Buy milk"
+
+`expect "Name"` holds the lines after it back until a control with that name is
+on the screen. They then run like a new turn on that screen: the newest frame
+and element table, the same safety gate. They may name controls (`#"Name"`) and
+press keys. Element numbers and coordinates belong to the screenshot the model
+saw, so a line with those ends the plan and the model looks again.
+"""
+
+from __future__ import annotations
+
+import re
+
+from ..commands import LineParser, element_names
+
+EXPECT = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)?`?expect\s+[\"“”']([^\"“”]{1,80}?)[\"“”']`?\s*$", re.I)
+_LOOSE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)?`?expect\b", re.I)
+_NAMED = re.compile(r"^(press|click|focus|type)\s+#\s*[\"“”]([^\"“”]{1,80})[\"“”](.*)$", re.I | re.S)
+_BLIND = re.compile(r"^(?:type|press|hold|release|open|wait|say|note|task|done)\b(?!\s*#)(?!\s+mouse\b)", re.I)
+EXPECT_S = 6.0
+MAX_STAGES = 4
+
+
+class AheadParser(LineParser):
+    """LineParser that keeps `expect` and everything after it in `later`."""
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.later: list[str] = []
+
+    def _line(self, line: str) -> list:
+        text = line.strip()
+        if self.later or _LOOSE.match(text):
+            if text and not text.startswith("```"):
+                self.later.append(text)
+            return []
+        return super()._line(line)
+
+
+def expected(line: str) -> str | None:
+    m = EXPECT.match(line)
+    return m[1].strip() if m else None
+
+
+def _key(name: str) -> str:
+    return " ".join(name.casefold().rstrip(" .…").split())
+
+
+def named(table, name: str) -> list[int]:
+    """Numbers of the enabled controls with exactly this name. Those in an
+    open menu or dialog hide the ones behind them."""
+    want = _key(name)
+    hits = [n for n, el in table.elements.items() if el.get("enabled") is not False and want in map(_key, element_names(el))]
+    return [n for n in hits if table.elements[n].get("layer")] or hits
+
+
+def resolve(lines: list[str], table) -> tuple[list[str], str]:
+    """The lines that can run on this screen, with names turned into element
+    numbers, and why the next one cannot ("" when all can). Lines after
+    another `expect` are left for the screen they are about."""
+    out: list[str] = []
+    for i, line in enumerate(lines):
+        if _LOOSE.match(line):
+            return out + lines[i:], ""
+        if m := _NAMED.match(line):
+            hits = named(table, m[2]) if table is not None else []
+            if len(hits) != 1:
+                return out, f"{len(hits) or 'no'} controls are named {m[2]!r}"
+            out.append(f"{m[1]} #{hits[0]}{m[3]}")
+        elif _BLIND.match(line):
+            out.append(line)
+        else:
+            return out, f"{line[:60]!r} needs the new screenshot"
+    return out, ""
