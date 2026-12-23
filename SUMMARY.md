@@ -1,0 +1,74 @@
+# Summary
+
+State on 2026-12-23. **Nothing has been tried by hand on a Mac or with a real Gemini key.** The brain was tested on a simulated Mac. What only you can do is in [NEEDS_SAM.md](NEEDS_SAM.md).
+
+## What changed
+
+- **Everyday commands your way.** Closing and switching tabs, opening and quitting apps, sound, windows, media and screenshots, in English or Hinglish, without a model call. Two to four in one breath run in order.
+- **“Close this tab” knows where it is.** The exact tab in Chrome, the document in front in Photoshop and other apps.
+- **“Open Netflix” without the app** opens the website. Twenty Indian services were added.
+- **Research.** “What will happen to NVIDIA?” gives the price, a verdict and a report with numbered sources. Reasons without support in a source are dropped.
+- **Rate limits.** Questions wait and are answered instead of being refused.
+- **Learning.** A new wording is remembered after it worked. “No, not that” forgets it.
+- **Unknown games.** The planner is told to read the rules and make one move per new picture. Whether it plays well is unknown.
+- Earlier in this branch: long tasks, button reading, live vision, the reasoning step. See the [changelog](CHANGELOG.md).
+
+## Numbers
+
+| Test, on a simulated Mac with a stand-in model | Before | Now |
+|---|---:|---:|
+| Everyday phrases used for tuning | 13% (172/1314) | 99.6% (1309/1314) |
+| **Phrases never used for tuning** | not measured | **69% (228/332)** |
+| Ordinary talk that wrongly caused an action | 1 of 51 | 0 of 166 |
+| Ten commands in five seconds | not measured | all ten, no model request |
+| Ten questions at a limit of 3 per 2 s | 8 of 10 answered | 10 of 10 |
+
+The 69% is the honest one: it is closest to what you will see. Details: [BENCHMARKS.md](BENCHMARKS.md).
+
+Full Python suite: 5,884 passed, 26 failed, 22 errors, 44 skipped. The same 26 and 22 fail without these changes, because files are missing from this snapshot or the tests need a Mac.
+
+## Open issues
+
+- The Mac app compiles, but its full test run had never finished on GitHub; see the [pull request](https://github.com/samvidh75/Skyfall/pull/1) for the latest result.
+- Research was tested with made-up web pages only.
+- Pause and play are the same key.
+- What comes next is ranked in [PLAN.md](PLAN.md). Skyfall is not shown to beat Freefall or Skydive: [COMPARISON.md](COMPARISON.md).
+
+## Test it on your Mac
+
+Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
+
+1. Get the branch.
+
+   ```bash
+   git clone -b claude/bold-archimedes-uoyz7t https://github.com/samvidh75/Skyfall.git skyfall-test
+   ```
+
+2. Build the app. [Setup](docs/SETUP.md) lists what must be installed first.
+
+   ```bash
+   cd skyfall-test && PY=python3.13 bash build-fusion.sh
+   ```
+
+3. Open it. Grant Microphone, Accessibility and Screen Recording, add your Gemini key in Settings and choose **Background**.
+
+   ```bash
+   open .fusion/Skyfall.app
+   ```
+
+4. Turn on **Live** and say each line. Note what happens and how long it takes.
+
+   | Say | Expect |
+   |---|---|
+   | “Open Netflix” | The website, in Chrome |
+   | “Ye tab band karo” | Only that tab closes |
+   | “Close this tab”, with a test image open in Photoshop | That document closes, or Photoshop asks to save |
+   | “Lower the sound and take a screenshot” | Both, in that order |
+   | “Open Calculator” | It comes to the front |
+   | “Force quit Calculator” | It asks first |
+   | “What do you think will happen to NVIDIA?” | A short verdict, then a report with sources |
+   | “Play this game”, with a simple puzzle open | One move at a time |
+   | Five questions, quickly | All answered, maybe after a wait |
+   | “Stop”, during an answer | Silence at once |
+
+5. For anything that goes wrong, write down the exact words you said and the log text from **Copy a report**. Real misses are worth more than any test here.
