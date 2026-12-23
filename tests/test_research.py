@@ -133,6 +133,27 @@ def test_nvidia_from_the_question_to_the_report(monkeypatch, tmp_path):
     assert saved.read_text() == report["text"] and saved.stat().st_mode & 0o077 == 0
 
 
+def test_a_result_must_be_about_the_subject():
+    pumps = Ask("heat pumps versus gas boilers", False)
+    assert research.about(pumps, "Do heat pumps work in old buildings?") and research.about(pumps, "A Heat Pump Might Be Right for Your Home")
+    assert not research.about(pumps, "Heat (1995 film)") and not research.about(pumps, "Miami Heat scores")
+    assert research.about(Ask("Reliance Industries", True), "Reliance shares rise") and not research.about(Ask("Tesla", True), "Ford shares rise")
+
+
+def test_a_grocery_is_not_a_share():
+    def milk(request):
+        if "yahoo" in request.url.host and "search" in request.url.path:
+            return httpx.Response(200, json={"quotes": [{"symbol": "MILK", "quoteType": "EQUITY", "shortname": "Milk Corporation",
+                                                         "longname": "Milk Corporation", "exchange": "NMS", "exchDisp": "NASDAQ"}]})
+        if "yahoo" in request.url.host:
+            return httpx.Response(200, json={"chart": {"result": [{"meta": {"symbol": "MILK", "currency": "USD", "regularMarketPrice": 23.5,
+                                                                            "regularMarketTime": int(time.time()) - 60}}]}})
+        return httpx.Response(503)
+
+    a, _, quote = asyncio.run(research.gather(ask("should I buy milk"), lambda: httpx.AsyncClient(transport=httpx.MockTransport(milk))))
+    assert not a.finance and not quote
+
+
 def test_no_web_says_so(monkeypatch, tmp_path):
     r, events, prompts = say(monkeypatch, tmp_path, "should I buy NVIDIA shares", handler=lambda request: httpx.Response(503))
     assert not prompts and "couldn’t find enough sources" in " ".join(r.said)

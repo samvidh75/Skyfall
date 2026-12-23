@@ -11,7 +11,7 @@ Written 2026-12-23. **No benchmark here shows that Skyfall beats either one.** N
 | Rate limits | Waits, tells you, and answers | Unknown | Weekly allowance; a few hours of use can exhaust it | Skyfall for light use |
 | Hinglish and misheard names | Built in; 69% of wordings never seen before | Unknown | Unknown | Not known |
 | Learns your wordings | Yes, on your Mac | Unknown | Unknown | Not known |
-| Research with checked citations | Yes; not yet tried on the live web | Unknown | ChatGPT has mature research tools | **Skydive** |
+| Research with checked citations | Yes; searches work on the live web, the verdict is untried with a real model | Unknown | ChatGPT has mature research tools | **Skydive** |
 | Unknown games | Told how to learn the rules; never measured | Unknown | Faster loop, so likely better | **Skydive** |
 | Local models | Yes | Yes | No | Skyfall, Freefall |
 | Asks before sending or deleting | Yes | Has confirmation controls | Yes, plus a published safety evaluation | **Skydive** (evidence) |

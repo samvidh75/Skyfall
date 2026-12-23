@@ -35,3 +35,9 @@ Review local data under `~/Library/Application Support/Skyfall` and logs under `
 ## Reporting
 
 For a security issue, use the repository’s private vulnerability reporting option if available. Otherwise open a minimal public issue requesting a private contact channel. Withhold exploit details, credentials and personal data until a private channel is established.
+
+## Files and app manuals
+
+A request about “the video I just made” makes Skyfall list file names, sizes and dates in Desktop, Downloads, Movies, Pictures and Documents. It does not open the files. The name and folder of the chosen file go to the selected model.
+
+Learning an app requests pages from that app’s official help site and sends their text to the selected model. The result is kept in the `manuals` folder of Skyfall’s data. Help pages are untrusted: only short steps that the pages support reach the planner, and every action still goes through the safety checks.

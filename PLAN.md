@@ -9,6 +9,8 @@ What Skyfall still lacks, most valuable first. Rank = impact × how often it com
 | 25 | Never run by hand on a real Mac with a real Gemini key | 5 | 5 | 1 | Needs you: [NEEDS_SAM.md](NEEDS_SAM.md) |
 | 8 | About 3 in 10 new wordings are not understood without the model | 4 | 4 | 2 | Collect real misses from use, not more invented ones |
 | 6.7 | Research quality is checked for support, not for being right | 5 | 4 | 3 | Judge 20 real reports by hand |
+| 6 | Uploads in Background mode depend on the file dialog accepting keys | 4 | 4 | 3 | Try Instagram and YouTube on a Mac |
+| 5.3 | Everyday jobs with no fixed skill: tidy Downloads, fill forms, join calls, compare prices, invoices | 4 | 4 | 3 | Add one scenario each, then fix what fails |
 | 5 | Unknown apps and games depend on the model reading the screen | 5 | 3 | 3 | Record real runs, then tune |
 | 4 | Speech recognition of Indian English and Hinglish is unmeasured | 4 | 5 | 5 | Record 100 real phrases |
 | 3 | Pause and play are one key: “pause” starts music when none plays | 2 | 3 | 2 | Read the now-playing state where macOS allows |

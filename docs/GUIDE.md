@@ -47,6 +47,20 @@ Deleting is never treated as closing: “Delete this file” goes to the planner
 
 If a wording is new, the model works out which command you mean. With Memory and Learning on, Skyfall remembers it once it worked, and the next time needs no model. Closing something has to work twice. Say “No, not that” right after a wrong action to forget the wording. “Reset learning” forgets all of them.
 
+## Teach it an app
+
+“I want you to use Photoshop” or “Learn Blender” makes Skyfall open the app’s official help site first. It saves the list of all help pages and learns the essentials. When you then ask for something, such as “Use Photoshop to remove the background”, it reads the pages about that task before it starts. It asks the site for pages only; your request is not sent there.
+
+- It knows the help sites of Photoshop, Illustrator, Premiere Pro, After Effects, InDesign, Lightroom, Acrobat, iMovie, Final Cut Pro, Logic Pro, GarageBand, Keynote, Apple Pages, Apple Numbers, Blender, Figma, Canva, GIMP, Audacity, OBS and VS Code.
+- A step is kept only if its menus and shortcuts are in the official pages.
+- Learning needs Memory and Learning on. It uses one model request for the essentials and one for each new kind of task. “Reset learning” deletes what was learned.
+
+## Files you just made
+
+“Open Instagram and upload the video I just created” finds the newest video in Desktop, Downloads, Movies, Pictures or Documents and says its name. It works the same with “my latest screenshot”, “the PDF I just downloaded” or “the video called beach day”. If the newest one is more than two days old, Skyfall asks you to say its name.
+
+Sign in to the website yourself first. Skyfall asks before the button that posts or sends. The file’s name and folder go to your model provider. Videos inside the Photos app are not found; export them first.
+
 ## Research
 
 “What do you think will happen to NVIDIA?”, “Should I buy Tesla shares?” or “Research heat pumps versus gas boilers” starts a wider search. Skyfall reads up to 24 recent reports and pages, then gives a short verdict with a confidence. The full report has the reasons on both sides and numbered sources.

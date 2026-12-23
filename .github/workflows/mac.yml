@@ -25,8 +25,8 @@ jobs:
       - name: Build the client and its tests
         run: swift build --package-path app --build-tests
       - name: Test the client
-        timeout-minutes: 8  # they take seconds; a hang must show its log
-        run: scripts/mac_tests.sh app 240 --skip-build
+        timeout-minutes: 10  # one at a time: many wait for real timers and the main thread
+        run: scripts/mac_tests.sh app 420 --skip-build --no-parallel
       - name: Test Live
         timeout-minutes: 15
         run: swift test --package-path Native

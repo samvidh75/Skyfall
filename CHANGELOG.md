@@ -7,6 +7,8 @@
 - New spoken controls: volume, mute, pause, next song, brightness, minimize, hide, full screen, screenshot, lock screen, show desktop, force quit.
 - “Close this tab” also closes the document in front in Photoshop and other apps.
 - “Open Calculator” brings the app to the front in Background mode.
+- “I want you to use Photoshop” reads the app’s official help first and learns from it. Each task then reads the pages about it. Twenty-one apps.
+- “Upload the video I just created” finds the file, picks it in the upload dialog and asks before posting.
 - Research: “What do you think will happen to NVIDIA?” reads many sources and gives a verdict that cites them.
 - Questions wait for a short rate limit instead of being refused.
 - [Benchmarks on a simulated Mac](BENCHMARKS.md#everyday-commands-on-a-simulated-mac), and planner tests on GitHub for each pull request.
