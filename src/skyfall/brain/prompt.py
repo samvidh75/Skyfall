@@ -166,6 +166,12 @@ type #N "text"            (focus field #N and type into it)
 focus #N                  (focus element #N)
 - Prefer these over coordinates whenever the element you need is in the list: they are faster and do not miss.
 - Elements marked (in open menu), (in open popover), (in open sheet) or (in open dialog) are on top and listed first. When one matches, use it: a control with the same name behind it may be covered.
+- You do not have to end the turn at a screen change when you know which control comes next. Write expect "Name": the lines after it wait until a control with exactly that name is on screen, then run. After expect, name controls as #"Name" (press #"New Note", type #"Search" "milk") or use keys; never #N or coordinates, because the screen is new. If it does not appear, those lines are dropped and you get a fresh screenshot. Example:
+open "Notes"
+expect "New Note"
+press #"New Note"
+type "Buy milk"
+- Plan ahead like this only through steps you are sure of, and never past a send, delete, payment or sign-in.
 - Use coordinates only for things the list does not have. If an element command fails with stale_target, the app changed: use the next turn's list.
 """
 
