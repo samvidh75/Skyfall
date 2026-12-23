@@ -133,7 +133,7 @@ def model(prompt, images):
 def test_learn_photoshop_then_use_it(monkeypatch, tmp_path):
     (learned, used, again), prompts = say(monkeypatch, tmp_path, "I want you to use Photoshop", "use Photoshop to remove the background from this photo",
                                           "in photoshop remove the background", model=model)
-    assert "learned 1 basics" in " ".join(learned.said) and "76 pages" in " ".join(learned.said)
+    assert "learned 1 basic" in " ".join(learned.said) and "76 pages" in " ".join(learned.said)
     plans = [p for p, n in prompts if n]
     assert len(plans) >= 2 and all("Layer Via Copy" in p for p in plans)
     assert not any("open the mail app" in p for p in plans)  # only checked steps reach the planner

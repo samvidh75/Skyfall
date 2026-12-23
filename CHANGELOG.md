@@ -7,6 +7,8 @@
 - New spoken controls: volume, mute, pause, next song, brightness, minimize, hide, full screen, screenshot, lock screen, show desktop, force quit.
 - “Close this tab” also closes the document in front in Photoshop and other apps.
 - “Open Calculator” brings the app to the front in Background mode.
+- `scripts/install_mac.sh` makes this build the only Skyfall on the Mac. An old copy that was still running made the new one close, and its settings hid the setup page.
+- Skyfall says when it cannot learn an app because learning is off, and no longer says “in the background” for an app it brings to the front.
 - A web page can no longer make the model leak data through a link: Skyfall asks before opening a link that carries data to a site you did not name.
 - Long tasks need fewer model calls: Skyfall can plan across several screens in one reply, and waits for each control to appear before going on.
 - “Done” is checked: after a longer task the model looks at the final screen, and continues if something is missing. It never sends or posts again because of this.
