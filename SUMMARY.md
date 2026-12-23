@@ -13,6 +13,9 @@ State on 2026-12-23. **First test on a real Mac:** the install, the setup, “Op
 - **Rate limits.** Questions wait and are answered instead of being refused.
 - **Learning.** A new wording is remembered after it worked. “No, not that” forgets it.
 - **Unknown games.** The planner is told to read the rules and make one move per new picture. Whether it plays well is unknown.
+- **Checks before it claims.** An upload, edit or message is reported as done only after the screen was looked at. Blocked tasks get four other ways first.
+- **Chrome without an extra permission**, and “use Chrome to open Netflix” without a model call.
+- **Learns by watching you**, and remembers earlier work for 30 days, also after a restart.
 - Also new: long tasks, button reading, live vision, the reasoning step. See the [changelog](CHANGELOG.md).
 
 ## Numbers
@@ -27,13 +30,15 @@ State on 2026-12-23. **First test on a real Mac:** the install, the setup, “Op
 
 The 69% is the honest one: it is closest to what you will see. Details: [BENCHMARKS.md](BENCHMARKS.md).
 
-Full Python suite: 6,208 passed, 27 failed, 22 errors, 44 skipped. Of these, 26 failures and all 22 errors also happen without these changes, because files are missing from this snapshot or the tests need a Mac. The other one, `test_gate_backtracking`, measures time; see the open issues.
+Full Python suite: 6,275 passed, 26 failed, 22 errors, 44 skipped. All of these failures and errors also happen without the newest changes, because files are missing from this snapshot, the tests need a Mac, or (`test_gate_backtracking`) they measure time.
 
 ## Open issues
 
 - On GitHub’s Mac the full app builds, passes its self-test, and all 786 Swift tests passed on 2026-12-23 (commit `1015062`). Newer commits: see [Actions](https://github.com/samvidh75/Skyfall/actions).
 - Skyfall read the real help of Photoshop (847 pages listed), Blender, iMovie, Figma, Premiere Pro and Illustrator. How well a real model uses it is unknown. The other help sites in the list were not opened.
 - Uploading to Instagram was tested only up to the plan. The file dialog is the riskiest step.
+- Reading and pressing Chrome’s tabs through Accessibility, and learning from your clicks, were never tried on a real Mac.
+- The check before “done” is a model looking at a picture. It can be wrong.
 - Real pointer clicks, apps coming to the front and the missing-permission message were tested only in code. No real app was clicked.
 - Research finds real reports: 24 from 17 sites, plus the price, for NVIDIA in about a second. The verdict itself was tested only with a stand-in model.
 - “Reliance” finds the American Reliance (RS). Say “Reliance Industries”.

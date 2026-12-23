@@ -2,6 +2,13 @@
 
 ## Not released yet
 
+- **Chrome works without its own permission.** If macOS has not allowed Automation for Chrome, Skyfall reads, switches and closes tabs and opens pages through Accessibility, which the setup already asks for. The setup no longer sends you to System Settings for Chrome, and no task stops to ask.
+- **“Use Chrome to open Netflix”** and “go to Chrome and open YouTube” run at once, without a model call. Before, only “use Chrome” did.
+- **Skyfall checks before it says “done”.** Tasks that leave something behind (upload, send, save, edit, delete and so on) are looked at on the screen first. “I uploaded it” is not spoken before that. If the result cannot be seen, Skyfall brings it into view and looks again; if it still cannot be seen, it says so. Before, an unsure check counted as done, and “upload” with nothing done could pass.
+- **“I can’t” comes last.** When a way is blocked, the task gets up to four other ways (menus, shortcuts, the app’s help, the website, another app) before you hear about it. A failed click no longer ends the whole task. Passwords, sign-ins, CAPTCHAs and permissions are still yours.
+- **Skyfall learns from what you do.** Say “watch me export a PNG”, do it, and say “done”. If a task fails and you do it yourself in the same app, those steps are learned too. It also notes which buttons and shortcuts you use often. Never typed text, fields, links or private windows.
+- **History survives a restart.** “What did you do yesterday?” and “continue where you left off” work after quitting. Requests and whether they were finished are kept for 30 days on your Mac, with Memory on.
+- **Longer tasks**: up to 150 steps or an hour while there is progress. Before: 40 steps or 15 minutes.
 - **Skyfall remembers the conversation**: the last 20 messages, for an hour. “Open Photoshop”, then “create a new file in it” means Photoshop. “Now close it” works during Live without saying Skyfall. Before, a fresh install kept nothing. Nothing is kept with Memory off, or for messages about passwords.
 - **Clicks use the real pointer** once Computer use is allowed. Before, the default Background mode only posted clicks to the app, which web pages and drawn canvases such as Photoshop’s often ignore. If another window covers the spot, or you are holding the mouse button, the old way is used.
 - An app that a task opens comes to the front once Computer use is allowed, so the task can see it and click in it.

@@ -12,11 +12,11 @@ Local recognition processes voice on the Mac. The selected planner may receive t
 | Speech Recognition | Apple speech paths when selected or used as a fallback |
 | Screen Recording | Capturing visible content for screen-based requests |
 | Accessibility | Reading and interacting with supported controls (see below) |
-| Automation | Controlling compatible apps such as Chrome when macOS allows it |
+| Automation | Optional. Controlling Chrome’s tabs directly; without it, Skyfall uses Accessibility |
 
 With the whole screen shared in Background mode, **Settings → Privacy → Read buttons and fields** (on by default) sends your selected model the names, contents and positions of controls. It covers only the app Skyfall is working in, or the app in front, and only while a task runs. Controls that another app’s window covers are left out, and password fields are never read. A listed control can carry text the picture does not show, such as a tooltip, or the first 120 characters of a field that shows fewer. Turn the setting off to send the picture alone.
 
-With Memory on, the last 20 messages of the conversation go with each new request to the model you selected, for up to an hour. They are kept in memory only and are gone when Skyfall quits, when you clear Memory or turn it off. Messages about passwords or keys are left out, and what Skyfall read from your screen is not added to web questions.
+With Memory on, the last 20 messages of the conversation go with each new request to the model you selected, for up to an hour. `history.sqlite` in the data folder, readable only by your account, keeps what you asked for and whether it was finished, for 30 days. Replies that came from the screen are not kept, and messages about passwords are left out. Turning Memory off or clearing it deletes the file. What Skyfall read from your screen is not added to web questions.
 
 When speech starts, Skyfall opens its connection to Google early, so the answer comes sooner. That request holds no key, words or picture.
 
@@ -35,6 +35,8 @@ These stay blocked: dangerous shell commands, links that carry data to a site yo
 ## What learning stores
 
 With Memory and Learning on, `experience.sqlite` in the data folder (`skyfall doctor` prints its path) keeps the requests you start and an outline of the steps. It is readable only by your account. Quoted text, dictated messages, addresses, file paths and numbers are removed, and typed text and coordinates are never written. A request that mentions a password, code or sign-in is not stored. Names in the rest of a request, such as “message Priya on Slack”, are kept. Similar past requests and their outlines are sent to your selected model with a new task. Turn Learning off to stop this, or reset it to delete the records.
+
+It also learns from what you do yourself. While Skyfall runs with Memory and Learning on, the app looks up the name of a button, menu item or tab you press, and ⌘ or ⌃ shortcuts. It never takes typed text, fields, links, positions, Incognito windows or password managers. The steps wait in memory. Kept are how often you use a control in an app, and the steps of a lesson: “watch me”, or a failed task that you then did in the same app. A button’s name can still be private in rare cases. Relevant ones go to your model as hints. Turn Learning off to stop this, “Reset learning” to delete it.
 
 ## Credential handling
 

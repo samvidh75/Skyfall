@@ -39,6 +39,8 @@ Left out because nothing is known about Skydive: Hinglish, learning your wording
 
 OpenAI published no absolute accuracy score for Skydive and no prompt injection result, so “better than Skydive” cannot be settled from public numbers.
 
+The newest changes (checking results, other ways, Chrome without a permission, learning by watching) do not change the score. They are tested in code only.
+
 ### What would raise Skyfall’s score
 
 1. **A day of real use on a Mac**, with every failure fixed. Affects reliability and long tasks, 40% of the weight.

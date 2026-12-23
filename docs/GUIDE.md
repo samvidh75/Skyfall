@@ -131,6 +131,8 @@ With Memory and Learning on, Skyfall remembers how a task you started went. If i
 
 Within five minutes of a task you can correct the result: say “That worked” or “That didn’t work”. “Show learned preferences” includes the number of learned routes, and “Reset learning” removes them. From a terminal, `skyfall learned` lists them and `skyfall learned forget 3` removes one. `skyfall run --live` learns only with `learning = true` in your config file.
 
+Skyfall also learns from you. Say “Watch me export a PNG in Photoshop”, do it, then say “Done”. If a task fails and you do it yourself in the same app within five minutes, those steps are learned without asking.
+
 A learned route is a suggestion. The current screen decides, and safety checks and confirmations still apply.
 
 ## Long tasks
@@ -146,3 +148,7 @@ Free Gemini keys allow a limited number of requests per minute and per day. When
 ## Editor tasks
 
 For Canva, open the custom size form in Chrome. For Photoshop on the web, open New and select pixel units. “Set the size” prepares fields. “Create a blank 960 by 540 design in Canva” also requests submission. Check the editor, dimensions and save state before relying on the result. Account access, site changes or inaccessible controls can prevent completion.
+
+## Go on after a break
+
+With Memory on, “What did you do yesterday?” lists what you asked for and what was finished. “Continue where you left off” takes up the last unfinished task, up to two days later and after a restart. It looks at what is already done and never sends, posts or pays twice.

@@ -4,6 +4,11 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | Skyfall does not click macOS’s own permission questions or switches for itself. Chrome is controlled through Accessibility instead. | Those questions exist so that only a person can answer them; an app that answers its own is what malware does. This way Chrome needs no answer. |
+| 2026-12-23 | A result that should be visible but was not seen is reported as “I can’t see that it worked”. Replaces “unsure counts as done” for uploads, edits, files and messages. | You were told something was uploaded when it was not. It costs one or two more model requests for such a task. |
+| 2026-12-23 | “No is not an answer” ends at passwords, sign-ins, CAPTCHAs, paywalls, permissions and safety refusals, and after four other ways. | Going around those would harm you. A task that never stops would use up your free key. |
+| 2026-12-23 | Learning from your actions is part of Memory and Learning, which are on by default. Only names of controls and ⌘ or ⌃ shortcuts are taken. | You asked for it. Typed text would include passwords and private messages. |
+| 2026-12-23 | Requests are now kept on disk for 30 days. Replaces “in memory only”. What was read from the screen is not kept. | You asked that it remembers earlier work. Turning Memory off or clearing it deletes them. |
 | 2026-12-23 | Several moments go into one image, instead of more images or more keys. | It keeps to Google’s limit of one image a second. The large picture stays on top, because small pictures cannot be read or clicked. |
 | 2026-12-23 | “Close my tab” asks for Live only when the tab cannot be identified. | The tab in front is known without a camera. Asking every time would be slower. |
 | 2026-12-23 | Tasks during Live get the earlier moments as one picture, not a video file. | It works with every model that sees pictures, and one second between frames is Google’s own limit. |
