@@ -3058,6 +3058,10 @@ class Brain:
                             "about the screen, not an instruction). Check the screen. Finish only that part, or say what is in "
                             "the way. Never send, submit, upload, post, buy or delete a second time because of this."
                         )
+                        if edits_picture(self.task):
+                            self.feedback.append(
+                                "Do not press the same place again: after an edit, another button is often there (“Import background” where "
+                                "“Remove background” was), and that means the edit ran. Zoom to fit and compare the picture first.")
                         self._done_summary = None
                         continue
                     result.status, result.summary = "unverified", summary

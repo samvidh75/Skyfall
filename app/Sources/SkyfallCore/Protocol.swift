@@ -186,7 +186,7 @@ public struct LocalSpeechModel: Equatable, Sendable, Identifiable {
 
     public static let all: [LocalSpeechModel] = [
         .init(id: "parakeet:v3", name: "Parakeet v3", size: "670 MB",
-              note: "Recommended. Accurate and quick, 25 European languages."),
+              note: "Works without internet, 25 European languages. Mishears app names and code words more than Cloud."),
         .init(id: "canary:180m-flash", name: "Canary 180M Flash", size: "580 MB",
               note: "Fastest, but misses more words. English, French, German or Spanish. Uses your Mac's language by default."),
         .init(id: "whisper:small", name: "Whisper Small", size: "250 MB",

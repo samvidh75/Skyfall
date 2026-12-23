@@ -43,6 +43,46 @@ struct ChromeTabs {
         }
     }
 
+    /// The word in the open tabs that sounds like a name no tab has: "gama"
+    /// is Gamma. nil when nothing, or more than one word, comes close.
+    static func heard(_ query: String, in names: [String]) -> String? {
+        let key = NamedChromeTab.words(query).replacingOccurrences(of: " ", with: "")
+        guard key.count >= 4, key.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
+        // Doubled letters and vowels after the first letter are what is misheard.
+        func sound(_ s: String) -> String {
+            var out = ""
+            for c in s where c != out.last && (out.isEmpty || !"aeiouy".contains(c)) { out.append(c) }
+            return out
+        }
+        func distance(_ a: [Character], _ b: [Character]) -> Int {
+            var row = Array(0...b.count)
+            for i in 1...a.count {
+                var last = row[0]
+                row[0] = i
+                for j in 1...b.count {
+                    let next = min(row[j] + 1, row[j - 1] + 1, last + (a[i - 1] == b[j - 1] ? 0 : 1))
+                    last = row[j]
+                    row[j] = next
+                }
+            }
+            return row[b.count]
+        }
+        let words = Set(names.flatMap { NamedChromeTab.words($0).split(separator: " ").map(String.init) })
+        let near = words.filter { $0.count >= 4 && sound($0) == sound(key) && distance(Array(key), Array($0)) <= (key.count >= 7 ? 2 : 1) }
+        return near.count == 1 ? near.first : nil
+    }
+
+    /// The name to look for: as said, or the one it sounds like.
+    static func meant(_ query: String, in names: [String]) -> String {
+        matches(query, in: names).isEmpty ? heard(query, in: names) ?? query : query
+    }
+
+    /// "Open: A • B", so the user can name one.
+    static func inventory(_ names: [String]) -> String {
+        let shown = names.filter { !$0.isEmpty }.prefix(6).map { String($0.prefix(32)) }
+        return shown.isEmpty ? "" : " Open: " + shown.joined(separator: " • ") + (names.count > shown.count ? " and \(names.count - shown.count) more." : ".")
+    }
+
     /// Sites whose pages do not say their name in the title: "owner/repo: what
     /// it is", "Fix it · Pull Request #12 · owner/repo". Such a tab is only
     /// closed once its address was read (`perform`).
@@ -53,8 +93,8 @@ struct ChromeTabs {
 
     /// Every tab the name can mean, for "close both".
     func named(_ name: String) -> [Tab] {
-        let tabs = all()
-        return Self.matches(name, in: tabs.map(\.name)).map { tabs[$0] }
+        let tabs = all(), names = tabs.map(\.name)
+        return Self.matches(Self.meant(name, in: names), in: names).map { tabs[$0] }
     }
 
     /// The page's own address, read once the tab is in front.
@@ -126,9 +166,10 @@ struct ChromeTabs {
     func only(_ name: String) -> (Tab?, String) {
         let tabs = all()
         if tabs.isEmpty { return (nil, "I couldn’t see any tabs in a normal Chrome window.") }
-        let found = Self.matches(name, in: tabs.map(\.name))
+        let names = tabs.map(\.name)
+        let found = Self.matches(Self.meant(name, in: names), in: names)
         if found.count == 1 { return (tabs[found[0]], "") }
-        return (nil, found.isEmpty ? "No Chrome tab is called " + name + "." :
+        return (nil, found.isEmpty ? "No Chrome tab is called " + name + "." + Self.inventory(names) :
             "I found \(found.count) matching tabs. Please give a more specific title.")
     }
 
@@ -162,8 +203,98 @@ struct ChromeTabs {
         return await chrome.show(tabs[index]) ? "Selected Chrome tab \(index + 1)." : "Couldn’t verify the Chrome tab."
     }
 
-    /// Switch to the tab, or close it with Chrome's own Close Tab once it is in front.
+    /// Close a tab with its own close button. Chrome stays where it is, so the
+    /// user's screen does not move. nil: this Chrome shows no such button.
+    @MainActor private func closeBehind(_ tab: Tab, query: String?) async -> Bool? {
+        let named = { (host: String?) in query.map { Self.confirms($0, title: tab.name, host: host) } ?? true }
+        guard named(tab.selected ? Self.host(in: tab.window) : nil),
+              let button = tab.node.children.first(where: { $0.role == "AXButton" }) else { return nil }
+        let before = all().filter { $0.name == tab.name }.count
+        guard before > 0, button.perform(kAXPressAction) else { return nil }
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .milliseconds(60))
+            if all().filter({ $0.name == tab.name }).count == before - 1 { return true }
+        }
+        return false
+    }
+
+    /// Presses an item of Chrome's Tab menu.
+    @MainActor private func press(menuItem title: String) -> Bool {
+        guard let bar = app.node(kAXMenuBarAttribute) else { return false }
+        for menu in bar.children {
+            for item in menu.children.flatMap(\.children) where item.title == title { return item.perform(kAXPressAction) }
+        }
+        return false
+    }
+
+    /// Chrome's own Duplicate Tab on the current tab.
+    @MainActor static func duplicate() async -> SystemControls.Outcome {
+        guard let chrome = Self() else { return .init(done: false, say: "Open Chrome first.") }
+        guard let front = chrome.front, let tab = tabs(in: front).first(where: \.selected) else {
+            return .init(done: false, say: "I couldn’t see the current tab in a normal Chrome window.")
+        }
+        let before = tabs(in: front).count
+        guard chrome.press(menuItem: "Duplicate Tab") else { return .init(done: false, say: "I couldn’t find Duplicate Tab in Chrome’s menu.") }
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .milliseconds(75))
+            if tabs(in: front).count == before + 1 {
+                return .init(done: true, say: "Opened “" + String(tab.name.prefix(60)) + "” in another tab.")
+            }
+        }
+        return .init(done: false, say: "Chrome didn’t open the second tab.")
+    }
+
+    /// Skip in the YouTube video of the selected tab with its own seek bar,
+    /// and read the bar again: said only when it moved.
+    @MainActor static func seek(_ seconds: Int) async -> SystemControls.Outcome {
+        guard let chrome = Self() else { return .init(done: false, say: "Play a video in Chrome first.") }
+        var windows = [chrome.front].compactMap { $0 }
+        windows += chrome.app.allWindows.filter { w in !windows.contains { CFEqual($0.element, w.element) } }
+        guard let bar = windows.lazy.filter({ !ChromeMenuClose.isPrivate($0.title) }).compactMap(seekBar).first,
+              let start = position(bar) else {
+            return .init(done: false, say: "I can’t find a video I can skip in. This works in the YouTube tab that is showing in Chrome.")
+        }
+        // One step is what an arrow key does there: five seconds.
+        for _ in 0..<min(180, max(1, Int((Double(abs(seconds)) / 5).rounded()))) {
+            guard bar.perform(seconds > 0 ? kAXIncrementAction : kAXDecrementAction) else { break }
+            try? await Task.sleep(for: .milliseconds(15))
+        }
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .milliseconds(80))
+            // Playing on moves the bar too: a second or two is no skip.
+            if let now = position(bar), seconds > 0 ? now - start >= 4 : start - now >= 2 || now < 1 {
+                let moved = Int(abs(now - start).rounded())
+                return .init(done: true, say: (seconds > 0 ? "Skipped ahead " : "Went back ") + "\(moved) seconds.")
+            }
+        }
+        return .init(done: false, say: "The video didn’t move.")
+    }
+
+    @MainActor private static func position(_ bar: AXNode) -> Double? {
+        (bar.attr(kAXValueAttribute) as? NSNumber)?.doubleValue ?? bar.value.flatMap(Double.init)
+    }
+
+    private static func seekBar(in window: AXNode) -> AXNode? {
+        // The player comes early in the page, deep inside it: depth first.
+        var stack = Array(window.children.reversed())
+        var left = 1500
+        while let node = stack.popLast(), left > 0 {
+            left -= 1
+            if node.role == "AXSlider", (node.attr("AXDOMClassList") as? [String] ?? []).contains("ytp-progress-bar")
+                || (node.label + " " + node.title).lowercased().contains("seek slider") { return node }
+            stack += node.children.prefix(100).reversed()
+        }
+        return nil
+    }
+
+    /// Switch to the tab, or close it: behind the user's work when it can be,
+    /// else with Chrome's own Close Tab once it is in front.
     @MainActor func perform(_ tab: Tab, focus: Bool, query: String? = nil, verified: () -> Void = {}) async -> String {
+        let query = query.map { Self.meant($0, in: [tab.name]) }
+        if !focus, let closed = await closeBehind(tab, query: query) {
+            if closed { verified() }
+            return closed ? "Closed “" + String(tab.name.prefix(60)) + "”." : "Chrome hasn’t confirmed the tab closed. Check for a save prompt."
+        }
         guard await show(tab) else { return "I couldn’t confirm that Chrome is showing “" + String(tab.name.prefix(60)) + "”." }
         if !focus, let query, !Self.confirms(query, title: tab.name, host: Self.host(in: tab.window)) {
             return "“" + String(tab.name.prefix(60)) + "” may not be on " + query + ". I left it open."

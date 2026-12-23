@@ -2,7 +2,7 @@
 
 ## What can leave your Mac
 
-Local recognition processes voice on the Mac. The selected planner may receive transcripts, screen frames and application text. Public lookups send queries to external services. Browser actions can leave history or drafts in the active account. Review the selected provider, capture scope and account before starting.
+With cloud speech, the default, recordings go to the speech service: push to talk sends what you say while you hold the keys, and Live sends everything said near the Mac. With a Gemini key that is Google; Bossmouse asks it not to store the recordings, and on Google’s free plan Google may use what is sent to improve its products. Recognition on the Mac keeps the audio there. The selected planner may receive transcripts, screen frames and application text. Public lookups send queries to external services. Browser actions can leave history or drafts in the active account. Review the selected provider, capture scope and account before starting.
 
 ## Permissions
 

@@ -92,7 +92,8 @@ extension Desktop {
     }
     @MainActor static func sendToChrome(_ video:URL) async throws {
         try Task.checkCancellation()
-        if ChromeMediaTab.open(video) { return }
+        // Chrome holds a video back until its tab is shown.
+        if ChromeMediaTab.open(video,show:true) { return }
         guard WebCommand.allowed(video),
               let chrome = application("Google Chrome"),Bundle(url:chrome)?.bundleIdentifier == "com.google.Chrome" else { throw Failure("Chrome unavailable") }
         let config = backgroundConfiguration()

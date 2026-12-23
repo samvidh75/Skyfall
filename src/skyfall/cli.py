@@ -1744,6 +1744,12 @@ def serve_notes(cfg: Config) -> list[str]:
     if not _vendor_has_key(cfg, cfg.decider):
         notes.append(f"safety checker {cfg.decider} has no key, using the offline 'local' checker")
         cfg.decider = "local"
+    if "stt" not in cfg.named and _key_vendor(cfg.provider) == "gemini" and _vendor_has_key(cfg, cfg.provider):
+        # Google already gets the screen and the words. Its speech model uses
+        # the same key, so voice works without a download or another account.
+        from .audio.stt import GEMINI_SPEECH
+
+        cfg.stt = f"gemini:{GEMINI_SPEECH}"
     if (
         not _vendor_has_key(cfg, cfg.stt)
         and _key_vendor(cfg.provider) == "deepseek"

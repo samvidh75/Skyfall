@@ -215,6 +215,9 @@ def direct_search(text: str) -> Intent | None:
     if not isinstance(text, str) or len(text) > 180 or not text.isprintable():
         return None
     request = _POLITE.sub("", text.strip()).rstrip(".! ")
+    pictures = re.match(r"^search google images for ", request, re.I)
+    if pictures:
+        request = "Search Google for " + request[pictures.end():]
     # Reuse the same query encoding and restrictions for spoken variants.
     request = re.sub(r"^(?:do a google search for|run a google search for|search (?:on )?google for|google for) ", "Search Google for ", request, flags=re.I)
     request = re.sub(r"^google (?!chrome\b|for\b|search\b|drive\b|docs\b|sheets\b|maps\b|calendar\b|mail\b|photos\b|meet\b)", "Search Google for ", request, flags=re.I)
@@ -230,7 +233,7 @@ def direct_search(text: str) -> Intent | None:
         return None
     youtube = "tube" in (found["site"] or found["engine"]).lower()
     prefix = "https://www.youtube.com/results?" if youtube else "https://www.google.com/search?"
-    url = prefix + urlencode({"search_query" if youtube else "q": query})
+    url = prefix + urlencode({"search_query" if youtube else "q": query} | ({"udm": "2"} if pictures else {}))
     return Intent("open", text=url) if len(url) <= MAX_LINK_CHARS and not link_error(url) else None
 
 

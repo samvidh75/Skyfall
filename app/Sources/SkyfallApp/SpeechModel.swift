@@ -121,7 +121,7 @@ struct SpeechRecognitionSection: View {
     var body: some View {
         Section(header: FormHeader("Speech recognition")) {
             Picker("Understand speech with", selection: $state.speechModel) {
-                Text("Cloud").tag("")
+                Text("Cloud (recommended)").tag("")
                 ForEach(LocalSpeechModel.all.filter { models.state($0.id) == .ready || $0.id == state.speechModel }) {
                     Text($0.name + " (on this Mac)").tag($0.id)
                 }
@@ -135,7 +135,7 @@ struct SpeechRecognitionSection: View {
                     Text("On-device speech is not part of this brain. Bossmouse.dmg includes it; for a source install with Python 3.12 or 3.13, run in the Bossmouse folder: make app")
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
-                ForEach(LocalSpeechModel.all) { row($0) }
+                ForEach(LocalSpeechModel.offered { models.state($0) == .ready }) { row($0) }
             } else {
                 Text("On-device speech needs Python 3.12 or 3.13. Install Python 3.13, delete the .venv folder in the Bossmouse folder, then run: make app")
                     .font(T.callout).foregroundStyle(P.ink2)
@@ -175,7 +175,7 @@ struct SpeechRecognitionSection: View {
 
     var note: String {
         state.speechModel.isEmpty
-            ? "Your voice goes to a cloud service. Download a model below (from Hugging Face) to transcribe on this Mac instead, with no key."
-            : "Used for the talk keys. Your voice stays on this Mac; the text of what you say still goes to your model. Live mode stays off while a model here is in use, because it streams your voice to its model."
+            ? "No download. With a Gemini key, Google turns what you say into text, for the talk keys and for Live. In Live that is everything said near the Mac. Bossmouse asks Google not to store the recordings; on Google’s free plan, Google may use what you send to improve its products."
+            : "Used for the talk keys and Live. Your voice stays on this Mac; the text of what you say still goes to your model."
     }
 }

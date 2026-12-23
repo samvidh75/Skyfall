@@ -78,13 +78,14 @@ struct PopoverView: View {
                                 Text(state.liveHeard).lineLimit(2).font(T.caption).foregroundStyle(P.ink2)
                             }
                         } else {
-                            Text(state.speechModel.isEmpty ? "Select a local model in Settings → Voice." :
+                            Text(state.speechModel.isEmpty ?
+                                "Listen until stopped. Everything said nearby goes to your speech service, and can start tasks. Screen context goes to your planner." :
                                 "Listen until stopped. Nearby voices can start tasks. Commands and screen context go to your planner.")
                                 .font(T.caption).foregroundStyle(P.ink2).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }.toggleStyle(.switch).controlSize(.small).padding(.horizontal, 14).padding(.top, 8)
-                .disabled(!state.localLive && (state.listening || state.speechModel.isEmpty || state.status != .connected || !state.disclosureAccepted))
+                .disabled(!state.localLive && (state.listening || state.status != .connected || !state.disclosureAccepted))
             }
             if let note = state.shortcutNote {
                 shortcutNotice(note).padding(.horizontal, 14).padding(.top, 6)

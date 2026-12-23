@@ -2,6 +2,15 @@
 
 ## Not released yet
 
+- **Better speech recognition without a download.** With a Gemini key, Google’s speech model turns what you say into text, in Live too. It is told the names of common apps and coding words. Long requests are no longer cut off, and fillers and repeated words are left out. Speech recognition on the Mac stays as an option.
+- “Fast forward”, “skip ahead 30 seconds” and “rewind” move the YouTube video that is showing.
+- “Open another tab with the same URL” duplicates the tab, and “open two GitHub tabs” opens two.
+- “Canva, not Gamma” opens the right site and closes the wrong one. A tab name that was slightly misheard is still found.
+- **Closing a tab by name never closes another tab.** When no tab has that name, Bossmouse says which tabs are open.
+- **Websites open behind your work** when you are in another app. Say “show it”, or “show me Canva”, to go there. Videos still come to the front, because Chrome does not start them out of sight.
+- “Give me rose flower images” searches Google Images, and “open Chrome, I want you to search for flowers” searches at once.
+- “Tell me the best AI right now” reads several sites and answers with a verdict, without opening tabs.
+- “Give me a prompt for Claude about all of this” writes one from the conversation.
 - **Skyfall is now called Bossmouse.** Permissions, the key, settings and memory carry over: the app’s hidden identifier and its folders keep the old name. The command is `bossmouse`; `skyfall` still works. In spoken requests, both names are understood.
 - **New logo and colours:** a champagne-gold pointer with mouse ears, on ink. It is the app icon, the menu bar icon and the pointer that works on your screen.
 - **Live lets you finish.** A pause to think no longer ends the request, an unfinished sentence gets more time, and requests can be two minutes long. Before, more than 15 seconds was thrown away.

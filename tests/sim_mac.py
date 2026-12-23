@@ -58,6 +58,8 @@ class Desktop:
         self.scroll, self.history, self.reloads, self.shots = 1000, 5, 0, 0
         self.shown = 0
         self.urls: list[str] = []
+        self.seeks: list[int] = []
+        self.behind: list[bool] = []  # for each open the user asked for
         self.videos: list[str] = []
         self.keys: list[str] = []
         self.typed: list[str] = []
@@ -150,8 +152,13 @@ class Desktop:
         return False
 
     def control(self, action: str, value: str = "") -> bool:
-        if action == "show_next_open":
-            self.show = True
+        if action in ("show_next_open", "open_next_behind"):
+            self.behind.append(action == "open_next_behind")
+        elif action == "seek":
+            self.seeks.append(int(value))
+        elif action == "duplicate_tab":
+            self.tabs.insert(self.selected + 1, self.tabs[self.selected])
+            self.selected += 1
         elif action in ("volume_up", "volume_down"):
             self.volume += 10 if action == "volume_up" else -10
         elif action in ("mute", "unmute"):
@@ -303,7 +310,7 @@ class Simulation:
         Session.transcribe = transcribe
         self._google = fake_google()
         self.google = await self._google.__aenter__()
-        cfg = self.cfg = self.cfg or Config(provider="gemini:gemini-3.1-flash-lite", stt="parakeet:v3", data_dir=self._home.name)
+        cfg = self.cfg = self.cfg or Config(provider="gemini:gemini-3.1-flash-lite", stt="parakeet:v3", data_dir=self._home.name, dry_run=False)
         cfg.base_urls["gemini"] = self.google.base_url
         serve_notes(cfg)
         self.hub = Hub(cfg, owner_token=APP_OWNER_TOKEN)

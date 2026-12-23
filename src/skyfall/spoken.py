@@ -53,7 +53,7 @@ _SOUND = r"(?:awaa?z|aawaa?z|avaa?z|sound|volume|audio)"
 # App and website names as people and recognizers write them.
 _HEARD = {
     "net flix": "netflix", "netflicks": "netflix", "net flicks": "netflix", "you tube": "youtube", "u tube": "youtube", "yt": "youtube",
-    "g mail": "gmail", "git hub": "github", "photo shop": "photoshop", "adobe photoshop": "photoshop",
+    "g mail": "gmail", "git hub": "github", "can va": "canva", "gama": "gamma", "gamma app": "gamma", "photo shop": "photoshop", "adobe photoshop": "photoshop",
     "calculater": "calculator", "calculate her": "calculator", "calculator app": "calculator", "calc": "calculator",
     "crome": "chrome", "chrom": "chrome", "google crome": "google chrome", "spotty fy": "spotify", "spot ify": "spotify",
     "spotifi": "spotify", "what's app": "whatsapp", "whats app": "whatsapp", "what sapp": "whatsapp", "insta": "instagram",
@@ -149,6 +149,7 @@ _WIN = r"(?:this|that|it|the window|this window|the current window|current windo
 _MEDIA = r"(?:it|this|that|the (?:video|music|song|movie|film|playback|audio|track)|video|music|song|playback)"
 _SND = r"(?:the |my )?(?:volume|sound|audio)"
 
+_OPEN_AGAIN = r"(?:open(?: up)?|make|create|give me|get me|i (?:want|need)|start)"
 _EXACT = [(re.compile("^(?:" + rx + ")$"), out) for rx, out in (
     # Tabs
     (rf"{_CLOSE} (?:{_HERE} )?(?:one )?(?:browser |chrome )?{_T}(?: in front| at the front| out)?", "close this tab"),
@@ -186,6 +187,9 @@ _EXACT = [(re.compile("^(?:" + rx + ")$"), out) for rx, out in (
 )]
 
 _CONTROLS = [(re.compile("^(?:" + rx + ")$"), out, action) for rx, out, action in (
+    (rf"(?:duplicate|copy|clone|double) (?:{_HERE} )?(?:browser |chrome )?(?:{_T}|{_PAGE})|{_OPEN_AGAIN} (?:{_HERE} )?(?:same |exact same )(?:{_T}|{_PAGE}|url|link|address)(?: again)?(?: in (?:a |another )?(?:new )?{_T})?|"
+     rf"{_OPEN_AGAIN} (?:a |an )?(?:another|new|second|one more|other) {_T},? (?:with |of |for |to |on |at |having )?(?:the )?(?:exact(?:ly)? |very )?(?:the )?same(?: exact)? (?:url|link|address|{_PAGE}|{_T}|thing)(?: (?:of|as|for) .{{1,40}})?|"
+     rf"{_OPEN_AGAIN} (?:this|the same|the current) (?:{_PAGE}|url|link) (?:again|in (?:a |another )(?:new )?{_T})", "duplicate this tab", "duplicate_tab"),
     (rf"{_SND} (?:up|higher)|(?:turn|crank|bump|push|bring|put) (?:up {_SND}|{_SND} up|it up)|(?:increase|raise|boost|up) {_SND}{_BIT}|(?:make (?:it|{_SND}) )?(?:a (?:bit|little) |much )?louder|more (?:volume|sound)|i can(?:['’]?t|not) hear (?:it|this|that|anything)|{_SND} up{_BIT}|turn {_SND} up{_BIT}", "volume up", "volume_up"),
     (rf"{_SND} (?:down|lower)|(?:turn|bring|put) (?:down {_SND}|{_SND} down|it down)|(?:decrease|lower|reduce|drop|down) {_SND}{_BIT}|(?:make (?:it|{_SND}) )?(?:a (?:bit|little) |much )?(?:quieter|softer)|less (?:volume|sound)|(?:it['’]?s|it is|that['’]?s|this is) too loud|{_SND} down{_BIT}|turn {_SND} down{_BIT}", "volume down", "volume_down"),
     (rf"mute(?: (?:it|this|that|(?:my |the )?(?:mac|computer|laptop)|{_SND}))?|turn off {_SND}|turn {_SND} off|silence(?: (?:it|this|{_SND}|the computer))?|(?:kill|cut) {_SND}|no sound", "mute", "mute"),
@@ -358,9 +362,100 @@ def _via_chrome(text: str, wordings: dict[str, str] | None) -> Said | None:
     return said if re.match(r"^(?:close the .+ tab|switch to the .+ tab|search google for|play .+ on youtube$|new tab|next tab|previous tab|reopen|go back|reload|refresh)", said.text) else None
 
 
+_NUMBERS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split())} | {
+    "a": 1, "an": 1, "twenty": 20, "thirty": 30, "forty": 40, "forty-five": 45, "fifty": 50, "sixty": 60, "ninety": 90, "half a": 0.5, "a few": 5, "a couple of": 2}
+_AMOUNT = r"(?P<n>\d{1,3}|half a|a few|a couple of|" + "|".join(sorted((k for k in _NUMBERS if " " not in k), key=len, reverse=True)) + r")[ -]?(?P<u>s|secs?|seconds?|m|mins?|minutes?)"
+_FILM = r"(?:the |this |that |my )?(?:youtube |netflix |current )?(?:video|movie|film|trailer|song|music|clip|episode|show|it|playback)"
+_AHEAD = r"(?:fast[ -]?forward|forward|skip(?: ahead| forward| forwards)?|jump(?: ahead| forward)|go (?:ahead|forward)|move (?:ahead|forward)|seek forward|scrub forward)"
+_BACK = r"(?:rewind|skip back(?:wards?)?|jump back(?:wards?)?|go back|move back(?:wards?)?|seek back(?:wards?)?|scrub back(?:wards?)?|fast[ -]?backward)"
+_SEEK = re.compile(rf"^(?:(?P<ahead>{_AHEAD})|(?P<back>{_BACK}))(?P<film>(?: (?:in |on |of )?{_FILM})?)$")
+_BY = re.compile(rf"(?: (?:by|for))? {_AMOUNT}\b")
+
+
+def _seek(s: str) -> Said | None:
+    """"Fast forward the trailer", "rewind 30 seconds"."""
+    by = _BY.search(s)
+    rest = " ".join((s[:by.start()] + s[by.end():]).split()) if by else s
+    if not (m := _SEEK.match(rest)):
+        return None
+    verb = m["ahead"] or m["back"]
+    # "Go back", "skip it" and "forward the video" mean something else.
+    if not by and not re.match(r"fast|rewind|(?:skip|jump|seek|scrub) (?:ahead|forward|back)", verb):
+        return None
+    amount = (_NUMBERS[by["n"]] if by["n"] in _NUMBERS else int(by["n"])) if by else 10
+    seconds = max(1, min(900, round(amount * (60 if by and by["u"][0] == "m" else 1))))
+    return Said(f"{'fast forward' if m['ahead'] else 'rewind'} {seconds} seconds", "seek", str(seconds if m["ahead"] else -seconds))
+
+
+_PICTURES = r"(?:images?|pictures?|photos?|photographs?|pics?|wallpapers?)"
+_WANT = r"(?:give|show|get|find|bring|fetch)(?: me)?|search(?: up)?(?: for)?|look(?: up)?(?: for)?|i (?:want|need)(?: to see)?|google"
+_MINE = re.compile(r"\b(?:my|our|his|her|their|this|that|these|those|desktop|folder|file|files|downloads|gallery|album|screen|generate|create|edit|remove|background|finder)\b")
+_IMAGES = [re.compile("^(?:" + rx + ")$") for rx in (
+    rf"(?:{_WANT}) (?:some |a few |a |an )?(?P<q>[\w][\w '&.-]{{1,80}}?) {_PICTURES}(?: (?:on|in|from) (?:google|chrome|google images|the internet|the web))?",
+    rf"(?:{_WANT}) (?:some |a few |a |an )?{_PICTURES} (?:of|for) (?:a |an |some )?(?P<q>[\w][\w '&.-]{{1,80}}?)(?: (?:on|in|from) (?:google|chrome|google images|the internet|the web))?",
+    r"(?:search |open )?google images (?:for |of )?(?P<q>[\w][\w '&.-]{1,80})",
+)]
+_OPEN_CHROME = re.compile(rf"^(?:please )?(?:open|use|go to|switch to|launch)(?: up)? {_CHROME}(?: tab| window| browser)?(?:[.,;]| and| then)+ *", re.I)
+_IN_CHROME = re.compile(rf"^(?:and |then )*(?:(?:in|on) (?:the |a |that )?(?:new )?(?:google )?chrome(?: browser)?(?: tab| window)?[, ]+)?(?:i (?:want|need) (?:you )?to |can you |could you |please )?"
+                        r"(?:search|look|google)(?: up)?(?: for)? (?P<q>[\w][\w '&.,+#-]{1,120})$", re.I)
+# Without "on YouTube": only what is always a video.
+_CLIP = re.compile(r"^(?:play|watch|start|put on|show me|stream) (?:me )?(?:the |a |an )?(?P<q>[\w][\w '&.:-]{1,90} (?:trailer|teaser|music video|official video|podcast|episode|highlights|gameplay|lofi|remix))$")
+
+
+def _look_for(text: str) -> Said | None:
+    """A plain web or picture search, however it was put."""
+    s = core(text)
+    # "Open Chrome. In the Chrome tab I want you to search for rose flower."
+    if (m := _OPEN_CHROME.match(s)) and (q := _IN_CHROME.match(s[m.end():])):
+        words = q["q"].strip(" .,")
+        if (p := re.fullmatch(rf"(.+?) {_PICTURES}", words)) and not _MINE.search(words):
+            return Said(f"search google images for {p[1]}")
+        return None if _VAGUE.match(words) else Said(f"search google for {words}")
+    for rx in _IMAGES:
+        if (m := rx.match(s)) and not _MINE.search(m["q"]) and not _VAGUE.match(m["q"]):
+            return Said(f"search google images for {m['q'].strip()}")
+    if re.match(r"^(?:play|open|show|put on|start|watch)(?: me)? (?:a|any|some|one)(?: random| good)? (?:youtube )?videos?(?: (?:on|from|in) youtube)?$", s):
+        return Said("open youtube in chrome")
+    if (m := _CLIP.match(s)) and not re.search(r"\b(?:netflix|spotify|prime|hotstar|this|that|next|previous|another|vlc)\b", s):
+        return Said(f"play {m['q']} on youtube")
+    return None
+
+
+def correction(text: str) -> tuple[str, str] | None:
+    """"I said Canva, not Gamma": (the right one, the wrong one or "")."""
+    s = core(text)
+    for rx in (r"^(?:no,? )?(?:i (?:said|meant|wanted|asked for|told you)(?: to)?(?: open)? |open |it(?:'s| is) )?(?P<r>[\w][\w .-]{1,30}?),? (?:and )?not (?P<w>[\w][\w .-]{1,30})$",
+               r"^(?:no,? )?not (?P<w>[\w][\w .-]{1,30}?),? (?:but )?(?:i (?:said|meant|want) |open )?(?P<r>[\w][\w .-]{1,30})$",
+               r"^(?:no,? )?i (?:said|meant)(?: to)?(?: open)? (?P<r>[\w][\w .-]{1,30})$"):
+        if m := re.match(rx, s):
+            right, wrong = name(m["r"]), m.groupdict().get("w") or ""
+            if right and (not wrong or name(wrong) or len(wrong.split()) == 1):
+                return right, _HEARD.get(wrong, wrong)
+    return None
+
+
+def _many(text: str) -> list[str] | None:
+    """"Open two GitHub tabs"."""
+    m = re.match(rf"^{_OPEN_AGAIN} (?:me )?(?P<n>two|three|four|five|2|3|4|5) (?:new |more |different |separate )?(?P<s>[\w][\w .-]{{0,30}}? )?(?:tabs|taps|tubs|windows)(?: (?:of|for|with|to) (?P<o>[\w][\w .-]{{1,30}}))?(?: in (?:google )?chrome)?$", core(text))
+    if not m:
+        return None
+    n = int(m["n"]) if m["n"].isdigit() else _NUMBERS[m["n"]]
+    site = (m["s"] or m["o"] or "").strip()
+    if site in ("", "chrome", "browser", "empty", "blank"):
+        return ["new tab"] * n
+    site = name(site)
+    from .workflows import independent_site
+
+    line = f"open {site} in a new tab"
+    return [line] * n if site and independent_site(line) else None
+
+
 def understand(text: str, wordings: dict[str, str] | None = None) -> Said | None:
     """The plain wording of an everyday command, or None: not one of these.
     `wordings`: what this person taught it (adaptive.wordings)."""
+    if isinstance(text, str) and len(text) <= 220 and text.isprintable() and not re.search(r'["“”`]', text) and not NEGATIVE.search(text):
+        if said := _seek(core(text)) or _look_for(text):
+            return said
     if said := _via_chrome(text, wordings):
         return said
     said = _understand(text, wordings)
@@ -381,6 +476,8 @@ def several(text: str, wordings: dict[str, str] | None = None) -> list[str] | No
 
     "Open Netflix and close this tab": "this" is what was in front while
     speaking, so it is closed before anything new comes to the front."""
+    if isinstance(text, str) and len(text) <= 120 and not NEGATIVE.search(text) and (many := _many(text)):
+        return many
     if understand(text, wordings) or not isinstance(text, str) or len(text) > 220 or NEGATIVE.search(text) or LITERAL.search(text):
         return None
     parts = [p for p in _AND.split(core(text)) if p and p.strip()]
@@ -420,7 +517,9 @@ def _understand(text: str, wordings: dict[str, str] | None = None) -> Said | Non
         return None
     if re.match(r"(?:never|do(?:n't| not))\b", s) and not _NEGATED_OK.match(s):
         return None  # before the searches: "never google that"
-    if wordings and (said := _learned(s, wordings)):
+    # A wrong lesson never replaces a wording that is plain already.
+    built_in = any(rx.match(s) for rx, *_ in (*_EXACT, *_CONTROLS))
+    if not built_in and wordings and (said := _learned(s, wordings)):
         return said
     if re.match(r"(?:the )?tv\b", s) or (_DELETES.search(s) and _THINGS.search(s) and not re.search(rf"\b{_T}$", s)) or re.match(r"google class [ac]\b|.*\b(?:next|another|previous) (?:video|movie)\b", s):
         return None

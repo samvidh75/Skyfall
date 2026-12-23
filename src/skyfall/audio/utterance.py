@@ -36,6 +36,15 @@ _TAGS = re.compile(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[♪♫]+")
 
 
 _FILLER = re.compile(r"(?<=\w)[, ]+(?:uh|um|uhm|erm)\b(?![- ]*(?:huh|oh|uh)\b)[,.]?(?= +\w)", re.I)
+# "Um, so open Canva": a filler that starts the request.
+_LEADING = re.compile(r"^(?:(?:uh+|um+|uhm|erm+|hmm+)\b(?![- ]*(?:huh|oh|uh)\b)[,.… ]*)+(?=\w)", re.I)
+# "open the the tab", "I want I want you to": said twice while thinking.
+_STUTTER = re.compile(
+    r"\b((?:the|a|an|to|in|on|of|for|and|it|is|i|you|my|this|with|can|should|"
+    r"i want|i need|can you|could you|i want you|i want you to|in the|on the|to the|of the))(?:[, ]+\1\b)+", re.I)
+# "very very very good": said three times or more it means what it means once.
+# Digits and "no no no" stay as they were said.
+_REPEATED = re.compile(r"\b(?!(?:no|bye|knock|stop|zero|one|two|three|four|five|six|seven|eight|nine)\b)([a-z']{2,})(?:[, ]+\1\b){2,}", re.I)
 _CHROME = re.compile(r"^(?!.*\bbride\b)((?:please )?open [\w .]{2,40}?) (?:and|in|on|an|n) (?:groom|grome|crome|krome|chrom)(?=[.!?]*$)", re.I)
 
 
@@ -46,6 +55,9 @@ def clean_transcript(text: str) -> str:
         return ""
     # Fillers carry nothing, and split a request that is otherwise clear.
     words = " ".join(_FILLER.sub(" ", words).split())
+    tidy = _REPEATED.sub(r"\1", _STUTTER.sub(r"\1", _LEADING.sub("", words)))
+    if tidy != words:
+        words = tidy[:1].upper() + tidy[1:] if words[:1].isupper() else tidy
     # "Open Netflix in Chrome" is often heard as "and Groom".
     return _CHROME.sub(r"\1 in Chrome", words)
 

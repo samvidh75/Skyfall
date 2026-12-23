@@ -1187,8 +1187,8 @@ public final class ClientSession {
                 nativeResult(data["id"], false)
                 return
             }
-            if control.action == .showNextOpen {
-                executor.showNextOpen()
+            if control.action == .showNextOpen || control.action == .openNextBehind {
+                executor.showNextOpen(control.action == .showNextOpen)
                 nativeResult(data["id"], true)
                 return
             }

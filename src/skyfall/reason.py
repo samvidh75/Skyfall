@@ -47,6 +47,7 @@ SITES = {
     "facebook": "https://www.facebook.com/",
     "figma": "https://www.figma.com/",
     "flipkart": "https://www.flipkart.com/",
+    "gamma": "https://gamma.app/",
     "gemini": "https://gemini.google.com/",
     "github": "https://github.com/",
     "gmail": "https://mail.google.com/",

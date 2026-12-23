@@ -70,12 +70,11 @@ extension OnboardingView {
                     .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 0) {
-                ForEach(Array(LocalSpeechModel.all.enumerated()), id: \.element.id) { i, m in
-                    if i > 0 { Rectangle().fill(OB.line).frame(height: 1).padding(.leading, 14) }
+                cloudRow
+                ForEach(LocalSpeechModel.offered { speech.state($0) == .ready }) { m in
+                    Rectangle().fill(OB.line).frame(height: 1).padding(.leading, 14)
                     speechRow(m)
                 }
-                Rectangle().fill(OB.line).frame(height: 1).padding(.leading, 14)
-                cloudRow
             }
             .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(OB.line, lineWidth: 1))
@@ -85,8 +84,8 @@ extension OnboardingView {
 
     var speechNote: String {
         state.speechModel.isEmpty
-            ? "Nothing downloads until you pick a model. You can continue without one and pick it later in Settings > Voice."
-            : "Your voice stays on this Mac, so Live mode stays off. The text of what you say still goes to your model."
+            ? "Nothing downloads. In Live, everything said near the Mac goes to that company as sound. On Google’s free plan, Google may use what you send to improve its products."
+            : "Your voice stays on this Mac. The text of what you say still goes to your model."
     }
 
     func speechRow(_ m: LocalSpeechModel) -> some View {
@@ -100,7 +99,7 @@ extension OnboardingView {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(m.name).font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
-                    Text(m.isDefault ? "Recommended · \(m.size)" : m.size).font(.callout).foregroundStyle(OB.ink2)
+                    Text(m.size).font(.callout).foregroundStyle(OB.ink2)
                 }
                 if case .downloading(let p) = s {
                     HStack(spacing: 8) {
@@ -156,8 +155,11 @@ extension OnboardingView {
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(on ? OB.accentText : OB.ink2)
                 .frame(width: 22).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Cloud").font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
-                Text("No download. Your voice goes with your request, to the companies you agreed to.")
+                HStack(spacing: 6) {
+                    Text("Cloud").font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
+                    Text("Recommended").font(.callout).foregroundStyle(OB.ink2)
+                }
+                Text("No download, and the most accurate. Your voice goes to the companies you agreed to.")
                     .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)

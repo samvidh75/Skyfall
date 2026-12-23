@@ -13,6 +13,12 @@ public struct SystemControl: Equatable, Sendable {
         /// The user asked for the next `open` in words: bring it to the front,
         /// although Background mode otherwise opens behind their work.
         case showNextOpen = "show_next_open"
+        /// The next website opens behind what the user is doing.
+        case openNextBehind = "open_next_behind"
+        /// Skip in the video on the page: "10" ahead, "-30" back.
+        case seek
+        /// A second tab with the page of the current one.
+        case duplicateTab = "duplicate_tab"
     }
 
     public static let capability = "system.control"
@@ -31,6 +37,7 @@ public struct SystemControl: Equatable, Sendable {
         switch action {
         case .volumeSet:
             guard !value.isEmpty, value.allSatisfy({ $0.isASCII && $0.isNumber }), let level = Int(value), level <= 100 else { return nil }
+        case .seek: guard let seconds = Int(value), String(seconds) == value, seconds != 0, abs(seconds) <= 900 else { return nil }
         case .minimize, .hide, .fullScreen, .exitFullScreen: break
         default: guard value.isEmpty else { return nil }
         }

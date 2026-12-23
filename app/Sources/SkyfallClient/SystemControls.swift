@@ -24,7 +24,9 @@ import SkyfallCore
         case .screenshot: return await screenshot()
         case .showScreenshot: return showScreenshot()
         case .lockScreen: return lock()
-        case .showNextOpen: return failed("")  // ClientSession: the executor does it
+        case .seek: return await ChromeTabs.seek(Int(control.value) ?? 0)
+        case .duplicateTab: return await ChromeTabs.duplicate()
+        case .showNextOpen, .openNextBehind: return failed("")  // ClientSession: the executor does it
         case .showDesktop, .missionControl:
             let mission = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
             let options = NSWorkspace.OpenConfiguration()

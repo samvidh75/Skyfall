@@ -4,6 +4,8 @@ extension LocalSpeechModel {
     /// The model onboarding suggests (local_speech.DEFAULT in the brain).
     public static let defaultID = "parakeet:v3"
     public var isDefault: Bool { id == Self.defaultID }
+    /// The one download offered. The others stay for people who have them.
+    public static func offered(ready: (String) -> Bool) -> [LocalSpeechModel] { all.filter { $0.isDefault || ready($0.id) } }
 }
 
 /// The on-device speech model installer as a pure state machine: one model

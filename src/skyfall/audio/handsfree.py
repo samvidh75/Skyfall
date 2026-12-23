@@ -11,6 +11,7 @@ from .utterance import clean_transcript, is_stop
 from .. import self_settings, adaptive, spoken
 from types import SimpleNamespace
 from .local_speech import is_local, display_partial
+from .stt import hosted_ready
 from ..skills_local import local_jobs, media_reference
 from .. import manual, public_lookup, recent_files, research, site_audit, workflows
 
@@ -138,15 +139,16 @@ def replacement(text):
 
 
 def allowed(s):
-    return s.owner and is_local(s.cfg.stt) and s.mode == "background" and not s.target_app and not s.guard_tripped()
+    return s.owner and (is_local(s.cfg.stt) or hosted_ready(s.cfg)) and s.mode == "background" and not s.target_app and not s.guard_tripped()
 
 
 utterance_timing = ContextVar("utterance_timing",default=None)
 
 
-# Silence that ends a request, in 30 ms frames.
+# Silence that ends a request, in 20 ms frames.
 QUICK = 18  # 0.36 s: the words are a complete everyday command
 PATIENT = 65  # 1.3 s: anything else, a breath in a long request included
+SETTLED = 100  # 2 s: after six seconds of speech people stop longer to think
 WAITING = 130  # 2.6 s: the sentence is plainly not finished
 LONGEST = 6000  # two minutes of one request
 SHOWN = 1500  # the words appear while speaking for the first 30 s; all are decoded at the end
@@ -390,7 +392,7 @@ class HandsFree:
                 self.notice("That was two minutes. I’m working on what you said so far.")
             # Decode during the endpoint pause. Only a final frame with no
             # intervening speech can consume that result.
-            elif (6 <= self.quiet < self.pause() and self.voiced >= 7 and not self.overlap
+            elif (self.first_look() <= self.quiet < self.pause() and self.voiced >= 7 and not self.overlap
                   and self.previewed != (self.turn, self.voiced)
                   and not self.queue and (not self.worker or self.worker.done())):
                 self.previewed = (self.turn, self.voiced)
@@ -402,7 +404,8 @@ class HandsFree:
                 self.reset()
             # Re-decode a bounded growing window locally. Skip missed ticks
             # instead of queueing old snapshots ahead of a completed turn.
-            elif (not self.interrupted and not self.quiet
+            # Only on this Mac: a hosted service hears whole requests.
+            elif (not self.interrupted and not self.quiet and (self.overlap or is_local(self.s.cfg.stt))
                   and len(self.parts) <= SHOWN and self.voiced >= self.next_decode and not self.queue
                   and (not self.worker or self.worker.done())):
                 self.next_decode = self.voiced + (12 if self.overlap else min(60, 25 + self.voiced // 10))
@@ -414,8 +417,9 @@ class HandsFree:
         ends quickly, and one that stops at "and" or "can you" waits longer."""
         if self.overlap:
             return QUICK
+        patient = SETTLED if self.voiced >= 300 else PATIENT
         if not self.preview or self.preview[:2] != (self.turn, self.voiced):
-            return PATIENT
+            return patient
         text = self.preview[2]
         if UNFINISHED.search(text):
             return WAITING
@@ -424,7 +428,14 @@ class HandsFree:
         wordings = getattr(self.s, "wordings", None)
         if spoken.understand(clean_transcript(text), wordings) or workflows.tab_operation(workflows.spoken_browser(text)):
             return QUICK
-        return PATIENT
+        return patient
+
+    def first_look(self):
+        """Quiet frames before the words so far are read. A hosted service is
+        asked less often: every ask sends the whole request again."""
+        if is_local(self.s.cfg.stt):
+            return 6
+        return 12 if self.voiced < 300 else 30
 
     def notice(self, message):
         async def report():
@@ -527,7 +538,7 @@ class HandsFree:
                 if not final:
                     if text != self.last_partial:
                         self.last_partial = text
-                        await s.emit("live.transcript", role="user", text=text[:240], final=False)
+                        await s.emit("live.transcript", role="user", text=text[:2000], final=False)
                     if (
                         not self.early and not self.overlap and s.live is self and allowed(s)
                         and turn == self.turn
@@ -543,7 +554,7 @@ class HandsFree:
                         self.opened = turn
                         self.recent = time.monotonic() + 30
                     continue
-                raw = text
+                raw = s.spoken_words = text
                 text = clean_transcript(text)
                 if not text:
                     continue
@@ -596,11 +607,11 @@ class HandsFree:
                     and not re.search(r"\b(on|in|using|via)\b", text, re.I)
                 ):
                     text = re.sub("^(and |then )?", "", text, flags=re.I) + " on YouTube and verify playback"
-                elif not everyday and not wrong and not getattr(s, "follows", lambda _: False)(text) and not getattr(s, "expects", lambda _: False)(raw) and not spoken.several(text, getattr(s, "wordings", None)) and not research.ask(text) and not workflows.game(text) and not workflows.laptop_job(text) and not manual.learn_request(text) and not manual.task_app(text) and not recent_files.wanted(text) and not self_settings.request(text) and not is_stop(text) and not replacement(text) and not COMMAND.match(text) and not workflows.length_followup(text) and not workflows.FOLLOWUP.match(text) and not workflows.tab_operation(text) and not workflows.foreground_close(text) and not workflows.fresh_request(text) and not workflows.learn_tools(text) and not adaptive.corrected_tab(text) and not adaptive.command(workflows.clean(text)) and not workflows.observe_only(text) and not adaptive.correction(text) and not getattr(s, "visual_followup", lambda _: None)(text):
+                elif not everyday and not wrong and not getattr(s, "wrong_site", lambda _: None)(text) and not getattr(s, "follows", lambda _: False)(text) and not getattr(s, "expects", lambda _: False)(raw) and not spoken.several(text, getattr(s, "wordings", None)) and not research.ask(text) and not workflows.game(text) and not workflows.laptop_job(text) and not manual.learn_request(text) and not manual.task_app(text) and not recent_files.wanted(text) and not self_settings.request(text) and not is_stop(text) and not replacement(text) and not COMMAND.match(text) and not workflows.length_followup(text) and not workflows.FOLLOWUP.match(text) and not workflows.tab_operation(text) and not workflows.foreground_close(text) and not workflows.fresh_request(text) and not workflows.learn_tools(text) and not adaptive.corrected_tab(text) and not adaptive.command(workflows.clean(text)) and not workflows.observe_only(text) and not adaptive.correction(text) and not getattr(s, "visual_followup", lambda _: None)(text):
                     # "Don't ..." is never handed on: guessing could do the opposite.
                     if NEGATIVE.search(text) or not (ADDRESSED.match(clean_transcript(raw)) or ADDRESSED.match(text)):
                         self.missed = (time.monotonic(), raw)
-                        # Overheard speech stays on this computer, but never
+                        # Overheard speech starts nothing and goes to no planner, but never
                         # looks like Bossmouse broke: say what was heard.
                         if len(text.split()) >= 3 and time.monotonic() - self.unsure_t > 30:
                             self.unsure_t = time.monotonic()
@@ -609,7 +620,7 @@ class HandsFree:
                     if len(text.split()) < 2:
                         self.notice("I missed the action. Try “Draft an email about Thursday” or hold Control + Option + K.")
                         continue
-                await s.emit("live.transcript", role="user", text=text[:240], final=True)
+                await s.emit("live.transcript", role="user", text=text[:2000], final=True)
                 text = re.sub(r"^(?:skyfall|boss ?mouse)[, ]+", "", text, flags=re.I)
                 if replacement(text) or is_stop(text):
                     self.pending.clear()

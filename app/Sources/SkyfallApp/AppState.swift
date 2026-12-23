@@ -1177,7 +1177,7 @@ final class AppState: ObservableObject {
         }
         s.events.liveTranscript = { [weak self, weak s] t in
             guard let self, self.session === s, self.localLive, t.role == "user" else { return }
-            self.liveHeard = String(t.text.prefix(120)) + (t.final == false ? "…" : "")
+            self.liveHeard = String(t.text.suffix(400)) + (t.final == false ? "…" : "")
         }
         s.events.liveVision = { [weak self, weak s] v in
             guard let self, let s, self.session === s else { return }
@@ -1542,7 +1542,7 @@ final class AppState: ObservableObject {
     }
     func setHandsFree(_ on: Bool) {
         if !on { resumeLive = false; endLive(notify: true); return }
-        guard !live, !listening, !speechModel.isEmpty, mode == .background,
+        guard !live, !listening, mode == .background,
               sharedApp == nil, disclosureAccepted, status == .connected, let session else { return }
         if let problem = checkReadiness(for: .spoken) {
             notify(CompanionNotice(short: problem.short, full: problem.full), state: .error)
@@ -1568,7 +1568,7 @@ final class AppState: ObservableObject {
         liveActivity = liveActivity ?? ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Live is listening")
         localLive = true
         live = true
-        liveDetail = "Local speech"
+        liveDetail = speechModel.isEmpty ? "Cloud speech" : "Local speech"
         session.startLive(provider: "local:stream", vision: liveVision)
         overlay.model.set(state: .listening)
     }

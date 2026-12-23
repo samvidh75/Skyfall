@@ -47,7 +47,7 @@ Drag Skyfall to Applications and follow the first-open instructions above.
 
 Choose **Demo** during setup, then **Show me** on the practice screen. The sample directory runs inside Bossmouse and leaves your apps untouched. The animation above uses rendered stages of that exercise.
 
-To use your own apps, choose a provider under **Settings → Models**. For voice input, download a speech model under **Settings → Voice**. Review [what gets shared](SECURITY.md) before enabling computer use. Once allowed, Bossmouse can take actions including sending and deleting without another prompt.
+To use your own apps, choose a provider under **Settings → Models**. Voice input needs no download: with a Gemini key, Google turns your speech into text. To keep your voice on the Mac, download a speech model under **Settings → Voice**. Review [what gets shared](SECURITY.md) before enabling computer use. Once allowed, Bossmouse can take actions including sending and deleting without another prompt.
 
 > “Switch to the Canva tab and calculate 29 times 31.”
 
@@ -68,7 +68,7 @@ Open the panel with **Shift + Command + Space**. Choose **Guide** for instructio
 
 ## Before you enable Live
 
-Anyone near the microphone can issue commands. Local speech recognition keeps audio processing on the Mac, but your selected provider can receive transcripts, screenshots and application text. With a Google model, Live streams the screen to Google while it is on unless you turn that off in Settings → Privacy. Review [privacy and permissions](SECURITY.md) before sharing the screen. The default developer build stores the Gemini key in an unencrypted local file.
+Anyone near the microphone can issue commands. With cloud speech, the default, Live sends everything said near the Mac to your speech service. Speech recognition on the Mac keeps the audio there, but your selected provider can receive transcripts, screenshots and application text. With a Google model, Live streams the screen to Google while it is on unless you turn that off in Settings → Privacy. Review [privacy and permissions](SECURITY.md) before sharing the screen. The default developer build stores the Gemini key in an unencrypted local file.
 
 ## Documentation
 

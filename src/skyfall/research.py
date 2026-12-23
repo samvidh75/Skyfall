@@ -50,9 +50,19 @@ _GENERAL = [
         r"^what do (?:the )?(?:experts|studies|reviews|researchers|scientists|analysts|critics)(?: \w+)? (?:say|think|show|recommend) (?:about|on|of) (?P<s>[\w][\w ,.&'’-]{2,120})$",
         rf"\bwhat (?:do you think )?(?:will|is going to) happen (?:to|with) (?:the )?{_S}{_WHEN}$",
         rf"^what(?:'s| is) the future of (?:the )?{_S}{_WHEN}$",
+        # "Tell me the best AI right now", "which laptop is best for students"
+        r"^(?:(?:tell|show|give|find)(?: me)? |what(?:'s| is| are) |which (?:is|are|one is) |who(?:'s| is| are) |i (?:want|need) to know |recommend(?: me)? |suggest(?: me)? )"
+        r"(?P<s>(?:the |a |some )?(?:top (?:\d+|three|five|ten) |(?:current |currently |right now )?(?:best|top|leading|most (?:powerful|popular|advanced|accurate|intelligent)|fastest|cheapest|smartest|highest[ -]rated|latest and greatest) )[\w][\w ,.&'’+-]{1,110})$",
+        r"^(?P<s>the (?:current |currently )?(?:best|top|leading|most (?:powerful|popular|advanced|accurate|intelligent)|fastest|cheapest|smartest) (?!way\b|time\b)[\w][\w ,.&'’+-]{1,110})$",
+        r"^which (?P<s>[\w][\w .&'’+-]{1,70} (?:is|are) (?:currently |now )?(?:the )?(?:best|better|top|fastest|cheapest|most \w+)[\w ,.&'’+-]{0,60})$",
+        r"^(?P<s>(?:compare [\w .&'’+-]{2,60} (?:and|with|to|vs\.?|versus) [\w .&'’+-]{2,60}))$",
+        r"^(?P<s>[\w][\w .&'’+-]{1,50} (?:vs\.?|versus) [\w][\w .&'’+-]{1,50})$",
     )
 ]
 _NOBODY = re.compile(r"^(?:me|us|him|her|them|it|that|this|you|my .*|our .*|your .*|his .*|the (?:tab|window|app|file|screen).*)$", re.I)
+
+# "The best way to close this", "the best photo in my folder": not for the web.
+_LOCAL = re.compile(r"\b(?:this|these|that|those|my|our|here|on (?:the |my )?screen|in (?:the |my )?(?:folder|file|document|chat|list))\b|^(?:the )?best (?:way|time) to\b", re.I)
 
 PAGES = 5  # full pages read, besides every search result
 MAX_SOURCES = 24
@@ -143,6 +153,8 @@ def ask(text: str) -> Ask | None:
                     return Ask(earlier, True)
                 if re.match(r"(?:this|these)\b", subject, re.I):
                     return None  # what is on the screen, not a name to search for
+                if _LOCAL.search(subject):
+                    return None
                 if _NOBODY.match(subject) or not public_lookup.public(subject):
                     return None
                 sure = bool(earlier) or bool(re.search(r"\b(?:stocks?|shares?|share price|invest\w*)\b", part, re.I))

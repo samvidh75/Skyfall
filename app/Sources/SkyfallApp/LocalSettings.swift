@@ -30,7 +30,7 @@ extension AppState {
         }
         if action == "info" {
             let input = LocalSpeechModel.named(speechModel).map { $0.name + " on this Mac" }
-                ?? (voiceLocal ? "on this Mac" : "not verified")
+                ?? (voiceLocal ? "on this Mac" : "the cloud")
             let planner = providerSpec.isEmpty ? "not verified" : providerSpec
             let mic = listening ? "Listening." : (live ? "Live is on." : "Push to talk with " + companion.talk.words + ".")
             return "Speech recognition is configured for " + input + ". Selected planner: " + planner

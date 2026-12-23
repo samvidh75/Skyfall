@@ -19,7 +19,7 @@ from io import BytesIO
 from PIL import Image
 
 from .. import draw, heard, instant, manual, reason, recent_files, research, workflows, projects
-from ..spoken import core as spoken_core, lesson as spoken_lesson, nearly, understand, several as spoken_several
+from ..spoken import core as spoken_core, correction as spoken_correction, lesson as spoken_lesson, nearly, understand, several as spoken_several
 from ..providers import limits
 from ..providers._http import preconnect
 from ..providers.base import ProviderError, blip_delay, next_step
@@ -324,6 +324,7 @@ CONTINUE = re.compile(r"(?:please )?(?:continue|carry on|keep going|go on|go ahe
 LIVE_ON = re.compile(r"(?:yes[, ]+)?(?:please )?(?:turn|switch) (?:it|live|the live)(?: mode)? on|(?:yes[, ]+)?(?:please )?(?:turn|switch) on (?:the )?live(?: mode)?")
 # "Close the red one": only someone who sees the screen knows which.
 SEEN_ONLY = re.compile(r"(?:please )?(?:close|shut|dismiss) (?:the |that |this |my )(?P<what>[\w][\w ]{0,40}) (?:one|thing)", re.I)
+TAKE_ME = re.compile(r"(?:please )?(?:take me (?:there|to it)|go (?:there|to it)|switch to it|bring it (?:up|to the front|forward))(?: please)?")
 SHOW_IT = re.compile(r"(?:can you |please )?(?:open|show|see|view|display)(?: me)? (?:it|that|this)(?: (?:to me|please|now))*|where is it|show me")
 WRONG_WORDING = {"no", "no no", "wrong", "not that", "no not that", "that's wrong", "that’s wrong", "that is wrong", "galat", "nahi"}
 
@@ -383,6 +384,9 @@ class Session:
         self.after_live = None  # (until, request): goes on once Live can see
         self.reel = Reel()
         self.last_work = None  # (when, request): what "continue" goes on with
+        self.words = self.spoken_words = ""
+        self.last_site = None  # (when, name) of the site last opened: "Canva, not Gamma"
+        self.behind = None  # (when, tab name) of a page opened behind the user's work: "show it"
         self.tabs_left = None  # (until, name) after a tab name that matched several: "both of them"
         self.shot_at = None  # when a screenshot was last asked for: "open it"
         self.memory_epoch = 0
@@ -1764,10 +1768,20 @@ class Session:
         if user and workflows.PRIVATE.search(text):
             await self.emit("say", text="Use Password AutoFill in the sign-in field. Keep passwords and API keys out of chat.")
             return False
+        if user and not _named:
+            # As said: "show me Canva" becomes "open canva" below, or before in Live.
+            self.words, self.spoken_words = self.spoken_words or text, ""
         if (user and self.owner and not _routed and self.mode == (mode or self.mode) == "background" and not self.target_app
                 and not self.stopping and not self.guard_tripped() and key is None and provider is None and decider is None
                 and not routines.match(self.routines, text) and (expected := self.expects(text))):
             return await self.answer_expected(expected, text)
+        if (user and self.owner and not _routed and self.mode == (mode or self.mode) == "background" and not self.target_app
+                and not self.stopping and not self.guard_tripped() and key is None and provider is None and decider is None
+                and not routines.match(self.routines, text) and (fix := self.wrong_site(text))
+                and (self.several_job is None or self.several_job.done())):
+            self.last_site = None
+            self.several_job = asyncio.create_task(self.run_several(fix))
+            return
         if (fresh and self.mode == (mode or self.mode) == "background" and not self.target_app
                 and not routines.match(self.routines, text)):
             text = self.talk.resolve(self.clock.now(), self.talk_scope, text, str(self.state.get("frontmost_app") or ""))
@@ -2001,7 +2015,7 @@ class Session:
                             if self.eyes is not None and self.eyes.ready:
                                 self.queue_read(self.tab_by_look, job, action, label, cloud=True)
                             elif action == "namedTab":
-                                self.queue_read(self.if_not_found, job, text, cloud=True)
+                                self.queue_read(self.if_not_found, job, text, False, cloud=True)
                     return
             if self.owner and not self.local and not _routed and not routines.match(self.routines,text):
                 from .. import public_lookup
@@ -2726,8 +2740,20 @@ class Session:
         self.last_reply = None
         self.visual_turn = None
         self.awaiting_movie = None
-        self.offer = self.last_work = self.shot_at = self.after_live = self.unfinished = None
+        self.offer = self.last_work = self.shot_at = self.after_live = self.unfinished = self.last_site = self.behind = None
         self.reel.clear()
+
+    def wrong_site(self, text):
+        """"Canva, not Gamma": open the right one and close the tab that was
+        just opened for it. Only for a site opened in the last minutes."""
+        if not (pair := spoken_correction(text)):
+            return None
+        right, wrong = pair
+        opened = self.last_site if self.last_site and self.clock.now() - self.last_site[0] < 300 else None
+        if not reason.named_site(right) or (not wrong and not opened) or (opened and right == opened[1]):
+            return None
+        close = wrong or opened[1]
+        return ["open " + right, *(["close the " + close + " tab"] if reason.named_site(close) else [])]
 
     def expects(self, text):
         """A short reply that only makes sense to Bossmouse right now: "yes" to
@@ -2748,6 +2774,8 @@ class Session:
         if (self.tabs_left and now < self.tabs_left[0] and (m := workflows.ALL_OF_THEM.fullmatch(line))
                 and (not m["name"] or m["name"] == self.tabs_left[1])):
             return "tabs"
+        if self.behind and now - self.behind[0] < 180 and (SHOW_IT.fullmatch(line) or TAKE_ME.fullmatch(line)):
+            return "behind"
         if self.shot_at is not None and now - self.shot_at < 120 and SHOW_IT.fullmatch(line):
             return "shot"
         return None
@@ -2757,6 +2785,11 @@ class Session:
         if kind == "tabs":
             (_, label), self.tabs_left = self.tabs_left, None
             return await self.native_action("apps.close", action="namedTabs", names=label)
+        if kind == "behind":
+            (_, label), self.behind = self.behind, None
+            if label:
+                return await self.native_action("apps.close", action="focusTab", names=label)
+            return await self.start("switch to chrome", user=True)
         if kind == "shot":
             return await self.native_action("system.control", action="show_screenshot", value="")
         if kind == "continue":
@@ -2935,7 +2968,7 @@ class Session:
                     and not self.target_app and not self.local and self.cfg.provider == spec and self.memory_epoch == epoch)
 
         name = topic.subject[:60]
-        await self.emit("answer.preview", text=f"Researching {name}…")
+        await self.emit("answer.preview", text=f"Give me a moment. I’m reading several sites about {name}.")
         try:
             asked = topic
             topic, sources, quote = await research.gather(asked)
@@ -3195,11 +3228,17 @@ class Session:
             else:
                 await self.emit("say", text="Writing code…" if kind == "code" else "Writing a draft…")
             spec = self.cfg.provider
+            earlier = ""
+            if kind == "prompt":  # "about all of this" is what was said before
+                if self.talks():
+                    earlier = self.talk.lines(self.clock.now(), self.talk_scope)[-6000:]
+                if self.recall_enabled and (prev := self.previous_reply()) and prev[1][:200] not in earlier:
+                    earlier += f"\nUser: {prev[2]}\nBossmouse: {prev[1][:2000]}"
             # Drafts have no external effects. Retry once for transient failures only.
             for attempt in range(2):
                 try:
                     result = await self.when_allowed(text, lambda p: workflows.generate_code(p, text) if kind == "code"
-                                                     else workflows.draft(p, kind, text))
+                                                     else workflows.draft(p, kind, text, earlier.strip()))
                     break
                 except Exception as exc:
                     delay = blip_delay(exc)
@@ -3212,7 +3251,7 @@ class Session:
             if self.owner and self.mode == "background" and not self.target_app and not self.guard_tripped() and not self.stopping:
                 extra = {}
                 if completed:
-                    label = {"code":"Code", "email":"Email draft"}.get(kind, "Draft")
+                    label = {"code":"Code", "email":"Email draft", "prompt":"Prompt"}.get(kind, "Draft")
                     extra["combined"] = label + " ready for review. " + ". ".join(completed)
                 await self.emit("writing.preview", format=kind, text=result, **extra)
         except workflows.InvalidSource:
@@ -3321,8 +3360,10 @@ class Session:
                 # Named website launches use no AX selectors or pointer coordinates.
                 if t.id in self.user_tasks and (intent.kind == "launch_group" or (intent.kind == "open" and intent.text.endswith(" in chrome"))):
                     b.named_site = True
+                behind = False
                 if intent.kind == "open" and t.id in self.user_tasks:
-                    await self.show_next_open()
+                    behind = self.opens_behind(self.words, intent)
+                    await self.show_next_open(not behind)
                 await b.raw(lines)
                 if site := await self.website_instead(t, intent, b):
                     missing, intent = intent.text, instant.Intent("open", text=site)
@@ -3383,7 +3424,17 @@ class Session:
                         elif intent.text in {"canva","photoshop","linkedin","instagram","outlook"}:
                             msg = "Opening " + ("LinkedIn" if intent.text == "linkedin" else intent.text.title()) + "."
                         if missing:
-                            msg = f"{missing} isn’t installed, so I opened its website."
+                            msg = f"{missing[:1].upper() + missing[1:]} isn’t installed, so I opened its website."
+                        site = re.sub(r"(?: in new tab)? in chrome$", "", (missing or intent.text).lower())
+                        known = reason.named_site(site) and not site.startswith("http")
+                        if known:
+                            self.last_site = (self.clock.now(), site)
+                        self.behind = (self.clock.now(), site if known else "") if behind else None
+                        if behind:
+                            what = msg.rstrip(".") if msg and not msg.startswith("Opening the link") else "Opening it"
+                            if asked := re.match(r"https://www\.(google|youtube)\.com/(?:search|results)\?(?:q|search_query)=([^&]+)", intent.text):
+                                what = f"Searching {'Google' if asked[1] == 'google' else 'YouTube'}{' Images' if 'udm=2' in intent.text else ''} for {unquote_plus(asked[2])[:80]}"
+                            msg = what + " behind your window. Say “show it” to see it."
                         if msg:
                             await self.emit("say", text=msg)
         except AgentActing as exc:
@@ -3414,12 +3465,20 @@ class Session:
         await self.publish_tasks()
         await self.label("Listening")
 
-    async def show_next_open(self):
-        """The user asked for it in words: it comes to the front, not behind."""
+    def opens_behind(self, text, intent):
+        """A page for Chrome while the user is in another app: a full-screen
+        Chrome would swipe their screen away. "Show me" and "go to" ask for that."""
+        front = self.state.get("frontmost_bundle")
+        page = intent.text.startswith(("https://", "http://")) or intent.text.endswith(" in chrome") or bool(reason.named_site(intent.text))
+        return bool(page and isinstance(front, str) and front not in ("", "com.google.Chrome")
+                    and not re.search(r"\b(?:show|see|view|go to|take me|switch to|bring|visit|play|watch)\b", text, re.I))
+
+    async def show_next_open(self, front=True):
+        """Where the page or app the user asked for appears."""
         if ("system.control" in self.capabilities and self.owner and self.mode == "background" and not self.target_app
                 and not self.cfg.dry_run and not self.guard_tripped()):
             key = "native_" + uuid.uuid4().hex
-            await self.request(key, "system.control", 1, id=key, action="show_next_open", value="")
+            await self.request(key, "system.control", 1, id=key, action="show_next_open" if front else "open_next_behind", value="")
 
     async def website_instead(self, t, intent, b):
         """The website to open when no app has the name the user asked for."""
@@ -3541,7 +3600,7 @@ class Session:
         if (await job) is not False or time.monotonic() - began > 3 or not (eyes := self.eyes):
             return False
         if action != "focusTab" and not self.confirmations:
-            return await self.see_then_close("close the " + label + " tab")
+            return await self.see_then_close("close the " + label + " tab", act=False)
         title = await eyes.ask("The user means one of the open browser tabs and calls it " + json.dumps(label, ensure_ascii=False) +
                                ". Reply with only the exact title text shown on that tab, or LOOK if you are not sure.")
         found = title and workflows.named_tab_close("close the tab named " + title.strip(' ."“”…'))
@@ -3552,16 +3611,18 @@ class Session:
             await self.emit("answer.preview", text="I think you mean this tab. Say “close this tab” to close it.")
         return True
 
-    async def if_not_found(self, job, text):
+    async def if_not_found(self, job, text, act=True):
         """A tab the app could not tell apart: look at the screen for it."""
         began = time.monotonic()
         if (await job) is not False or time.monotonic() - began > 6 or self.stopping:
             return False
-        return await self.see_then_close(text)
+        return await self.see_then_close(text, act)
 
-    async def see_then_close(self, text):
+    async def see_then_close(self, text, act=True):
         """Close what the user means, found on the live screen. Without Live,
-        ask to turn it on, then go on with the same request."""
+        ask to turn it on, then go on with the same request. `act`: when it is
+        no tab, the planner may close it. Never for a tab the user named: with
+        no such tab it closed the one that was showing."""
         if not self.watching_live():
             if self.live is not None:
                 return False  # another kind of Live
@@ -3583,6 +3644,8 @@ class Session:
                 return True
             if not isinstance(job, asyncio.Future) or await job is not False:
                 return True
+        if not act:
+            return False
         # Not a tab, or no tab with that title: the planner sees the same video.
         return await self.start(text, user=True, _routed=True, _approach=(
             "Find what the user means on the screen and close only that. If two things fit, ask which one."))
@@ -3610,7 +3673,7 @@ class Session:
             raise ValueError("invalid live provider")
         if provider == "local:stream":
             if not handsfree.allowed(self):
-                await self.emit("live.state", on=False, provider=provider, error="Select Background and a local speech model.")
+                await self.emit("live.state", on=False, provider=provider, error="Live needs Background mode, and a Gemini key or a speech model on this Mac (Settings → Voice).")
                 return
             self.drop_audio()
             self.audio_overflow = False

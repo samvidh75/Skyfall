@@ -2,7 +2,8 @@
 
   openai:<model>          OpenAI /v1/audio/transcriptions (e.g. gpt-4o-mini-transcribe)
   groq:<model>            any OpenAI-compatible transcription endpoint via base_urls
-  gemini:<model>          Google Gemini generateContent with inline WAV audio
+  gemini:<model>          Google Gemini. gemini-transcribe-1 is its speech model; any other
+                          model gets the audio with a request to write it down
   whisper-local[:<model>] a Whisper server on this Mac (whisper.cpp or faster-whisper),
                           loopback only: the audio never leaves the machine (README: Voice that stays on your Mac)
   openai-compatible:<model> a local or self-hosted server; the key is optional
@@ -23,6 +24,7 @@ import base64
 import io
 import ipaddress
 import math
+import os
 import re
 import time
 import wave
@@ -160,11 +162,37 @@ class OpenAITranscription:
         return (resp.json().get("text") or "").strip()
 
 
+# Names a recognizer gets wrong because they sound like ordinary words. Sent
+# with the audio; never anything about the user or their screen.
+VOCABULARY = (
+    "Bossmouse", "Canva", "Gamma", "Figma", "Photoshop", "Adobe", "Illustrator", "Lightroom", "Premiere Pro", "Claude", "Claude Code",
+    "Anthropic", "ChatGPT", "OpenAI", "Codex", "Gemini", "Cursor", "GitHub", "GitLab", "Vercel", "Supabase", "Netlify", "Railway",
+    "VS Code", "Xcode", "Terminal", "TypeScript", "JavaScript", "Python", "Swift", "SwiftUI", "React", "Next.js", "Node.js", "Tailwind",
+    "PostgreSQL", "MongoDB", "Docker", "Kubernetes", "API", "JSON", "repo", "repository", "pull request", "commit", "localhost",
+    "Chrome", "Safari", "Finder", "Notion", "Slack", "Discord", "WhatsApp", "Instagram", "LinkedIn", "Netflix", "YouTube", "Spotify",
+    "Gmail", "Google Docs", "Google Sheets", "Google Drive", "Keynote", "NVIDIA", "MrBeast", "Samay Raina", "India's Got Latent",
+)
+GEMINI_SPEECH = "gemini-transcribe-1"
+_REGIONS = {"es": "es-ES", "fr": "fr-FR", "de": "de-DE", "it": "it-IT", "hi": "hi-IN", "ja": "ja-JP", "ko": "ko-KR"}
+
+
+def regional(language: str) -> str:
+    """The code with a region the speech model asks for. English follows the
+    Mac's time zone; a language without a known region is left for it to hear."""
+    if language not in ("", "en"):
+        return _REGIONS.get(language, "")
+    try:
+        zone = os.readlink("/etc/localtime")
+    except OSError:
+        zone = ""
+    return "en-IN" if zone.endswith(("Kolkata", "Calcutta")) else "en-GB" if zone.endswith(("London", "Dublin")) else "en-US"
+
+
 class GeminiTranscription:
     _PROMPT = "Transcribe this audio verbatim. Return only the spoken words, or an empty string if there is no speech."
 
     def __init__(self, model: str, api_key: str | None, base_url: str, language: str = ""):
-        self.model = (model or "gemini-3.5-flash-lite").removeprefix("models/")
+        self.model = (model or GEMINI_SPEECH).removeprefix("models/")
         self.name = f"gemini:{self.model}"
         self._key = api_key
         self.base_url = base_url
@@ -185,6 +213,8 @@ class GeminiTranscription:
         if self.key_missing:
             raise MissingSTTKey(self.name)
         audio_b64 = base64.b64encode(pcm_to_wav(pcm, rate)).decode("ascii")
+        if "transcribe" in self.model:
+            return await self._speech_model(audio_b64)
         payload = {
             "contents": [
                 {
@@ -195,7 +225,7 @@ class GeminiTranscription:
                     ],
                 }
             ],
-            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 256},
+            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 8192},
         }
         t0 = time.perf_counter()
         resp = await client(self.base_url).post(
@@ -214,6 +244,42 @@ class GeminiTranscription:
             if part.get("text") and not part.get("thought")
         ]
         return "".join(parts).strip()
+
+    async def _speech_model(self, audio_b64: str) -> str:
+        """Word for word: its "smart" mode also obeys spoken edits, so "make it
+        shorter" would change the words instead of reaching Bossmouse. Fillers
+        are dropped here (utterance.clean_transcript). `store` off: Google
+        otherwise keeps the recording for up to 55 days."""
+        config: dict = {"custom_vocabulary": list(VOCABULARY)}
+        if code := regional(self.language):
+            config["language_codes"] = [code]
+        t0 = time.perf_counter()
+        resp = await client(self.base_url).post(
+            f"{self.base_url}/interactions",
+            headers={"x-goog-api-key": self._key, "content-type": "application/json"},
+            json={
+                "model": self.model,
+                "input": [{"type": "audio", "data": audio_b64, "mime_type": "audio/wav"}],
+                "generation_config": {"transcription_config": config},
+                "store": False,
+            },
+            timeout=httpx.Timeout(30.0),
+        )
+        self.last_ms = (time.perf_counter() - t0) * 1000
+        if resp.status_code >= 400:
+            raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
+        return " ".join(
+            part["text"].strip()
+            for step in resp.json().get("steps") or []
+            for part in step.get("content") or []
+            if part.get("type") == "text" and part.get("text")
+        ).strip()
+
+
+def hosted_ready(config: Config) -> bool:
+    """A hosted speech service whose key is here, so Live can listen with it."""
+    vendor = split_spec(config.stt)[0]
+    return vendor in VENDOR_LABELS and config.api_key(vendor) is not None
 
 
 class LocalURLError(ValueError):

@@ -46,7 +46,11 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-22 | “Close this tab” sends Cmd+W in every app but Chrome, where the exact tab is closed. | You asked for it to work in Photoshop. The app asks about unsaved work, as it does for you. |
 | 2026-12-22 | Force quit always asks first. No setting turns that off. | Unsaved work is lost. |
 | 2026-12-22 | A new wording is used after it worked once; for closing and quitting, twice. “No, not that” forgets it. | A wrong guess costs most when it closes something. |
-| 2026-12-22 | Speech that is not understood and does not start with “Bossmouse” stays on the Mac. | The microphone hears other people. |
+| 2026-12-22 | Speech that is not understood and does not start with “Bossmouse” starts nothing and goes to no planner. With cloud speech, the sound itself does go to the speech service (changed 2026-12-23). | The microphone hears other people. |
 | 2026-12-22 | No extra model call checks whether a finished task really is finished. | It would double the requests of a free key. The screen check on the Mac stays. |
 | 2026-12-22 | No stored passwords, no sending, buying or trading without confirmation. | “No restrictions” is taken to mean abilities, not removing the question before something that cannot be undone. |
 | 2026-12-22 | No paid services, accounts or cloud were set up. | They need your name and money. |
+| 2026-12-23 | Cloud speech (gemini-transcribe-1, your Gemini key) is recommended; Parakeet is the only download offered. Google is asked not to store recordings. | You asked for accuracy without a download. On Google’s free plan, Google may use what is sent to improve its products. |
+| 2026-12-23 | Its “smart” mode is off; fillers and repeats are removed on the Mac. | It also obeys spoken edits: “make it shorter” would change your words instead of reaching Bossmouse. |
+| 2026-12-23 | Websites open behind the app you are using; videos and “show me” come to the front. | Full-screen Chrome swiped your screen away. |
+| 2026-12-23 | Research reads pages directly instead of opening tabs. | It is quicker, and leaves nothing to close. |

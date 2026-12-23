@@ -111,13 +111,14 @@ struct AppClose {
                 failure = "I couldn’t read Chrome’s tabs, so I closed none. Check Chrome and Automation access."
                 return
             }
-            let matches = NamedChromeTab.all(names[0], in: rows)
+            let name = NamedChromeTab.meant(names[0], in: rows)
+            let matches = NamedChromeTab.all(name, in: rows)
             guard (1...10).contains(matches.count) else {
                 failure = matches.isEmpty ? "No matching web tab in normal Chrome windows." :
                     "I found " + String(matches.count) + " matching tabs. That is too many to close at once."
                 return
             }
-            several = (matches, browser, names[0])
+            several = (matches, browser, name)
             failure = ""
             return
         }
@@ -134,13 +135,14 @@ struct AppClose {
                 failure = "I couldn’t read Chrome’s tabs. Check Chrome and Automation access."
                 return
             }
-            let matches = rows.filter { $0.matches(names[0]) }
+            let name = NamedChromeTab.meant(names[0], in: rows)
+            let matches = rows.filter { $0.matches(name) }
             guard matches.count == 1, let match = matches.first else {
-                failure = matches.isEmpty ? "No matching web tab in normal Chrome windows." :
+                failure = matches.isEmpty ? "No Chrome tab is called " + names[0] + "." + ChromeTabs.inventory(rows.map(\.title)) :
                     "I found " + String(matches.count) + " matching tabs. Please give a more specific title or domain."
                 return
             }
-            named = (match,browser,names[0],action == "focusTab")
+            named = (match,browser,name,action == "focusTab")
             failure = ""
             return
         }
@@ -457,6 +459,11 @@ struct NamedChromeTab: Equatable {
         let domain = query.lowercased()
         if domain.contains(".") { return host == domain || host.hasSuffix("." + domain) }
         return [host,title].contains { (" " + Self.words($0) + " ").contains(" " + key + " ") }
+    }
+
+    /// The name to look for: as said, or the one word in the open tabs it sounds like.
+    static func meant(_ query: String, in rows: [Self]) -> String {
+        rows.contains { $0.matches(query) } ? query : ChromeTabs.heard(query, in: rows.flatMap { [$0.title, $0.host] }) ?? query
     }
 
     /// Every tab of the site the user named. A page that only mentions the name,
