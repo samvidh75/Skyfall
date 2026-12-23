@@ -7,7 +7,7 @@ import Testing
 import SkyfallCore
 
 /// The confirmation pill never says yes on its own: Now has no Return shortcut,
-/// ignores the first 0.5 s, ignores input Skyfall posted (tagged, or while
+/// ignores the first 0.5 s, ignores input Bossmouse posted (tagged, or while
 /// the executor acts), and every approval is logged with its source. No
 /// event is posted: CGEvents are built only to read their fields.
 @Suite struct ConfirmPillTests {
@@ -41,7 +41,7 @@ import SkyfallCore
     }
 
     @Test func inputSkyfallPostedNeverApproves() {
-        for reason in ["the event was posted by Skyfall", "Skyfall was posting input"] {
+        for reason in ["the event was posted by Bossmouse", "Bossmouse was posting input"] {
             let (m, b) = model()
             b.t = 105
             b.injected = reason
@@ -85,7 +85,7 @@ import SkyfallCore
         #expect(pill.contains(".keyboardShortcut(.cancelAction)"))
     }
 
-    // MARK: Skyfall's own input
+    // MARK: Bossmouse's own input
 
     @Test func theExecutorMarksTheTimeItActs() {
         let tracker = InjectedInput()
@@ -132,7 +132,7 @@ import SkyfallCore
         for (type, event) in [(NSEvent.EventType.keyDown, key), (.leftMouseDown, click)] {
             #expect(!OverlayPanel.dropsInjected(type, event), "a user's \(type) goes through")
             event.setIntegerValueField(.eventSourceUserData, value: Skyfall.eventTag)
-            #expect(OverlayPanel.dropsInjected(type, event), "Skyfall's own \(type) is dropped")
+            #expect(OverlayPanel.dropsInjected(type, event), "Bossmouse's own \(type) is dropped")
         }
         for type in [NSEvent.EventType.keyUp, .leftMouseUp, .rightMouseDown, .otherMouseUp, .flagsChanged] {
             #expect(OverlayPanel.dropsInjected(type, key))

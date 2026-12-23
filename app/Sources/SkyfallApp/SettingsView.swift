@@ -90,7 +90,7 @@ struct SettingsView: View {
             Section(header: FormHeader("Drawing on screen")) {
                 Toggle(isOn: $state.drawingOn) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Let Skyfall draw on my screen")
+                        Text("Let Bossmouse draw on my screen")
                         Text("Boxes, arrows, numbered steps, notes and written answers. Esc clears them; click one to dismiss it.")
                             .font(T.callout).foregroundStyle(P.ink2)
                     }
@@ -133,7 +133,7 @@ struct SettingsView: View {
             Stepper(value: $state.countdown, in: 1...10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack { Text("Countdown"); Spacer(); Text("\(state.countdown) s").font(T.mono.monospacedDigit()).foregroundStyle(P.ink2) }
-                    Text("How long a confirmation waits. If you don't choose Now, Skyfall does not do it.").font(T.callout).foregroundStyle(P.ink2)
+                    Text("How long a confirmation waits. If you don't choose Now, Bossmouse does not do it.").font(T.callout).foregroundStyle(P.ink2)
                 }
             }
             LabeledContent("Stop") { Text("Esc twice, always on").foregroundStyle(P.ink2) }
@@ -162,7 +162,7 @@ struct SettingsView: View {
             Toggle(isOn: $state.autoStartBrain) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Start the brain automatically")
-                    Text("When nothing answers at a local brain URL, Skyfall starts one with your model and keys.")
+                    Text("When nothing answers at a local brain URL, Bossmouse starts one with your model and keys.")
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
@@ -301,8 +301,8 @@ struct SettingsView: View {
                 }
                 Text(state.sendingText + ".").font(T.callout).foregroundStyle(P.ink2)
                 Text(state.captureMode == .screen
-                     ? "Every window on the display you are using streams to the model while Skyfall runs, plus your voice and the text of the app you are using."
-                     : "Only that app's windows are sent; everything else is blacked out, and Skyfall reads and acts in that app only.")
+                     ? "Every window on the display you are using streams to the model while Bossmouse runs, plus your voice and the text of the app you are using."
+                     : "Only that app's windows are sent; everything else is blacked out, and Bossmouse reads and acts in that app only.")
                     .font(T.callout).foregroundStyle(P.ink2)
                 if state.companion.memoryEnabled {
                     Text(state.shownRecipients.isEmpty ? Disclosure.memoryLocal : Disclosure.memorySent)
@@ -314,10 +314,10 @@ struct SettingsView: View {
                 }
             }
             Section(header: FormHeader("What the model sees")) {
-                Toggle("Let the model see Skyfall", isOn: $state.letModelSeeSkyfall)
+                Toggle("Let the model see Bossmouse", isOn: $state.letModelSeeSkyfall)
                 Text("Off: the buddy, pills and popover are hidden from screen capture.").font(T.callout).foregroundStyle(P.ink2)
                 Toggle("Watch the screen during Live", isOn: $state.liveVision)
-                Text("With a Google model, Live streams the screen to Google the whole time it is on, so it can answer about what is on it, videos included. Your voice is not part of that stream. It uses your Gemini key. Off, or with another model: Skyfall looks only when you ask. Takes effect the next time Live starts.")
+                Text("With a Google model, Live streams the screen to Google the whole time it is on, so it can answer about what is on it, videos included. Your voice is not part of that stream. It uses your Gemini key. Off, or with another model: Bossmouse looks only when you ask. Takes effect the next time Live starts.")
                     .font(T.callout).foregroundStyle(P.ink2)
                 Toggle("Read buttons and fields", isOn: $state.readsControls)
                 Text("In Background mode with the whole screen shared, the model gets the names, contents and positions of the controls on show in the app in use, only during a task. It presses those directly instead of aiming at the picture. Password fields are never read.")
@@ -433,7 +433,7 @@ struct SettingsView: View {
                 })) {
                     ForEach(BrainLaunch.Voice.languages, id: \.code) { Text($0.name).tag($0.code) }
                 }
-                Text("The language you speak. It goes to speech to text and tells the model how to read your request. Applies to the brain Skyfall starts.")
+                Text("The language you speak. It goes to speech to text and tells the model how to read your request. Applies to the brain Bossmouse starts.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
             SpeechRecognitionSection(state: state)
@@ -497,7 +497,7 @@ struct SettingsView: View {
 
     var startupSection: some View {
         Section(header: FormHeader("Startup")) {
-            Toggle("Open Skyfall at login", isOn: Binding(get: { launchAtLogin }, set: { on in
+            Toggle("Open Bossmouse at login", isOn: Binding(get: { launchAtLogin }, set: { on in
                 state.loginItem.set(on)
                 launchAtLogin = state.loginItem.isOn
                 launchNote = state.loginItem.note
@@ -519,7 +519,7 @@ struct SettingsView: View {
             Toggle("Learn from finished tasks and corrections", isOn:$learningEnabled)
                 .disabled(!state.companion.memoryEnabled)
                 .onChange(of:learningEnabled) { _ in state.updateLearning() }
-            Text("Requires Memory. Skyfall keeps answer length signals and tab aliases on this Mac. Verified control hints expire after 30 days. After a task you start, it also keeps the request, without quoted text, addresses or numbers, and an outline of the steps with how often they worked, for up to 90 days. It also learns from what you do: names of buttons and menus you press and ⌘ shortcuts you use, never typed text or private windows. It can send relevant hints to your model. No images or audio are saved as lessons.")
+            Text("Requires Memory. Bossmouse keeps answer length signals and tab aliases on this Mac. Verified control hints expire after 30 days. After a task you start, it also keeps the request, without quoted text, addresses or numbers, and an outline of the steps with how often they worked, for up to 90 days. It also learns from what you do: names of buttons and menus you press and ⌘ shortcuts you use, never typed text or private windows. It can send relevant hints to your model. No images or audio are saved as lessons.")
                 .font(T.callout).foregroundStyle(P.ink2)
             Text("Try “Watch me export a PNG”, “Remember tab name photo shop means photoshop”, “Show learned preferences”, “That didn’t work” after a task, or “Forget tab name photo shop”.")
                 .font(T.callout).foregroundStyle(P.ink2)
@@ -563,10 +563,10 @@ struct SettingsView: View {
     }
 
     /// Per-app notes (#143): the brain keeps them and sends an app's notes
-    /// only while that app is the one Skyfall works in or the one in front.
+    /// only while that app is the one Bossmouse works in or the one in front.
     var appNotesSection: some View {
         Section(header: FormHeader("Notes for one app")) {
-            Text("Instructions the model follows in one app only, such as how to sign emails in your mail app. An app's notes are sent only with requests while that app is the one Skyfall works in or the one in front, never for other apps. They never turn confirmations off.")
+            Text("Instructions the model follows in one app only, such as how to sign emails in your mail app. An app's notes are sent only with requests while that app is the one Bossmouse works in or the one in front, never for other apps. They never turn confirmations off.")
                 .font(T.callout).foregroundStyle(P.ink2)
             Text(Disclosure.appNotesLine(recipient: state.notesRecipient)).font(T.callout).foregroundStyle(P.ink2)
             if !appNotes.answer.enabled {
@@ -624,7 +624,7 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     DropMark(size: 36)
                     VStack(alignment: .leading) {
-                        Text("Skyfall").font(T.title)
+                        Text("Bossmouse").font(T.title)
                         Text("Version \(Skyfall.version). Open source, model-agnostic.").font(T.callout).foregroundStyle(P.ink2)
                     }
                 }

@@ -1,8 +1,8 @@
-"""`skyfall doctor` reports Skyfall.app's own permissions, not only the terminal's.
+"""`bossmouse doctor` reports Bossmouse.app's own permissions, not only the terminal's.
 
-X, 16 Dec: an AI agent installed Skyfall and then it "does not take input".
-The agent ran `skyfall doctor` in its terminal, which checked the terminal's
-permissions and said to turn on the terminal. Skyfall.app had none. The app
+X, 16 Dec: an AI agent installed Bossmouse and then it "does not take input".
+The agent ran `bossmouse doctor` in its terminal, which checked the terminal's
+permissions and said to turn on the terminal. Bossmouse.app had none. The app
 now records its own grants (readiness.json) and doctor words the fixes for it.
 """
 
@@ -23,7 +23,7 @@ def status(**over):
     base = {
         "version": 1,
         "checked_at": "2027-01-15T07:57:00Z",
-        "app_path": "/Applications/Skyfall.app",
+        "app_path": "/Applications/Bossmouse.app",
         "screen_recording": True,
         "accessibility": True,
         "microphone": "allowed",
@@ -45,7 +45,7 @@ def write(home, data):
 def test_all_allowed_reports_ok_and_no_fix(tmp_path):
     lines, fixes = app_status.report(status(), None, now=NOW)
     assert fixes == []
-    assert "recorded by the app 3 min ago, /Applications/Skyfall.app" in lines[0]
+    assert "recorded by the app 3 min ago, /Applications/Bossmouse.app" in lines[0]
     assert any(line.split() == ["Screen", "Recording", "ok"] for line in lines)
     assert any("Talk shortcut" in line and line.endswith("ok") for line in lines)
 
@@ -55,18 +55,18 @@ def test_missing_grants_name_skyfall_not_the_terminal():
     lines, fixes = app_status.report(s, None, now=NOW)
     text = "\n".join(fixes)
     assert len(fixes) == 3
-    assert "Screen Recording is off for Skyfall" in text
-    assert "Accessibility is off for Skyfall" in text and "System & App Protection Override" in text
-    assert "the microphone is off for Skyfall" in text
-    assert text.count("turn on Skyfall (not this terminal)") == 2
+    assert "Screen Recording is off for Bossmouse" in text
+    assert "Accessibility is off for Bossmouse" in text and "System & App Protection Override" in text
+    assert "the microphone is off for Bossmouse" in text
+    assert text.count("turn on Bossmouse (not this terminal)") == 2
     assert "MISSING" in "\n".join(lines) and "DENIED" in "\n".join(lines)
 
 
 def test_talk_shortcut_problem_is_a_fix():
     _, fixes = app_status.report(status(talk_shortcut_problem="⌥Space is already used by another app."), None, now=NOW)
     assert fixes == [
-        "Skyfall.app's talk shortcut does not work: ⌥Space is already used by another app. "
-        "Pick another in Skyfall > Settings > Shortcuts."
+        "Bossmouse.app's talk shortcut does not work: ⌥Space is already used by another app. "
+        "Pick another in Bossmouse > Settings > Shortcuts."
     ]
 
 
@@ -78,15 +78,15 @@ def test_mic_not_asked_is_not_a_problem():
 
 def test_installed_app_without_a_check_says_to_open_it_once(tmp_path, monkeypatch):
     monkeypatch.setattr(
-        app_status, "APP_PLACES", (tmp_path / "nowhere/Skyfall.app", Path("Applications/Skyfall.app"))
+        app_status, "APP_PLACES", (tmp_path / "nowhere/Bossmouse.app", Path("Applications/Bossmouse.app"))
     )
     assert app_status.installed_app(tmp_path) is None
-    app = tmp_path / "Applications" / "Skyfall.app"
+    app = tmp_path / "Applications" / "Bossmouse.app"
     app.mkdir(parents=True)
     assert app_status.installed_app(tmp_path) == app
     lines, fixes = app_status.report(None, app, now=NOW)
     assert "no check recorded yet" in lines[0]
-    assert "open -a Skyfall" in fixes[0] and "belong to this terminal, not to Skyfall.app" in fixes[0]
+    assert "open -a Bossmouse" in fixes[0] and "belong to this terminal, not to Bossmouse.app" in fixes[0]
 
 
 def test_no_app_and_no_check_is_cli_only():
@@ -125,7 +125,7 @@ def test_doctor_fixes_leave_the_terminal_out_when_the_app_is_installed(monkeypat
 
 
 def run_doctor(monkeypatch, capsys, tmp_path, app_status_data, perms):
-    """`skyfall doctor` with a stubbed host: the app's status file in tmp_path,
+    """`bossmouse doctor` with a stubbed host: the app's status file in tmp_path,
     the terminal's permissions `perms`, keys for the default model."""
     monkeypatch.setenv("OPENROUTER_API_KEY", "x")
     monkeypatch.setenv("OPENAI_API_KEY", "x")
@@ -149,39 +149,39 @@ def run_doctor(monkeypatch, capsys, tmp_path, app_status_data, perms):
     return capsys.readouterr().out
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="Skyfall.app is macOS only")
+@pytest.mark.skipif(sys.platform != "darwin", reason="Bossmouse.app is macOS only")
 def test_doctor_prints_the_app_section_and_demotes_terminal_rows(monkeypatch, capsys, tmp_path):
     out = run_doctor(
         monkeypatch, capsys, tmp_path, status(accessibility=False), [("Screen Recording", "MISSING", "capture")]
     )
     # Doctor wraps to the terminal width, and the public CLI name is longer.
     flat = " ".join(out.split())
-    assert "Permissions of Ghostty, the app that runs this terminal (only for skyfall run here):" in flat
-    assert "Skyfall.app's own permissions (recorded by the app" in flat
+    assert "Permissions of Ghostty, the app that runs this terminal (only for bossmouse run here):" in flat
+    assert "Bossmouse.app's own permissions (recorded by the app" in flat
     fixes = flat.split("To fix (")[1]
-    assert "Accessibility is off for Skyfall" in fixes
+    assert "Accessibility is off for Bossmouse" in fixes
     assert "turn on Ghostty" not in fixes
-    assert "Note (only for skyfall run in this terminal, Skyfall.app does not need it)" in flat
+    assert "Note (only for bossmouse run in this terminal, Bossmouse.app does not need it)" in flat
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="Skyfall.app is macOS only")
+@pytest.mark.skipif(sys.platform != "darwin", reason="Bossmouse.app is macOS only")
 def test_app_ready_but_terminal_not_points_to_the_app_not_the_cli_run(monkeypatch, capsys, tmp_path):
     """Review of 971b8853: with the app ready and the terminal lacking grants, doctor said
-    "All good. Try ... skyfall run", which fails in that terminal and sends people back to granting it."""
+    "All good. Try ... bossmouse run", which fails in that terminal and sends people back to granting it."""
     out = run_doctor(monkeypatch, capsys, tmp_path, status(), [("Screen Recording", "MISSING", "capture")])
     assert "To fix (" not in out
-    assert "All good. Try a request in Skyfall.app" in out
-    assert "skyfall run --text" not in out.split("All good.")[1]
+    assert "All good. Try a request in Bossmouse.app" in out
+    assert "bossmouse run --text" not in out.split("All good.")[1]
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="Skyfall.app is macOS only")
+@pytest.mark.skipif(sys.platform != "darwin", reason="Bossmouse.app is macOS only")
 def test_app_and_terminal_ready_offer_both(monkeypatch, capsys, tmp_path):
     out = run_doctor(monkeypatch, capsys, tmp_path, status(), [("Screen Recording", "ok", "capture")])
     line = out.split("All good.")[1]
-    assert "Try a request in Skyfall.app" in line and "From this terminal: skyfall run --text" in line
+    assert "Try a request in Bossmouse.app" in line and "From this terminal: bossmouse run --text" in line
 
 
 def test_all_good_line():
-    assert cli.all_good_line(False, True).startswith("All good. Try a safe dry run: skyfall run")
-    assert "skyfall run" not in cli.all_good_line(True, False)
+    assert cli.all_good_line(False, True).startswith("All good. Try a safe dry run: bossmouse run")
+    assert "bossmouse run" not in cli.all_good_line(True, False)
     assert cli.all_good_line(True, True).endswith(cli.CLI_TRY)

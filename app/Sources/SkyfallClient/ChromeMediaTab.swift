@@ -263,7 +263,7 @@ public enum ChromeMediaTab {
         return "Couldn’t verify the Chrome tab."
     }
 
-    /// Lets macOS ask, once, whether Skyfall may control Chrome. Off the main
+    /// Lets macOS ask, once, whether Bossmouse may control Chrome. Off the main
     /// thread: the call waits for the answer. macOS can only ask while Chrome
     /// runs, so `launch` opens it behind the setup window first.
     public static func requestControl(launch: Bool = false, then: @escaping @Sendable () -> Void = {}) {

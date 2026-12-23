@@ -1,4 +1,4 @@
-"""`skyfall bench live`: Live mode vs the planner loop on FixtureApp.
+"""`bossmouse bench live`: Live mode vs the planner loop on FixtureApp.
 
 Each run: fresh FixtureApp (opened in the background, never activated), the
 headless `skyfall` client in background mode limited to FixtureApp, an
@@ -181,7 +181,7 @@ class Bench:
     async def calibrate(self) -> list[str]:
         """Scripts for the offline planner (`fake:fixture`): the fake model
         cannot see, so its two turns use FixtureApp's real AX positions,
-        measured once by searching locally (skyfall act, background mode)."""
+        measured once by searching locally (bossmouse act, background mode)."""
 
         async def locate(ident: str, *, in_app_frame: bool = False) -> str:
             args = [str(self.skyfall), "locate", "--app", "FixtureApp", "--id", ident]
@@ -648,7 +648,7 @@ async def bench_live(args, cfg: Config) -> int:
     span = voiced_span(pcm, rate)
     print(f"request: {wav} ({len(pcm) / 2 / rate:.2f} s, voiced {span[0]:.2f}-{span[1]:.2f} s)")
     # Offline: fake models, fake STT, local decider, no grounder. Nothing
-    # leaves the machine; this measures Skyfall's own pipeline.
+    # leaves the machine; this measures Bossmouse's own pipeline.
     if args.live_provider.startswith("fake"):
         cfg.grounder = ""
     if args.planner.startswith("fake"):

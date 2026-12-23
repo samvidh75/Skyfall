@@ -4,9 +4,9 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 
 | Date | Decision | Why |
 |---|---|---|
-| 2026-12-23 | A new copy of Skyfall removes the old copy’s Screen Recording and Accessibility entries once, if macOS refuses it. It does not turn anything on. | The old switch looked on and did nothing. Removing it needs no password; turning it on stays yours. |
-| 2026-12-23 | “Hey Skyfall” is removed, in the app and the planner. | You asked for it. |
-| 2026-12-23 | Skyfall does not click macOS’s own permission questions or switches for itself. Chrome is controlled through Accessibility instead. | Those questions exist so that only a person can answer them; an app that answers its own is what malware does. This way Chrome needs no answer. |
+| 2026-12-23 | A new copy of Bossmouse removes the old copy’s Screen Recording and Accessibility entries once, if macOS refuses it. It does not turn anything on. | The old switch looked on and did nothing. Removing it needs no password; turning it on stays yours. |
+| 2026-12-23 | “Hey Bossmouse” is removed, in the app and the planner. | You asked for it. |
+| 2026-12-23 | Bossmouse does not click macOS’s own permission questions or switches for itself. Chrome is controlled through Accessibility instead. | Those questions exist so that only a person can answer them; an app that answers its own is what malware does. This way Chrome needs no answer. |
 | 2026-12-23 | A result that should be visible but was not seen is reported as “I can’t see that it worked”. Replaces “unsure counts as done” for uploads, edits, files and messages. | You were told something was uploaded when it was not. It costs one or two more model requests for such a task. |
 | 2026-12-23 | “No is not an answer” ends at passwords, sign-ins, CAPTCHAs, paywalls, permissions and safety refusals, and after four other ways. | Going around those would harm you. A task that never stops would use up your free key. |
 | 2026-12-23 | Learning from your actions is part of Memory and Learning, which are on by default. Only names of controls and ⌘ or ⌃ shortcuts are taken. | You asked for it. Typed text would include passwords and private messages. |
@@ -15,9 +15,9 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-23 | “Close my tab” asks for Live only when the tab cannot be identified. | The tab in front is known without a camera. Asking every time would be slower. |
 | 2026-12-23 | Tasks during Live get the earlier moments as one picture, not a video file. | It works with every model that sees pictures, and one second between frames is Google’s own limit. |
 | 2026-12-23 | Computer use, allowed once in setup, is the only approval. Sending, posting, paying, deleting and force quitting no longer ask. | You asked for it twice after the first Mac test. It replaces the two older rows about confirmation and force quit. Passwords stay out, and Settings can turn asking back on. |
-| 2026-12-23 | Skyfall learns apps only from a fixed list of official help sites, not from search results. | Text from any website could carry instructions. Search engines also ignored the filter for official sites. |
+| 2026-12-23 | Bossmouse learns apps only from a fixed list of official help sites, not from search results. | Text from any website could carry instructions. Search engines also ignored the filter for official sites. |
 | 2026-12-23 | It saves the whole list of help pages but reads only the pages a task needs. | All of Photoshop’s help does not fit in one model request, and a free key could not pay for it. |
-| 2026-12-23 | Live acts on “print this” without “Skyfall”, but not on “pay my electricity bill”. | People say the second one to each other, and it costs money. |
+| 2026-12-23 | Live acts on “print this” without “Bossmouse”, but not on “pay my electricity bill”. | People say the second one to each other, and it costs money. |
 | 2026-12-23 | Checking “done” costs up to two extra model requests per longer task, none for short ones. | A false “done” is worse than a few seconds. Without an OpenAI key nothing looked at the result before. |
 | 2026-12-23 | The talk shortcut stays fixed at ⌃⌥K. | Settings shows it as fixed, so this looks intended. |
 | 2026-12-23 | A plan written ahead may name controls and press keys, but not click at coordinates. | The model has not seen the new screen. If the control does not appear, the rest is dropped. |
@@ -33,7 +33,7 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-23 | A short task that visibly changed the screen counts as a success for learning, until you say “that didn’t work”. | The offline checker cannot see, so otherwise nothing is ever learned with only a Gemini key. |
 | 2026-12-23 | “Open Netflix and close this tab” is not run as two quick commands. | After the first step, “this tab” is another one. |
 | 2026-12-23 | No “Did you mean…?” question for speech that almost matches a command. | Tried and measured: it would have rescued 4 of 82 misses and interrupted ordinary talk 3 times. |
-| 2026-12-23 | Games are played move by move from a new picture each time. No claim about fast games. | One look takes a second or more with a free key. Skyfall says when a game is too fast. |
+| 2026-12-23 | Games are played move by move from a new picture each time. No claim about fast games. | One look takes a second or more with a free key. Bossmouse says when a game is too fast. |
 | 2026-12-23 | Research shows a number only when a cited source contains it, and never claims high confidence about a share price. | A made-up figure about money is the worst failure here. |
 | 2026-12-23 | Research reads the web in the background and does not open pages in Chrome. | It is faster and does not take over your browser. The report links its sources. |
 | 2026-12-23 | “Open X” said by you brings X to the front, also in Background mode. Opens by the planner stay behind. | You asked to see it. |
@@ -42,7 +42,7 @@ Choices made without asking, and why. Newest first. Each can be reversed on its 
 | 2026-12-22 | “Close this tab” sends Cmd+W in every app but Chrome, where the exact tab is closed. | You asked for it to work in Photoshop. The app asks about unsaved work, as it does for you. |
 | 2026-12-22 | Force quit always asks first. No setting turns that off. | Unsaved work is lost. |
 | 2026-12-22 | A new wording is used after it worked once; for closing and quitting, twice. “No, not that” forgets it. | A wrong guess costs most when it closes something. |
-| 2026-12-22 | Speech that is not understood and does not start with “Skyfall” stays on the Mac. | The microphone hears other people. |
+| 2026-12-22 | Speech that is not understood and does not start with “Bossmouse” stays on the Mac. | The microphone hears other people. |
 | 2026-12-22 | No extra model call checks whether a finished task really is finished. | It would double the requests of a free key. The screen check on the Mac stays. |
 | 2026-12-22 | No stored passwords, no sending, buying or trading without confirmation. | “No restrictions” is taken to mean abilities, not removing the question before something that cannot be undone. |
 | 2026-12-22 | No paid services, accounts or cloud were set up. | They need your name and money. |

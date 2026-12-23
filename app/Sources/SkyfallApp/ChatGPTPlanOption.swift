@@ -341,7 +341,7 @@ struct ChatGPTSignInControls: View {
             if state.chatgptSignIn.canSignIn {
                 Button("Sign in with ChatGPT") { state.signInToChatGPT() }
                     .buttonStyle(SecondaryButton())
-                    .help("Runs codex login for you, then switches Skyfall to your ChatGPT plan. Codex opens its sign-in page and keeps its own sign-in; Skyfall never sees it.")
+                    .help("Runs codex login for you, then switches Bossmouse to your ChatGPT plan. Codex opens its sign-in page and keeps its own sign-in; Bossmouse never sees it.")
             }
         }
     }

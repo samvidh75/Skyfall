@@ -138,7 +138,7 @@ public final class BuddyModel: ObservableObject {
         labelText = text ?? s.word
         if changed {
             lastStateChange = Self.now
-            Announcer.shared.announce("Skyfall is \(labelText.isEmpty ? "idle" : labelText)")
+            Announcer.shared.announce("Bossmouse is \(labelText.isEmpty ? "idle" : labelText)")
         }
         errorStart = s == .error ? Self.now : nil
         if s == .done { burstStart = Self.now }
@@ -162,7 +162,7 @@ public final class BuddyModel: ObservableObject {
     public enum ConfirmSource: String, Sendable {
         case click, key
         case accessibility = "accessibility action"
-        case program  // Skyfall itself: a time-out, a state change, a demo
+        case program  // Bossmouse itself: a time-out, a state change, a demo
     }
 
     /// No approval counts in the first `approveSettle` seconds of a pill: an
@@ -171,16 +171,16 @@ public final class BuddyModel: ObservableObject {
     public static let approveSettle = 0.5
     var clock: () -> Double = { BuddyModel.now }
     /// Why the input being handled now cannot be the user's (it was posted
-    /// by Skyfall, or the executor is acting), or nil.
+    /// by Bossmouse, or the executor is acting), or nil.
     var injectedReason: () -> String? = { BuddyModel.liveInjectedReason() }
     /// Local log lines (approvals and ignored approvals, with their source).
     public var onLog: ((String) -> Void)?
 
     static func liveInjectedReason() -> String? {
         if let e = (NSApp as NSApplication?)?.currentEvent, InjectedInput.isOurs(e.cgEvent) {
-            return "the event was posted by Skyfall"
+            return "the event was posted by Bossmouse"
         }
-        return InjectedInput.shared.posting ? "Skyfall was posting input" : nil
+        return InjectedInput.shared.posting ? "Bossmouse was posting input" : nil
     }
 
     /// Why this approval does not count, or nil.
@@ -192,11 +192,11 @@ public final class BuddyModel: ObservableObject {
     public func requestConfirm(id: String, summary: String, countdown: Double) {
         confirm = Confirm(id: id, summary: summary, total: max(1, countdown), start: clock())
         set(state: .waiting, text: "Waiting for you")
-        Announcer.shared.announce("Skyfall wants to \(summary.lowercased()). Approval expires in \(Int(countdown)) seconds", high: true)
+        Announcer.shared.announce("Bossmouse wants to \(summary.lowercased()). Approval expires in \(Int(countdown)) seconds", high: true)
     }
 
     /// A "no" always counts. A "yes" counts only from the user: never in the
-    /// first `approveSettle` seconds, never from input Skyfall posted.
+    /// first `approveSettle` seconds, never from input Bossmouse posted.
     public func answerConfirm(_ approved: Bool, source: ConfirmSource = .program) {
         guard let c = confirm else { return }
         if approved {

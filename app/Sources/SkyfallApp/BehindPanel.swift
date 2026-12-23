@@ -5,7 +5,7 @@ import AppKit
 enum BehindPanel {
     static func matches(_ text: String) -> Bool {
         let question = text.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        return question.range(of: #"^(?:what|which) (?:app|application|window) (?:is |can you see )(?:currently )?(?:visible |open )?(?:directly )?(?:behind|underneath|beneath) (?:the )?(?:skyfall(?: panel| window)?|this (?:panel|overlay))[?.!]?(?: answer only[;,.!]?)?(?: (?:do not|don't|don’t) click anything)?[.!?]?$"#, options: .regularExpression) != nil
+        return question.range(of: #"^(?:what|which) (?:app|application|window) (?:is |can you see )(?:currently )?(?:visible |open )?(?:directly )?(?:behind|underneath|beneath) (?:the )?(?:(?:skyfall|boss ?mouse)(?: panel| window)?|this (?:panel|overlay))[?.!]?(?: answer only[;,.!]?)?(?: (?:do not|don't|don’t) click anything)?[.!?]?$"#, options: .regularExpression) != nil
     }
 
     struct Window {

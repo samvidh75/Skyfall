@@ -1,6 +1,6 @@
-"""What Skyfall keeps in its data folder, and whether it can still be used.
+"""What Bossmouse keeps in its data folder, and whether it can still be used.
 
-`skyfall doctor` prints this: the folder, whether it is private and writable,
+`bossmouse doctor` prints this: the folder, whether it is private and writable,
 each store with its size, and a line for every store that cannot be read. The
 alternative is what users do today, which is read a path out of an error
 message and guess.
@@ -109,9 +109,9 @@ def _notes_problem(path: Path) -> str:
     try:
         data = json.loads(text)
     except ValueError:
-        return "is not valid JSON (fix or delete it, or run: skyfall notes clear)"
+        return "is not valid JSON (fix or delete it, or run: bossmouse notes clear)"
     if not isinstance(data, dict) or not isinstance(data.get("apps"), dict):
-        return "has no apps table (fix or delete it, or run: skyfall notes clear)"
+        return "has no apps table (fix or delete it, or run: bossmouse notes clear)"
     return ""
 
 
@@ -156,7 +156,7 @@ def stores(data_dir: str | Path) -> list[Store]:
     if tasks.exists():
         out.append(Store(TASKS_FILE, "tasks, notes and history", _tree_size(tasks), _tasks_problem(tasks)))
     for name, holds, table in (
-        (EXPERIENCE_FILE, "routes learned from finished tasks (skyfall learned)", "routes"),
+        (EXPERIENCE_FILE, "routes learned from finished tasks (bossmouse learned)", "routes"),
         (NAVIGATION_FILE, "learned controls, tab names and answer style", "sqlite_master"),
     ):
         path = folder / name
@@ -176,7 +176,7 @@ def stores(data_dir: str | Path) -> list[Store]:
 
 
 def report(data_dir: str | Path) -> list[str]:
-    """The lines `skyfall doctor` prints for the data folder."""
+    """The lines `bossmouse doctor` prints for the data folder."""
     folder = Path(data_dir).expanduser()
     privacy, why = _privacy(folder)
     lines = [f"\nData folder: {folder} ({privacy}, {_writable(folder)}; {why})"]

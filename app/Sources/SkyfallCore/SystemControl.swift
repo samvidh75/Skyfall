@@ -74,7 +74,7 @@ public struct SystemControl: Equatable, Sendable {
         return line
     }
 
-    /// The newest of `names` that is a screenshot: ones from macOS or Skyfall.
+    /// The newest of `names` that is a screenshot: ones from macOS or Bossmouse.
     public static func newestScreenshot(_ files: [(name: String, date: Date)]) -> String? {
         files.filter { file in
             let low = file.name.lowercased()

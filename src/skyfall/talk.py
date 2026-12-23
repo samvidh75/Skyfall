@@ -18,7 +18,7 @@ from .workflows import PRIVATE, SENSITIVE, acts_on_computer, clean
 
 MESSAGES = 20
 KEEP_S = 60 * 60  # an hour without use: a new conversation
-ACTIVE_S = 90.0  # a reply this soon is meant for Skyfall, without its name
+ACTIVE_S = 90.0  # a reply this soon is meant for Bossmouse, without its name
 
 _FILLER = re.compile(r"^(?:(?:and then|and|then|now|ok|okay|also|next|alright|so|aur|ab|phir)\b[, ]*)+", re.I)
 _OPEN = re.compile(
@@ -102,7 +102,7 @@ class Talk:
         self.open = turn
 
     def replied(self, now: float, text: str, private: bool = False, final: bool = False) -> None:
-        """What Skyfall said to the open message. The last word counts."""
+        """What Bossmouse said to the open message. The last word counts."""
         turn = self.open
         if turn is None or not text:
             return
@@ -126,7 +126,7 @@ class Talk:
         for t in self.recent(now, scope):
             if t is not self.open:
                 reply = "(finished; what was on the screen is left out)" if t.private else t.reply[:300] or "done"
-                out.append(f"{'User' if t.user else 'Another app'}: {t.said}\nSkyfall: {reply}")
+                out.append(f"{'User' if t.user else 'Another app'}: {t.said}\nBossmouse: {reply}")
         return "\n".join(out)
 
     def subject(self, now: float, scope: tuple) -> Turn | None:
@@ -164,7 +164,7 @@ class Talk:
 
     def follows(self, now: float, scope: tuple, text: str) -> bool:
         """Said within a running conversation and only clear from it: an
-        answer to Skyfall's question, or more work on the same thing."""
+        answer to Bossmouse's question, or more work on the same thing."""
         turns = self.recent(now, scope)
         if not turns or now - turns[-1].at > ACTIVE_S:
             return False

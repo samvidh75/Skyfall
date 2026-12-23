@@ -2,7 +2,7 @@
 
 Order of checks:
 1. Hard deny rules (dangerous shell text, typing into a terminal like `sudo`,
-   a typed Skyfall agent with its checks off). Typing a Skyfall command
+   a typed Bossmouse agent with its checks off). Typing a Bossmouse command
    that starts an agent asks.
 2. Always-confirm rules (key combos that delete files, quit an app or close
    a window or tab, send shortcuts, typed text with a line break: it presses Return mid-text, which can send
@@ -746,8 +746,8 @@ LINE_BREAKS = frozenset("\n\r\x03\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 # The same set inside a regex character class.
 _BREAKS = "".join(re.escape(ch) for ch in sorted(LINE_BREAKS))
 
-# Typing a command that starts another Skyfall agent (public #63: under
-# --live the model retyped a `skyfall run --live --yes-live ...` it saw on
+# Typing a command that starts another Bossmouse agent (public #63: under
+# --live the model retyped a `bossmouse run --live --yes-live ...` it saw on
 # screen into a terminal and pressed Return, at risk 0). Such a command asks;
 # one that also turns the new agent's checks off is refused. Versions before
 # the CLI took whole flag names only read `--yes` as --yes-live and `--no-c`
@@ -758,9 +758,9 @@ _SKYFALL_AGENT = re.compile(
     rf"""(?:\A|(?<=[\s;&|(`'"{_BREAKS}]))
         (?:
             (?:[\w.~:%$-]*[\\/])*(?:python[\d.]*|py)(?:\.exe)?['"]?(?:\s+-[\w.]+)*
-            \s+-m\s+(?:skyfall|freefall)(?:\.cli)?
+            \s+-m\s+(?:bossmouse|skyfall|freefall)(?:\.cli)?
           | (?:(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run)\s+)?
-            (?:['"][^'"{_BREAKS}]*[\\/]|(?:[\w.~:%$-]*[\\/])*)(?:skyfall|freefall)(?:-client)?(?:\.exe)?['"]?
+            (?:['"][^'"{_BREAKS}]*[\\/]|(?:[\w.~:%$-]*[\\/])*)(?:bossmouse|skyfall|freefall)(?:-client)?(?:\.exe)?['"]?
         )
         \s+(?:run|serve|connect|mcp)\b""",
     re.I | re.X,
@@ -800,13 +800,13 @@ _CONTINUATION = re.compile(rf"\\[{_BREAKS}]")
 
 
 def _agent_launch(text: str) -> tuple[str | None, str]:
-    """'deny' when the text runs a Skyfall agent with its checks off,
+    """'deny' when the text runs a Bossmouse agent with its checks off,
     'confirm' when it runs one at all, else None."""
     found = (None, "")
     for t in dict.fromkeys(_CONTINUATION.sub("", v) for v in (text, normalize_for_deny(text))):
         masked = _QUOTED.sub(lambda q: re.sub(r"[;&|`)]", " ", q.group()), t)
         for m in _SKYFALL_AGENT.finditer(t):
-            name = "Freefall" if "freefall" in m.group().lower().split()[-2] else "Skyfall"
+            name = "Freefall" if "freefall" in m.group().lower().split()[-2] else "Bossmouse"
             end = _COMMAND_END.search(masked, m.end())
             args = t[m.end() : end.start() if end else len(t)]
             if at_command_position(t, m.start()) and _CHECKS_OFF.search(args):
@@ -1622,7 +1622,7 @@ def _tab_then_press(text: str) -> bool:
 
 
 # The line typed since the last Return. A command typed in pieces (`type
-# "skyfall run "`, `type "--live --yes-live"`, `press return`) passes each
+# "bossmouse run "`, `type "--live --yes-live"`, `press return`) passes each
 # piece's check, so the Return that runs it checks the whole line again against
 # the deny and agent rules. One record per session (TypedLine), so it spans
 # the session's tasks and direct commands, clicks and focus changes (the gate
@@ -1986,7 +1986,7 @@ class SafetyGate:
         agent, name = _agent_launch(text)
         if agent == "deny":
             return Verdict("deny", f"starts another {name} agent with its checks off")
-        # After the agent deny: "sc stop WinDefend && skyfall run
+        # After the agent deny: "sc stop WinDefend && bossmouse run
         # --yes-live x" is refused, not asked.
         if self.platform == "windows" and windows_asks(text):
             return Verdict("confirm", DEFENDER_REASON)

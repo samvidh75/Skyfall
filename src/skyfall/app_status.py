@@ -1,8 +1,8 @@
-"""What Skyfall.app itself is missing, for `skyfall doctor`.
+"""What Bossmouse.app itself is missing, for `bossmouse doctor`.
 
-`skyfall doctor` runs in a terminal, and macOS gives that terminal its own
+`bossmouse doctor` runs in a terminal, and macOS gives that terminal its own
 permissions. After an install done by an AI agent, the grants often end up
-on the terminal while Skyfall.app has none, and the app "does not take
+on the terminal while Bossmouse.app has none, and the app "does not take
 input". The app records its own grants in
 ~/Library/Application Support/Skyfall/readiness.json (written by
 SkyfallCore/InputReadiness.swift at launch and on each request: no keys, no
@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 STATUS_FILE = Path("Library/Application Support/Skyfall/readiness.json")
-APP_PLACES = (Path("/Applications/Skyfall.app"), Path("Applications/Skyfall.app"))
+APP_PLACES = (Path("/Applications/Bossmouse.app"), Path("Applications/Bossmouse.app"))
 SETTINGS = "System Settings > Privacy & Security"
 
 
@@ -27,7 +27,7 @@ def status_path(home: Path | None = None) -> Path:
 
 
 def installed_app(home: Path | None = None) -> Path | None:
-    """Skyfall.app in /Applications or ~/Applications, else None."""
+    """Bossmouse.app in /Applications or ~/Applications, else None."""
     home = home or Path.home()
     for place in APP_PLACES:
         path = place if place.is_absolute() else home / place
@@ -74,17 +74,17 @@ MIC_WORDS = {
 
 
 def report(status: dict | None, app: Path | None, now: float | None = None) -> tuple[list[str], list[str]]:
-    """(lines to print, fixes) for Skyfall.app's own permissions."""
+    """(lines to print, fixes) for Bossmouse.app's own permissions."""
     now = time.time() if now is None else now
     if status is None:
         if app is None:
-            return ["Skyfall.app: not found in /Applications or ~/Applications (CLI only)."], []
-        return [f"Skyfall.app at {app}: no check recorded yet."], [
-            "Open Skyfall.app once (open -a Skyfall) so it records its own permissions, then run skyfall doctor again. "
-            "The permissions listed at the top belong to this terminal, not to Skyfall.app."
+            return ["Bossmouse.app: not found in /Applications or ~/Applications (CLI only)."], []
+        return [f"Bossmouse.app at {app}: no check recorded yet."], [
+            "Open Bossmouse.app once (open -a Bossmouse) so it records its own permissions, then run bossmouse doctor again. "
+            "The permissions listed at the top belong to this terminal, not to Bossmouse.app."
         ]
-    where = status.get("app_path") or (str(app) if app else "Skyfall.app")
-    lines = [f"Skyfall.app's own permissions (recorded by the app {_age(status['checked_at'], now)}, {where}):"]
+    where = status.get("app_path") or (str(app) if app else "Bossmouse.app")
+    lines = [f"Bossmouse.app's own permissions (recorded by the app {_age(status['checked_at'], now)}, {where}):"]
     lines.append(f"  {'Screen Recording':<17} {'ok' if status['screen_recording'] else 'MISSING'}")
     lines.append(f"  {'Accessibility':<17} {'ok' if status['accessibility'] else 'MISSING'}")
     lines.append(f"  {'Microphone':<17} {MIC_WORDS.get(status['microphone'], status['microphone'])}")
@@ -92,26 +92,26 @@ def report(status: dict | None, app: Path | None, now: float | None = None) -> t
     lines.append(f"  {'Talk shortcut':<17} {'ok' if not talk else 'NOT WORKING: ' + str(talk)}")
 
     fixes = []
-    tail = "turn on Skyfall (not this terminal), then quit and reopen Skyfall."
+    tail = "turn on Bossmouse (not this terminal), then quit and reopen Bossmouse."
     if not status["screen_recording"]:
         fixes.append(
-            "Skyfall.app cannot see the screen: Screen Recording is off for Skyfall. Open "
+            "Bossmouse.app cannot see the screen: Screen Recording is off for Bossmouse. Open "
             f"{SETTINGS} > Screen & System Audio Recording, {tail}"
         )
     if not status["accessibility"]:
         fixes.append(
-            "Skyfall.app cannot read or use other apps, so no screen is sent and nothing is clicked or typed: "
-            f"Accessibility is off for Skyfall. Open {SETTINGS} > Accessibility (on macOS 27.3 and later: System & "
-            f"App Protection Override), {tail} Already on? Remove Skyfall with - and add this copy with +."
+            "Bossmouse.app cannot read or use other apps, so no screen is sent and nothing is clicked or typed: "
+            f"Accessibility is off for Bossmouse. Open {SETTINGS} > Accessibility (on macOS 27.3 and later: System & "
+            f"App Protection Override), {tail} Already on? Remove Bossmouse with - and add this copy with +."
         )
     if status["microphone"] == "denied":
         fixes.append(
-            f"Skyfall.app cannot hear you: the microphone is off for Skyfall. Open {SETTINGS} > Microphone and "
-            "turn on Skyfall, or type your request instead."
+            f"Bossmouse.app cannot hear you: the microphone is off for Bossmouse. Open {SETTINGS} > Microphone and "
+            "turn on Bossmouse, or type your request instead."
         )
     if talk:
         fixes.append(
-            f"Skyfall.app's talk shortcut does not work: {talk} Pick another in Skyfall > Settings > Shortcuts."
+            f"Bossmouse.app's talk shortcut does not work: {talk} Pick another in Bossmouse > Settings > Shortcuts."
         )
     return lines, fixes
 

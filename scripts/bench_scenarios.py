@@ -5,7 +5,7 @@
 
 Ten requests in five seconds, a free key's rate limit, a used-up day, no
 network, a slow or broken model, an interruption. The model is a stand-in, so
-this measures what Skyfall does around it: is every request carried out or
+this measures what Bossmouse does around it: is every request carried out or
 answered, and is the user told when one is not? Exits 1 when one fails.
 See BENCHMARKS.md."""
 

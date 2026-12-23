@@ -137,7 +137,7 @@ public struct LabelPill: View {
         .floatingSurface(Capsule(), material: .ultraThinMaterial)
         .fixedSize()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Skyfall, \(text)")
+        .accessibilityLabel("Bossmouse, \(text)")
     }
 
     @ViewBuilder var labelText: some View {
@@ -205,7 +205,7 @@ public struct ConfirmPill: View {
         .floatingSurface(Capsule(), material: .ultraThinMaterial)
         .fixedSize()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Skyfall wants to \(summary.lowercased()). Approval expires in \(secs) seconds")
+        .accessibilityLabel("Bossmouse wants to \(summary.lowercased()). Approval expires in \(secs) seconds")
         .accessibilityAction(named: "Cancel", onCancel)
         .accessibilityAction(named: "Do it now") { onApprove(.accessibility) }
     }

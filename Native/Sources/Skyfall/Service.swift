@@ -262,7 +262,7 @@ enum CommandCorrection {
         if mode == .voiceCheck {
             status = "Checking Gemini voice…"
             requestTime = now
-            send(["realtimeInput":["text":"Say only the words Skyfall is ready. Do not use tools."]])
+            send(["realtimeInput":["text":"Say only the words Bossmouse is ready. Do not use tools."]])
             return
         }
         if mode == .typed { online = true; status = "Typed Live · screen and mic off"; restorePending(); return }
@@ -816,7 +816,7 @@ enum CommandCorrection {
                 let useLocal = true
                 #endif
                 if useLocal {
-                    result(id,true,"Skyfall will run this queue locally. Do not repeat or claim success.")
+                    result(id,true,"Bossmouse will run this queue locally. Do not repeat or claim success.")
                     requestTime = nil
                     openDirect(current,name)
                     return
@@ -906,7 +906,7 @@ enum Interruption: Equatable {
     init(approval:String, paused:Bool, issue:String, status:String) {
         if !approval.isEmpty { self = .approval(approval) }
         else if paused {
-            let reason = status.hasPrefix("Requires foreground") || status.hasPrefix("Could not") || status.hasPrefix("Response timed") || status.hasPrefix("A task was interrupted") ? status : "Skyfall paused a task. Resume or cancel it?"
+            let reason = status.hasPrefix("Requires foreground") || status.hasPrefix("Could not") || status.hasPrefix("Response timed") || status.hasPrefix("A task was interrupted") ? status : "Bossmouse paused a task. Resume or cancel it?"
             self = .paused(reason)
         }
         else if !issue.isEmpty { self = .issue(issue) }

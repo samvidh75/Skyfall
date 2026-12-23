@@ -1,4 +1,4 @@
-# How Skyfall handles a request
+# How Bossmouse handles a request
 
 The combined app runs a Swift client and a bundled Python planner. The two communicate over a local WebSocket. The launcher supplies the endpoint. The [protocol schema](../protocol/skyfall-protocol.v1.json) describes message formats.
 
@@ -44,4 +44,4 @@ Direct calculations and some named actions can bypass the model. A successful ar
 
 [experience.py](../src/skyfall/experience.py) records the route of a finished task and recalls it for similar requests. A verified finish counts for the route, a stuck or unverified one against it, and the user's own “that didn't work” replaces either. The planner receives it as fenced, untrusted text; nothing replays it. [budget.py](../src/skyfall/brain/budget.py) decides how long a run may continue.
 
-The current session can condition an answer on earlier questions, a visual follow-up or a verified tab correction. Opt-in saved preferences and tool relationships persist locally. A learned control relationship can suggest where to look. It cannot verify that a control exists today or authorize a transaction. Skyfall does not update model weights during use.
+The current session can condition an answer on earlier questions, a visual follow-up or a verified tab correction. Opt-in saved preferences and tool relationships persist locally. A learned control relationship can suggest where to look. It cannot verify that a control exists today or authorize a transaction. Bossmouse does not update model weights during use.

@@ -27,9 +27,9 @@ from skyfall.update import FEED_REPO as REPO  # the one place the feed repo is n
 
 MANIFEST = "skyfall-update.json"
 NAMES = {
-    "macos-arm64": "Skyfall-macOS.dmg",
-    "windows-x64": "Skyfall-windows-x64.msi",
-    "linux-x86_64": "Skyfall-linux-x86_64.AppImage",
+    "macos-arm64": "Bossmouse-macOS.dmg",
+    "windows-x64": "Bossmouse-windows-x64.msi",
+    "linux-x86_64": "Bossmouse-linux-x86_64.AppImage",
 }
 
 

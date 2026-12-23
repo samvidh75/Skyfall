@@ -127,7 +127,7 @@ struct AppClose {
                 failure = why
                 return
             }
-            failure = "Select the " + names[0] + " tab in a normal Chrome window and check Skyfall’s Chrome Automation access. No tabs closed."
+            failure = "Select the " + names[0] + " tab in a normal Chrome window and check Bossmouse’s Chrome Automation access. No tabs closed."
             return
         }
         var found = [NSRunningApplication]()
@@ -217,7 +217,7 @@ struct AppClose {
     }
 }
 
-/// Whether macOS lets Skyfall control Chrome.
+/// Whether macOS lets Bossmouse control Chrome.
 enum ChromeAccess {
     static var granted: Bool { ChromePermission.shared.allowed() }
     /// macOS was never asked, so asking helps.
@@ -309,7 +309,7 @@ struct ChromeMenuClose {
         guard browser.isActive, let now = Self.front(browser), CFEqual(now,window),
               Self.value(now,kAXTitleAttribute) as? String == title else { return "The tab in front changed. I left it open." }
         guard let item = item(), AXUIElementPerformAction(item,kAXPressAction as CFString) == .success else {
-            return "Chrome didn’t take Close Tab. Check Skyfall’s Accessibility permission."
+            return "Chrome didn’t take Close Tab. Check Bossmouse’s Accessibility permission."
         }
         for _ in 0..<12 {
             try? await Task.sleep(for:.milliseconds(80))
@@ -458,7 +458,7 @@ struct NamedChromeTab: Equatable {
         return matches.count == 1 ? matches.first : nil
     }
 
-    static let noAccess = "Check Skyfall’s Chrome access in System Settings → Privacy & Security → Automation."
+    static let noAccess = "Check Bossmouse’s Chrome access in System Settings → Privacy & Security → Automation."
     static let unmatched = "I couldn’t match the visible page to one Chrome tab. Try its title."
 
     static func current(in browser:NSRunningApplication, reason:inout String) -> Self? {

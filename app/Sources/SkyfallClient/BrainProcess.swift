@@ -31,7 +31,7 @@ public final class BrainProcess {
     /// `port`: where the brain listens. `requested`: the port of the brain
     /// URL; they differ when another program held it (public #1048).
     private var owner: (token: String, host: String, port: Int, requested: Int)?
-    /// Is the program on host:port a Skyfall brain? Replaced in tests.
+    /// Is the program on host:port a Bossmouse brain? Replaced in tests.
     public var isSkyfallBrain: (String, Int) -> Bool = { BrainProcess.probe(host: $0, port: $1) }
     /// How many ports after the brain URL's port are tried when another
     /// program holds it (8766 to 8775 for the default 18765).
@@ -114,7 +114,7 @@ public final class BrainProcess {
         tokenLock.lock()
         defer { tokenLock.unlock() }
         guard running, let o = owner, o.port != o.requested else { return nil }
-        return "Port \(o.requested) is used by another program (not a Skyfall brain), so Skyfall's brain "
+        return "Port \(o.requested) is used by another program (not a Bossmouse brain), so Bossmouse's brain "
             + "listens on \(o.port) this time."
     }
 
@@ -169,7 +169,7 @@ public final class BrainProcess {
             var port = ep.port
             if Self.listening(host: ep.host, port: ep.port) {
                 if isSkyfallBrain(ep.host, ep.port) {
-                    // A Skyfall brain someone else runs: never given our keys.
+                    // A Bossmouse brain someone else runs: never given our keys.
                     DispatchQueue.main.async { done(.failed(BrainLaunch.ownBrainMissingNote)) }
                     return
                 }
@@ -197,7 +197,7 @@ public final class BrainProcess {
         return (port + 1...min(port + count, 65535)).first(where: isFree)
     }
 
-    /// A Skyfall brain upgrades a WebSocket on any path and closes one on a
+    /// A Bossmouse brain upgrades a WebSocket on any path and closes one on a
     /// path other than /v1/session with 1008 "expected /v1/session"
     /// (server/__init__.py `websocket`), before any session exists. So a
     /// request to another path tells it apart from Docker Desktop, a web

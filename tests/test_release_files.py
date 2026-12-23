@@ -27,9 +27,9 @@ def make(dist: Path, names: list[str], sums: dict[str, str] | None = None) -> Pa
 
 
 RELEASE = [
-    "Skyfall-macOS.dmg",
-    "Skyfall-linux-x86_64.AppImage",
-    "Skyfall-windows-x64.msi",
+    "Bossmouse-macOS.dmg",
+    "Bossmouse-linux-x86_64.AppImage",
+    "Bossmouse-windows-x64.msi",
     "skyfall-sbom.spdx.json",
 ]
 
@@ -42,11 +42,11 @@ def test_the_expected_release_passes(tmp_path, capsys):
 
 
 def test_one_installer_is_enough(tmp_path):
-    assert release_files.problems(make(tmp_path / "dist", ["Skyfall-macOS.dmg"])) == []
+    assert release_files.problems(make(tmp_path / "dist", ["Bossmouse-macOS.dmg"])) == []
 
 
 @pytest.mark.parametrize(
-    "extra", ["skyfall-logo-light.png", "skyfall-hook-talk-small.gif", "build.log", "Skyfall.dmg"]
+    "extra", ["skyfall-logo-light.png", "skyfall-hook-talk-small.gif", "build.log", "Bossmouse.dmg"]
 )
 def test_any_other_file_fails(tmp_path, extra):
     dist = make(tmp_path / "dist", RELEASE + [extra])
@@ -67,12 +67,12 @@ def test_no_installer_fails(tmp_path):
 def test_sha256sums_must_match_the_files_exactly(tmp_path):
     good = {n: hashlib.sha256(n.encode()).hexdigest() for n in RELEASE}
     missing = dict(good)
-    del missing["Skyfall-windows-x64.msi"]
-    assert "SHA256SUMS does not list Skyfall-windows-x64.msi" in release_files.problems(
+    del missing["Bossmouse-windows-x64.msi"]
+    assert "SHA256SUMS does not list Bossmouse-windows-x64.msi" in release_files.problems(
         make(tmp_path / "a", RELEASE, missing)
     )
-    wrong = dict(good, **{"Skyfall-macOS.dmg": "0" * 64})
-    assert "SHA256SUMS has the wrong SHA-256 for Skyfall-macOS.dmg" in release_files.problems(
+    wrong = dict(good, **{"Bossmouse-macOS.dmg": "0" * 64})
+    assert "SHA256SUMS has the wrong SHA-256 for Bossmouse-macOS.dmg" in release_files.problems(
         make(tmp_path / "b", RELEASE, wrong)
     )
     ghost = dict(good, **{"skyfall.rb": "0" * 64})

@@ -62,7 +62,7 @@ def opens_document(cmd: Command) -> bool:
         r"(?:apple )?notes|text ?edit|(?:apple )?pages|(?:microsoft )?word|obsidian|bear", str(cmd.args.get("text") or "").strip(), re.I) is not None
 
 
-_READS = re.compile(r"^(?:(?:hey |ok )?skyfall[, ]+)?(?:please |can you |could you )?(?:read|summari[sz]e|explain|describe|translate|what|who|why|how|which|"
+_READS = re.compile(r"^(?:(?:hey |ok )?(?:skyfall|boss ?mouse)[, ]+)?(?:please |can you |could you )?(?:read|summari[sz]e|explain|describe|translate|what|who|why|how|which|"
                     r"tell me (?:what|who|why|how|about|if|whether))\b", re.I)
 _DOES = re.compile(r"\b(?:send|post|publish|share|upload|submit|reply|forward|e?mail|message|text|delete|remove|erase|trash|clear|empty|pay|buy|order|book|"
                    r"purchase|subscribe|save|write|type|fill|enter|press|click|tap|close|quit|open|play|search|make|create|add|put|copy|paste|move|"

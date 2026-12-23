@@ -2,6 +2,13 @@
 
 ## Not released yet
 
+- **Skyfall is now called Bossmouse.** Permissions, the key, settings and memory carry over: the app’s hidden identifier and its folders keep the old name. The command is `bossmouse`; `skyfall` still works. In spoken requests, both names are understood.
+- **A stuck Chrome permission no longer freezes the app.** macOS can leave that question unanswered for ever. Every check now gives up after a tenth of a second and uses Accessibility instead.
+- “Watch as I export a PNG” starts a lesson, and “that’s how you export it” ends one.
+- “Remove the background” reads Photoshop’s help when Photoshop is in front, without naming it.
+- Correcting a misheard video title no longer uses Gemini 2.5 Flash-Lite, which Google limits to people who used the 2.5 models before.
+- When Google retires the preview voice (30 January 2027 at the earliest), spoken replies go straight to its successor.
+
 - **“Unlock model” works with Gemini.** In 1.0.1 the button did nothing for a Gemini key. If macOS still refuses the key, Skyfall says what to do, and “Replace” also works for a key that another copy of Skyfall saved.
 - **Screen Recording that looks on but is not.** After Skyfall is replaced by another copy, macOS keeps the old copy’s switch on and refuses the new one. Skyfall now removes such an old entry once, at its first start, so the switch is true again. The message has an “Allow…” button.
 - **“Hey Skyfall” is removed.** Use ⌃⌥K or Live.

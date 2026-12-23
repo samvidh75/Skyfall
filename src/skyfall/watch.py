@@ -4,9 +4,9 @@ The app reports the named controls the user presses and the shortcuts they
 use, never typed text, positions, fields or anything in a private window. Two
 things come of it:
 
-- When Skyfall could not finish a task and the user then does it, or the user
+- When Bossmouse could not finish a task and the user then does it, or the user
   says "watch me", the steps they took become the route for that request
-  (experience.py), so the next time Skyfall does it their way.
+  (experience.py), so the next time Bossmouse does it their way.
 - What the user presses often in an app is told to the planner as their habit.
 
 Steps wait in memory. Only finished lessons and counts are stored, in

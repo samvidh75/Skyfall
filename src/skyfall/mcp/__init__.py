@@ -1,4 +1,4 @@
-"""Skyfall MCP tools. The app is the only live input backend."""
+"""Bossmouse MCP tools. The app is the only live input backend."""
 
 import asyncio
 import hmac
@@ -125,7 +125,7 @@ def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
     Settings.model_rebuild()
     server = LocalHTTP if http else FastMCP
     m = server(
-        "skyfall",
+        "bossmouse",
         host=host,
         port=port,
         stateless_http=http,

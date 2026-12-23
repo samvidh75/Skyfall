@@ -2,20 +2,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 w="${BUILD:-$PWD/.fusion}"
-a="$w/Skyfall.app"
+a="$w/Bossmouse.app"
 codesign --verify --deep --strict "$a"
 test -f "$a/Contents/Resources/Notices/Freefall-MIT.txt"
 cmp LICENSE "$a/Contents/Resources/Notices/Freefall-MIT.txt"
 out=$(mktemp -d "$w/test.XXXXXX")
-ditto -c -k --keepParent "$a" "$out/Skyfall.zip"
-ditto -x -k "$out/Skyfall.zip" "$out/extracted"
-copy="$out/extracted/Skyfall.app"
+ditto -c -k --keepParent "$a" "$out/Bossmouse.zip"
+ditto -x -k "$out/Bossmouse.zip" "$out/extracted"
+copy="$out/extracted/Bossmouse.app"
 codesign --verify --deep --strict "$copy"
 probe=$(uuidgen)
-"$copy/Contents/MacOS/Skyfall" --credential-probe "$probe" seed | grep -Fx 'credential-probe-seed-ok'
-"$copy/Contents/MacOS/Skyfall" --credential-probe "$probe" check | grep -Fx 'credential-probe-check-ok'
+"$copy/Contents/MacOS/Bossmouse" --credential-probe "$probe" seed | grep -Fx 'credential-probe-seed-ok'
+"$copy/Contents/MacOS/Bossmouse" --credential-probe "$probe" check | grep -Fx 'credential-probe-check-ok'
 echo "Two-launch local dummy credential check passed"
-"$copy/Contents/MacOS/Skyfall" --self-test "$out/demo"
+"$copy/Contents/MacOS/Bossmouse" --self-test "$out/demo"
 "$copy/Contents/Resources/brain/python/bin/python3" -I -B - "$out/demo/result.json" <<'PY'
 import json,sys,importlib.util
 from pathlib import Path
@@ -53,4 +53,4 @@ async def check_pair():
 asyncio.run(check_pair())
 print('Bundled components, background launch routing and demo OK')
 PY
-mv "$out/Skyfall.zip" "$w/Skyfall-1.0.0-local.zip"
+mv "$out/Bossmouse.zip" "$w/Bossmouse-1.0.0-local.zip"

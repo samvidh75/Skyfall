@@ -256,7 +256,7 @@ struct PopoverView: View {
     var header: some View {
         HStack(spacing: 8) {
             Image(systemName: "waveform").font(T.headline).foregroundStyle(P.canopy)
-            Text("Skyfall").font(T.headline).foregroundStyle(P.ink)
+            Text("Bossmouse").font(T.headline).foregroundStyle(P.ink)
             Spacer()
             HStack(spacing: 5) {
                 Circle().fill(statusText.1).frame(width: 6, height: 6)
@@ -270,7 +270,7 @@ struct PopoverView: View {
             .accessibilityLabel("Settings")
             Button(action: collapse) {
                 Image(systemName: "chevron.up").font(T.label).foregroundStyle(P.ink2).frame(width: 24, height: 24)
-            }.buttonStyle(.plain).accessibilityLabel("Collapse Skyfall").help("Collapse (Esc)")
+            }.buttonStyle(.plain).accessibilityLabel("Collapse Bossmouse").help("Collapse (Esc)")
         }
     }
 
@@ -293,7 +293,7 @@ struct PopoverView: View {
                 }
             } label: { Image(systemName: "plus.circle").foregroundStyle(P.canopy) }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Start a task")
-            TextField("Ask Skyfall to do something", text: $state.draft)
+            TextField("Ask Bossmouse to do something", text: $state.draft)
                 .textFieldStyle(.plain)
                 .font(T.body)
                 .foregroundStyle(P.ink)
@@ -376,7 +376,7 @@ struct PopoverView: View {
                 } else {
                     if let pane = state.answerPane {
                         Button("Allow…") { PermissionsModel.open(pane) }.buttonStyle(SecondaryButton())
-                            .help("Asks macOS and opens System Settings. Turn on Skyfall there, then choose Quit & Reopen.")
+                            .help("Asks macOS and opens System Settings. Turn on Bossmouse there, then choose Quit & Reopen.")
                     }
                     Button("Copy a report") { state.copyReport() }.buttonStyle(SecondaryButton())
                         .help(DiagnosticReport.contents)

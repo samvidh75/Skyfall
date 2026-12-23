@@ -45,7 +45,7 @@ def test_no_screen_or_model():
 
 @pytest.mark.parametrize("phrase",[
     "Use your voice", "Turn on, use your voice and tell me.",
-    "Skyfall, please turn your voice on.", "Speak to me", "Answer out loud",
+    "Bossmouse, please turn your voice on.", "Speak to me", "Answer out loud",
     "Respond with your voice", "Unmute yourself and tell me",
 ])
 def test_conversational_voice(phrase):

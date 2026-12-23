@@ -1,5 +1,5 @@
 """Live model catalogs (OpenRouter, Vercel AI Gateway) filtered to models that
-can drive Skyfall: they take images and call tools.
+can drive Bossmouse: they take images and call tools.
 
 The catalog request is a plain GET of the public model list: no key, no
 cookie, no prompt, no screen. It goes to the same host as the provider
@@ -10,8 +10,8 @@ the profile folder (`data_dir/catalog/<vendor>.json`) with its fetch date for
 date is shown.
 
 `tested_models.json` (committed next to this file) lists the models that
-passed the Skyfall benchmark; they are marked "tested with
-Skyfall".
+passed the Bossmouse benchmark; they are marked "tested with
+Bossmouse".
 """
 
 from __future__ import annotations
@@ -259,7 +259,7 @@ def load(
 
 
 def to_json(cat: Catalog, models: list[Model]) -> dict[str, Any]:
-    """Shape the app reads (`skyfall models --json`)."""
+    """Shape the app reads (`bossmouse models --json`)."""
     return {
         "vendor": cat.vendor,
         "fetched_at": cat.date,

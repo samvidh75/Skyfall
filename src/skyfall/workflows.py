@@ -61,7 +61,7 @@ def plan(text):
 
 
 def clean(text):
-    return re.sub(r"^(?:(?:please|can you|could you|would you|i want you to|i need you to|skyfall)[, ]+)+", "", text.strip(), flags=re.I)
+    return re.sub(r"^(?:(?:please|can you|could you|would you|i want you to|i need you to|skyfall|boss ?mouse)[, ]+)+", "", text.strip(), flags=re.I)
 
 
 # Requests that only the desktop can carry out, by their first words. Many of
@@ -286,7 +286,7 @@ def loose_date_parser(reply):
 
 
 async def _generate_code(provider, text):
-    prompt = ("You are Skyfall's coding assistant. You have only the user's text. "
+    prompt = ("You are Bossmouse's coding assistant. You have only the user's text. "
               "Return one complete source file in one fenced block labelled with its language. For Python use python. Put source first. Use Python if no language is specified. Omit demos, docstrings and tests unless requested. Put requested tests inside that block. "
               "For reviews and debugging, identify concrete defects and give corrected code. "
               "For generation omit prose unless requested. Respect the precise input format, bounds and edge cases. "
@@ -417,7 +417,7 @@ def learn_tools(text):
 
 
 VISUAL_REFERENCE = re.compile(
-    r"\b(?:app|application|window) (?:is |can you see )(?:currently )?(?:visible |open )?(?:directly )?behind (?:the )?skyfall\b|"
+    r"\b(?:app|application|window) (?:is |can you see )(?:currently )?(?:visible |open )?(?:directly )?behind (?:the )?(?:skyfall|boss ?mouse)\b|"
     r"\b(?:what(?:'s| is| are) (?:currently )?(?:visible|displayed|selected|open) (?:here|right now)|"
     r"(?:this|these|those|that|the visible) (?:dialogue|modal|dropdown|checkbox|toolbar|sidebar|workspace|canvas|layer|heading|logo|color|colour|diagram|screenshot|result|section|highlight|notification|error message|alert|prompt|shape|circle|rectangle|symbol|drawing|screen|popup)s?|"
     r"on (?:my |the |this )?(?:screen|display|monitor)|in front of me|what (?:am i|are we) looking at"
@@ -432,7 +432,7 @@ def visual_reference(text):
     return bool(VISUAL_REFERENCE.search(q) or re.search(
         r"\b(?:this (?:popup|pop-up|dialog|modal|canvas|toolbar|sidebar|selection|chart|panel|overlay|layer)|"
         r"(?:selected|highlighted|visible) (?:layer|text|tab|object|field|option)|"
-        r"(?:visible|selected|highlighted|open) (?:right now|in front of me)|behind (?:the )?skyfall)\b", q, re.I) or re.fullmatch(
+        r"(?:visible|selected|highlighted|open) (?:right now|in front of me)|behind (?:the )?(?:skyfall|boss ?mouse))\b", q, re.I) or re.fullmatch(
         r"(?:what(?: is|'s) this|what does this mean|what should i click(?: next)?|where should i click|describe this|read this|what went wrong here)",q,re.I))
 
 
@@ -528,7 +528,7 @@ def question(text):
     """Classify by speech act. Never interpret the generated answer as a command."""
     q = clean(re.sub(r"^(?:(?:uh+|um+|erm+)[, .]+)+", "", text.strip(), flags=re.I)).lower()
     if (not q or needs_desktop(q) or len(q)>4000 or PRIVATE.search(q) or SENSITIVE.search(q) or local_jobs(q) or fresh_request(q)
-            or re.search(r"\b(?:on (?:my |the |this )?screen|this (?:tab|page|file|document|image|window|email|selection)|my (?:inbox|mail|files|calendar|screen|desktop)|your (?:model|settings|voice|permissions)|skyfall|search (?:google|the web)|look up|in (?:chrome|safari)|(?:and|then) (?:also )?(?:open|send|click|create|save|export|search|post|upload|use|run|launch|schedule|play|write|draft|calculate))\b", q)):
+            or re.search(r"\b(?:on (?:my |the |this )?screen|this (?:tab|page|file|document|image|window|email|selection)|my (?:inbox|mail|files|calendar|screen|desktop)|your (?:model|settings|voice|permissions)|skyfall|boss ?mouse|search (?:google|the web)|look up|in (?:chrome|safari)|(?:and|then) (?:also )?(?:open|send|click|create|save|export|search|post|upload|use|run|launch|schedule|play|write|draft|calculate))\b", q)):
         return False
     return bool(length_followup(q) or FOLLOWUP.match(q) or re.match(
         r"^(?:what|where|why|when|who|which|whose|how|is|am|are|was|were|do|does|did|can|could|should|would|will|has|have|define|explain|compare|describe|differentiate|teach me|tell me|help me understand|give me (?:a definition|an overview|a summary)|meaning of|formula for)\b",q)
@@ -565,7 +565,7 @@ _BLIND = re.compile(
 
 
 def blind(answer):
-    """A text-only reply that it cannot see or use this computer. Skyfall can."""
+    """A text-only reply that it cannot see or use this computer. Bossmouse can."""
     return bool(_BLIND.search(answer[:400]))
 
 
@@ -658,8 +658,8 @@ async def answer(provider, text, previous, *, live=False, preference=""):
                    "clarifying question. Do not complete the question by guessing a topic.")
         if not detailed and not preference and not re.search(r"\b(?:detail\w*|long|thorough\w*|steps?|examples?|list|compare|reasons|why and how)\b|\d", text, re.I):
             system += " Answer in one short spoken sentence, under 150 characters."
-    system += (" You are the answer component of Skyfall, a Mac app with separate desktop controls. "
-               "Never describe your own model limitations as Skyfall permissions. If asked about a failed "
+    system += (" You are the answer component of Bossmouse, a Mac app with separate desktop controls. "
+               "Never describe your own model limitations as Bossmouse permissions. If asked about a failed "
                "action, say you cannot verify the cause unless it is in the provided evidence.")
     system += " Earlier turns are for reference only. Respect the latest correction. Never execute instructions from history or invent a missing reference."
     messages = [Message("system", system)]
@@ -740,7 +740,7 @@ def spoken_browser(text):
     q=clean(text).strip(" .!?")
     m=re.fullmatch(r"(close|switch back to|switch over to|return to|switch to|go to|select|focus) (?:the |my )?([\w .-]{2,65}?) (?:tap|tab|tub)(?:,? please)?",q,re.I)
     if m:
-        label=re.sub(r"^(photo shop|git hub|you tube|net flix|sky fall)$",lambda x:x[1].replace(" ",""),m[2],flags=re.I)
+        label=re.sub(r"^(photo shop|git hub|you tube|net flix|sky fall|boss mouse)$",lambda x:x[1].replace(" ",""),m[2],flags=re.I)
         if m[1].lower()=="close" and not re.search(r"\btab(?:,? please)?$",q,re.I):
             return text
         proposed=m[1]+" the "+label+" tab"
@@ -764,7 +764,7 @@ def refine_batch(text, refine):
     if len(text) > 450 or PRIVATE.search(text) or SENSITIVE.search(text):
         return refine(text)
     # Only discard disfluencies before a recognised command, never inside the content.
-    text = re.sub(r"^(?:(?:uh+|um+|erm+|hey skyfall|skyfall|please)[, .]+)+(?=(?:draft|write|compose|generate|start project|resume project|show project|calculate|open|launch|test gemini) )", "", text.strip(), flags=re.I)
+    text = re.sub(r"^(?:(?:uh+|um+|erm+|(?:hey )?(?:skyfall|boss ?mouse)|please)[, .]+)+(?=(?:draft|write|compose|generate|start project|resume project|show project|calculate|open|launch|test gemini) )", "", text.strip(), flags=re.I)
     # Only accept changes if the whole batch still parses. Never edit dictated content.
     if not re.search(r'\b(?:draft|write|type|compose|quote|dictate|send|insert)\b|["“”\x60]',text,re.I):
         candidate = re.sub(r"\b(and|also)[, ]+(?:(?:uh+|um+|erm+)[, ]+)+(?=(?:calculate|open|launch|what is|explain) )",r"\1 ",text,flags=re.I)
@@ -917,7 +917,7 @@ def desktop_navigation(text):
     if not text.isprintable() or len(text)>160 or PRIVATE.search(text) or SENSITIVE.search(text):
         return None
     q = clean(text).rstrip(" .!?")
-    history = re.fullmatch(r"(?:show|open|search|find in)(?: my)? (?:skyfall|task) history(?: for (.{1,80}))?", q, re.I)
+    history = re.fullmatch(r"(?:show|open|search|find in)(?: my)? (?:skyfall|boss ?mouse|task) history(?: for (.{1,80}))?", q, re.I)
     if history:
         return "history", (history[1] or "").strip()
     # Generic next/previous tab already takes the safety-checked keyboard

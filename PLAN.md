@@ -1,6 +1,6 @@
 # Plan
 
-What Skyfall still lacks, most valuable first. Rank = impact × how often it comes up ÷ effort, each 1 to 5, judged by the author; it is an ordering aid, not a measurement. Done items stay here with the proof.
+What Bossmouse still lacks, most valuable first. Rank = impact × how often it comes up ÷ effort, each 1 to 5, judged by the author; it is an ordering aid, not a measurement. Done items stay here with the proof.
 
 ## Open
 

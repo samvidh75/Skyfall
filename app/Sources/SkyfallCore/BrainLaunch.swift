@@ -143,21 +143,21 @@ public enum BrainLaunch {
     /// would start. That program gets no session.
     public static func foreignListenerNote(url: String) -> String {
         let place = localEndpoint(url).map { "port \($0.port)" } ?? "the brain's port"
-        return "A Skyfall brain this app did not start is using \(place), so Skyfall did not connect to it. "
+        return "A Bossmouse brain this app did not start is using \(place), so Bossmouse did not connect to it. "
             + "Quit that brain, or to use a brain you started yourself, turn off Start the brain automatically "
             + "in Settings > Brain."
     }
 
     /// The brain URL's port and the next `count` are all held by other programs.
     public static func portsTakenMessage(port: Int, count: Int) -> String {
-        "Port \(port) and the next \(count) are used by other programs (not a Skyfall brain), so Skyfall's brain "
+        "Port \(port) and the next \(count) are used by other programs (not a Bossmouse brain), so Bossmouse's brain "
             + "could not start. Quit one of them (to see which: lsof -nP -iTCP:\(port) -sTCP:LISTEN), "
             + "or set another port in Settings > Brain."
     }
 
     /// What the app says when auto-start is on but the brain it started is
     /// not there to prove itself; it opens no session then.
-    public static let ownBrainMissingNote = "The brain Skyfall started is not running, so Skyfall did not connect. Retry, "
+    public static let ownBrainMissingNote = "The brain Bossmouse started is not running, so Bossmouse did not connect. Retry, "
         + "or to use a brain you started yourself, turn off Start the brain automatically in Settings > Brain."
 
     /// Constant-time comparison of two proofs.
@@ -184,7 +184,7 @@ public enum BrainLaunch {
         let p = provider(named: name)
         var note = "Using the brain already running at \(brainURL)."
         if let account = p.keyAccount, keySaved {
-            note += " Your \(p.name) key is saved in Skyfall, but this brain was started outside the app and uses its own environment (\(account))."
+            note += " Your \(p.name) key is saved in Bossmouse, but this brain was started outside the app and uses its own environment (\(account))."
         }
         return note
     }
@@ -277,14 +277,14 @@ public enum BrainLaunch {
 
     /// What to run once before the Local model works: the exact `ollama pull`
     /// for the model that will be used (the default when the field is empty).
-    /// Skyfall never downloads it, so the onboarding names the command.
+    /// Bossmouse never downloads it, so the onboarding names the command.
     public static func localPullHint(model: String) -> String {
         let m = model.trimmingCharacters(in: .whitespacesAndNewlines)
         let local = provider(named: "Local")
         let name = m.isEmpty ? local.defaultModel : m
         let size = name == local.defaultModel ? " (a 3.3 GB download)" : ""
         return "Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull \(name) once in "
-            + "Terminal\(size). Skyfall never downloads it for you."
+            + "Terminal\(size). Bossmouse never downloads it for you."
     }
 
     /// "OpenRouter" + "google/gemini-3.1-flash-lite" -> "openrouter:google/gemini-3.1-flash-lite".
@@ -326,11 +326,11 @@ public enum BrainLaunch {
     public struct Command: Equatable, Sendable {
         public var executable: String
         public var arguments: [String]
-        /// True for the brain shipped inside Skyfall.app (the DMG build).
+        /// True for the brain shipped inside Bossmouse.app (the DMG build).
         public var bundled = false
     }
 
-    /// The brain shipped inside Skyfall.app by scripts/build_dmg.sh: a
+    /// The brain shipped inside Bossmouse.app by scripts/build_dmg.sh: a
     /// relocatable CPython with the pinned brain in its site-packages.
     public static let bundledBrainDir = "Contents/Resources/brain"
     public static func bundledPython(bundlePath: String) -> String {
@@ -347,7 +347,7 @@ public enum BrainLaunch {
         case notInstalled
     }
 
-    /// The repo root when the app runs from `<root>/app/build/Skyfall.app`.
+    /// The repo root when the app runs from `<root>/app/build/Bossmouse.app`.
     public static func rootNextTo(bundlePath: String) -> String {
         URL(fileURLWithPath: bundlePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().path
@@ -447,7 +447,7 @@ public enum BrainLaunch {
     }
 
     public static let notInstalledMessage =
-        "Skyfall could not find its brain. In the Skyfall folder, run: make app"
+        "Bossmouse could not find its brain. In the Bossmouse folder, run: make app"
 
     /// Turn the tail of the brain's log into one plain sentence. `bundled`:
     /// the brain shipped inside the app, so the fix is a fresh download, not
@@ -456,10 +456,10 @@ public enum BrainLaunch {
         let t = logTail
         if bundled && (t.contains("No module named") || t.contains("ModuleNotFoundError")
             || t.contains("Library not loaded") || t.contains("code signature")) {
-            return "Skyfall's built-in brain is damaged. Download Skyfall again and replace the app."
+            return "Bossmouse's built-in brain is damaged. Download Bossmouse again and replace the app."
         }
         if t.contains("No module named") || t.contains("ModuleNotFoundError") {
-            return "The brain's Python setup is incomplete. In the Skyfall folder, run: make app"
+            return "The brain's Python setup is incomplete. In the Bossmouse folder, run: make app"
         }
         if t.contains("already in use") || t.contains("Address already in use") || t.contains("Errno 48") {
             return "Port \(port) is taken by another program. Quit it, or change the brain URL in Settings."

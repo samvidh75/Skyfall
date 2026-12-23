@@ -12,8 +12,8 @@ final class Panel: NSPanel {
 }
 
 private extension Notification.Name {
-    static let skyfallTyping = Notification.Name("Skyfall.showTyping")
-    static let skyfallSetup = Notification.Name("Skyfall.showSetup")
+    static let skyfallTyping = Notification.Name("Bossmouse.showTyping")
+    static let skyfallSetup = Notification.Name("Bossmouse.showSetup")
 }
 
 @MainActor private final class SetupAccess: ObservableObject {
@@ -67,7 +67,7 @@ private enum LiveAccess {
         if !CGPreflightScreenCaptureAccess() { names.append("Screen Recording") }
         if AVCaptureDevice.authorizationStatus(for:.audio) != .authorized { names.append("Microphone") }
         if !AXIsProcessTrusted() { names.append("Accessibility") }
-        return names.isEmpty ? nil : "Unavailable to this copy of Skyfall — " + names.joined(separator:", ") + ". If already enabled, check the app location in Settings and reopen this copy."
+        return names.isEmpty ? nil : "Unavailable to this copy of Bossmouse — " + names.joined(separator:", ") + ". If already enabled, check the app location in Settings and reopen this copy."
     }
 }
 
@@ -109,8 +109,8 @@ private enum LiveAccess {
                $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated
            }) {
             let alert = NSAlert()
-            alert.messageText = "Skyfall is already running"
-            alert.informativeText = "Quit the other Skyfall copies from their menu bars before opening this version. This copy will close without requesting access."
+            alert.messageText = "Bossmouse is already running"
+            alert.informativeText = "Quit the other Bossmouse copies from their menu bars before opening this version. This copy will close without requesting access."
             alert.addButton(withTitle:"Close this copy")
             alert.runModal()
             NSApp.terminate(nil)
@@ -119,9 +119,9 @@ private enum LiveAccess {
         live.correctionKey = sessionKey
 
         item = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName:"waveform.circle",accessibilityDescription:"Skyfall")
+        item.button?.image = NSImage(systemSymbolName:"waveform.circle",accessibilityDescription:"Bossmouse")
         let menu = NSMenu()
-        for (label, action) in [("Microphone   ⌃⌥K", #selector(toggle)), ("Type a command…", #selector(settings)), ("Setup & Permissions…", #selector(setup)), ("Cancel tasks", #selector(cancel)), ("Use planner next launch and quit", #selector(planner)), ("Quit Skyfall", #selector(quit))] {
+        for (label, action) in [("Microphone   ⌃⌥K", #selector(toggle)), ("Type a command…", #selector(settings)), ("Setup & Permissions…", #selector(setup)), ("Cancel tasks", #selector(cancel)), ("Use planner next launch and quit", #selector(planner)), ("Quit Bossmouse", #selector(quit))] {
             let entry = menu.addItem(withTitle:label, action:action, keyEquivalent:"")
             entry.target = self
         }
@@ -130,7 +130,7 @@ private enum LiveAccess {
         notice = overlay()
         installTab()
         preferences = Panel(contentRect:.zero,styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
-        preferences.title = "Skyfall"
+        preferences.title = "Bossmouse"
         preferences.isReleasedWhenClosed = false
         preferences.hidesOnDeactivate = false
         preferences.level = .statusBar
@@ -330,10 +330,10 @@ struct NotchTab: View {
                     Button(action:expand) {
                         Image(systemName:"chevron.up").font(.system(size:10,weight:.bold))
                             .foregroundStyle(activity).frame(width:22,height:28).contentShape(Rectangle())
-                    }.accessibilityLabel("Collapse Skyfall")
+                    }.accessibilityLabel("Collapse Bossmouse")
                     Button(action:settings) {
                         Image(systemName:"keyboard").frame(width:28,height:28).contentShape(Rectangle())
-                    }.accessibilityLabel("Skyfall settings and typing")
+                    }.accessibilityLabel("Bossmouse settings and typing")
                 }.font(.system(size:12,weight:.semibold))
             } else {
                 Button(action:expand) {
@@ -346,7 +346,7 @@ struct NotchTab: View {
                         }
                     }.foregroundStyle(activity).frame(width:size.width,height:size.height)
                         .contentShape(Rectangle())
-                }.accessibilityLabel(live.sharing ? "Skyfall active. Show controls":"Skyfall paused. Show controls")
+                }.accessibilityLabel(live.sharing ? "Bossmouse active. Show controls":"Bossmouse paused. Show controls")
             }
         }
         .buttonStyle(.plain).foregroundStyle(.white)
@@ -364,7 +364,7 @@ struct BriefNotice: View {
         case .paused(let reason): return reason
         case .issue(let text):
             if text.contains("Gemini key") { return "Unlock Gemini key" }
-            if text.hasPrefix("Unavailable to this copy") { return "Check this Skyfall copy" }
+            if text.hasPrefix("Unavailable to this copy") { return "Check this Bossmouse copy" }
             if text.hasPrefix("Microphone") { return "Microphone unavailable" }
             if text.hasPrefix("Connection") { return "Connection interrupted" }
             if text.hasPrefix("Upload") { return "Upload interrupted" }
@@ -426,7 +426,7 @@ struct Controls: View {
                         .foregroundStyle(.black).frame(width:30,height:30)
                         .background(live.sharing ? Color.mint : Color.white,in:Circle())
                 }.accessibilityLabel(live.sharing ? "Stop microphone":"Start microphone")
-                Text(live.sharing ? (live.online ? "Listening" : "Connecting…") : "Skyfall").font(.headline)
+                Text(live.sharing ? (live.online ? "Listening" : "Connecting…") : "Bossmouse").font(.headline)
                 Text("⌃⌥K").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button { options.toggle(); if options { access.refresh() } } label: { Image(systemName:"slider.horizontal.3") }.accessibilityLabel("Options")
@@ -468,7 +468,7 @@ struct Controls: View {
                             } else if sessionKey.state == .waiting { ProgressView().controlSize(.small) }
                             else {
                                 Button("Unlock saved Gemini key") { prepareKey(nil) }
-                                Text("Only enter a Gemini API key. Skyfall never needs your Mac password.").font(.caption)
+                                Text("Only enter a Gemini API key. Bossmouse never needs your Mac password.").font(.caption)
                                 SecureField("Gemini API key",text:$key)
                                 Button("Save to Keychain") { prepareKey(key.trimmingCharacters(in:.whitespacesAndNewlines)) }.disabled(key.isEmpty)
                                 if sessionKey.state == .unavailable { Text("Key locked. Local voice still works.").font(.caption) }
@@ -481,12 +481,12 @@ struct Controls: View {
                                 live.lockCloud()
                             }
                         }
-                        Button("Quit Skyfall") { NSApp.terminate(nil) }
+                        Button("Quit Bossmouse") { NSApp.terminate(nil) }
                     }.frame(maxWidth:.infinity,alignment:.leading)
                 }
             } else {
                 HStack {
-                    TextField("Ask Skyfall…",text:$draft).textFieldStyle(.plain).focused($typing)
+                    TextField("Ask Bossmouse…",text:$draft).textFieldStyle(.plain).focused($typing)
                         .onSubmit { sendDraft() }
                         .onChange(of:draft) { old,_ in if old.isEmpty { version = live.plan.revision } }
                     Button(action:sendDraft) { Image(systemName:"arrow.up.circle.fill").font(.title2) }
@@ -508,7 +508,7 @@ struct Controls: View {
         }
         .onExitCommand { hide() }
         .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) { event in
-            if (event.object as? NSWindow)?.title == "Skyfall" { typing = !options; if options { access.refresh() } }
+            if (event.object as? NSWindow)?.title == "Bossmouse" { typing = !options; if options { access.refresh() } }
         }
     }
     func sendDraft() {

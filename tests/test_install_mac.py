@@ -20,7 +20,7 @@ TOOLS = {
     "sleep": "exit 0",
     "git": "echo abc1234",
     "kill": "exit 0",
-    "open": 'echo "$1/Contents/MacOS/Skyfall" > "$HOME/process"',
+    "open": 'echo "$1/Contents/MacOS/Bossmouse" > "$HOME/process"',
     "pgrep": 'grep -E -- "$2" "$HOME/process"',
     "defaults": 'if [ "$1" = read ]; then echo "${ASKS:-0}"; exit; fi; echo "defaults $*" >> "$HOME/log"',
     "tccutil": 'echo "tccutil $*" >> "$HOME/log"',
@@ -43,16 +43,16 @@ def mac(tmp_path):
         folder.mkdir(parents=True)
     (home / "Library/Keychains/skyfall-local-signing.keychain-db").touch()
     shutil.copy(ROOT / "scripts/install_mac.sh", repo / "scripts")
-    app(repo / ".fusion/Skyfall.app", version="new")
+    app(repo / ".fusion/Bossmouse.app", version="new")
     (repo / "build-fusion.sh").write_text('exit "${BUILD_FAILS:-0}"\n')
     for name, body in TOOLS.items():
         (tools / name).write_text("#!/bin/bash\n" + body + "\n")
         (tools / name).chmod(0o755)
-    old = [app(tmp_path / "Applications/Skyfall.app"), app(home / "Downloads/Skyfall 2.app", "ai.skyfall.app"), app(home / "older/.fusion/Skyfall.app")]
+    old = [app(tmp_path / "Applications/Bossmouse.app"), app(home / "Downloads/Bossmouse 2.app", "ai.skyfall.app"), app(home / "older/.fusion/Bossmouse.app")]
     elsewhere = app(tmp_path / "odd place/Renamed.app")
     (home / "spotlight").write_text(f"{elsewhere}\n{old[0]}\n")
-    (home / "process").write_text(f"{old[0]}/Contents/MacOS/Skyfall\n")
-    other = app(tmp_path / "Applications/Skyfall Notes.app", "com.example.notes")
+    (home / "process").write_text(f"{old[0]}/Contents/MacOS/Bossmouse\n")
+    other = app(tmp_path / "Applications/Bossmouse Notes.app", "com.example.notes")
 
     def run(answer, **env):
         env = {**os.environ, "HOME": str(home), "PATH": f"{tools}:{os.environ['PATH']}", "SKYFALL_APPLICATIONS": str(tmp_path / "Applications"), **env}
@@ -88,7 +88,7 @@ def test_an_update_signed_the_same_keeps_the_permissions(mac, before, kept):
         shutil.rmtree(path)
     (home / "spotlight").write_text(f"{old[0]}\n")
     (old[0] / "signed").write_text(before)
-    (home / "skyfall-test/.fusion/Skyfall.app/signed").write_text("same")
+    (home / "skyfall-test/.fusion/Bossmouse.app/signed").write_text("same")
     r = run("y\n")
     assert r.returncode == 0, r.stderr
     assert (old[0] / "version").read_text() == "new"
@@ -101,8 +101,24 @@ def test_an_update_shows_setup_once_when_computer_use_was_never_approved(mac):
     for path in old[1:]:
         shutil.rmtree(path)
     (home / "spotlight").write_text(f"{old[0]}\n")
-    for path in (old[0], home / "skyfall-test/.fusion/Skyfall.app"):
+    for path in (old[0], home / "skyfall-test/.fusion/Bossmouse.app"):
         (path / "signed").write_text("same")
     assert run("y\n", ASKS="1").returncode == 0
     log = (home / "log").read_text()
     assert "onboarded -bool false" in log and "reset AppleEvents" in log and "reset Accessibility" not in log
+
+
+def test_the_renamed_app_replaces_skyfall_and_keeps_its_permissions(mac):
+    """The app was called Skyfall. The same signed app under its old name is an update."""
+    home, old, other, run = mac
+    for path in old:
+        shutil.rmtree(path)
+    before = app(old[0].parent / "Skyfall.app")
+    (home / "spotlight").write_text(f"{before}\n")
+    (home / "process").write_text(f"{before}/Contents/MacOS/Skyfall\n")
+    for path in (before, home / "skyfall-test/.fusion/Bossmouse.app"):
+        (path / "signed").write_text("same")
+    r = run("y\n")
+    assert r.returncode == 0, r.stderr
+    assert not before.exists() and (old[0] / "version").read_text() == "new"
+    assert "macOS permissions were kept" in r.stdout and not (home / "log").exists()

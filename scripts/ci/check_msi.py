@@ -1,6 +1,6 @@
 """Check the built Windows MSI and its client before anyone installs them. Stdlib only.
 
-    python3 scripts/ci/check_msi.py tables <Skyfall-x.y.z-x64.msi>
+    python3 scripts/ci/check_msi.py tables <Bossmouse-x.y.z-x64.msi>
     python3 scripts/ci/check_msi.py imports <skyfall-windows.exe>
 
 The v0.2.0 MSI installed no launcher (no skyfall.cmd, no bin\\skyfall-brain.cmd),
@@ -13,7 +13,7 @@ clean Windows does not have.
 what the sources say. It fails unless the package has:
   - the launchers, the client, the brain's python.exe and LICENSE.txt, at
     their paths under the install folder;
-  - the Start menu entry "Skyfall" running skyfall.cmd;
+  - the Start menu entry "Bossmouse" running skyfall.cmd;
   - bin\\ added to PATH;
   - the setup pages (license, progress, a last page naming the folder);
   - the upgrade code of every earlier release, so it upgrades in place.
@@ -206,11 +206,11 @@ def problems(tables: dict[str, Table]) -> list[str]:
             s
             for s in tables["Shortcut"]
             if s.get("Directory_") == "ProgramMenuFolder"
-            and _long(s.get("Name", "")) == "Skyfall"
+            and _long(s.get("Name", "")) == "Bossmouse"
             and s.get("Target", "").lower() in targets
         ]
         if not entry:
-            out.append("Shortcut table: no Start menu entry Skyfall running skyfall.cmd")
+            out.append("Shortcut table: no Start menu entry Bossmouse running skyfall.cmd")
 
     if not any(
         re.fullmatch(r"[=+!*-]*PATH", e.get("Name", ""), re.IGNORECASE) and "[INSTALLFOLDER]bin" in e.get("Value", "")
@@ -229,7 +229,7 @@ def problems(tables: dict[str, Table]) -> list[str]:
         c.get("Source") == "WIXUI_EXITDIALOGOPTIONALTEXT" and "[INSTALLFOLDER]" in c.get("Target", "")
         for c in tables.get("CustomAction", [])
     ):
-        out.append("the last page does not say where Skyfall went (WIXUI_EXITDIALOGOPTIONALTEXT)")
+        out.append("the last page does not say where Bossmouse went (WIXUI_EXITDIALOGOPTIONALTEXT)")
 
     props = {p["Property"]: p["Value"] for p in tables.get("Property", [])}
     if props.get("UpgradeCode", "").upper() != UPGRADE_CODE:

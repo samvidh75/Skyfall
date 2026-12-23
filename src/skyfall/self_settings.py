@@ -3,7 +3,7 @@ import re
 
 
 _VOICE = re.compile(
-    r"^(?:(?:hey )?skyfall[, ]+|(?:can|could|would) you |please |(?:uh+|um+)[, ]+)*"
+    r"^(?:(?:hey )?(?:skyfall|boss ?mouse)[, ]+|(?:can|could|would) you |please |(?:uh+|um+)[, ]+)*"
     r"(?P<change>(?:turn on[, ]+)?use (?:your |the )?voice|"
     r"(?:turn|switch) (?:the |your )?(?:voice|voice output|spoken replies|voice replies) on|"
     r"(?:turn on|switch on|enable|unmute) (?:the |your )?(?:voice output|voice replies|spoken replies|voice)|"
@@ -46,11 +46,11 @@ def _single(text):
     if len(text) > 400 or not text.isprintable():
         return None
     line = " ".join(text.lower().replace("’", "'").split()).strip(" .!?")
-    line = re.sub(r"^(?:hey )?skyfall[, ]+", "", line)
+    line = re.sub(r"^(?:hey )?(?:skyfall|boss ?mouse)[, ]+", "", line)
     line = re.sub(r"^(?:(?:can|could|would) you )?(?:please )?", "", line).removesuffix(" please")
-    if re.fullmatch(r"(?:mute(?: yourself| skyfall)?|(?:turn off|disable|mute) (?:the |your )?(?:spoken replies|voice replies|voice output|voice)|stop speaking)", line):
+    if re.fullmatch(r"(?:mute(?: yourself| skyfall| boss ?mouse)?|(?:turn off|disable|mute) (?:the |your )?(?:spoken replies|voice replies|voice output|voice)|stop speaking)", line):
         return "mute"
-    if re.fullmatch(r"(?:unmute(?: yourself| skyfall)?|(?:turn on|enable) (?:the |your )?(?:spoken replies|voice replies|voice output|voice))", line):
+    if re.fullmatch(r"(?:unmute(?: yourself| skyfall| boss ?mouse)?|(?:turn on|enable) (?:the |your )?(?:spoken replies|voice replies|voice output|voice))", line):
         return "unmute"
     change = re.fullmatch(
         r"(?:use|speak (?:in|with)|switch to|(?:set|switch|change) (?:(?:your|the|my) )?"
@@ -67,7 +67,7 @@ def _single(text):
             return "sulafat"
     if re.fullmatch(r"(?:set|switch|change) (?:your |the )?(?:voice|voice engine|reply voice) to (?:google(?: gemini)?|gemini)", line):
         return "sulafat"
-    if re.fullmatch(r"(?:show|tell me|describe|explain)(?: me)? (?:your |skyfall's )?(?:settings|configuration|technology|tech stack|voice settings|model settings)", line):
+    if re.fullmatch(r"(?:show|tell me|describe|explain)(?: me)? (?:your |skyfall's |boss ?mouse's )?(?:settings|configuration|technology|tech stack|voice settings|model settings)", line):
         return "info"
     if re.fullmatch(r"(?:what are you|how do you work|what can you do|what are your capabilities|what settings can you change)", line):
         return "capabilities"
@@ -76,9 +76,9 @@ def _single(text):
     if re.fullmatch(r"(?:why (?:is it|are you) (?:not )?using (?:the )?(?:google|gemini|gpt|astra).*|what(?:'s| is) (?:the |my |your )?(?:current )?(?:voice|speech model|planner|reply voice|model))", line):
         return "info"
     if re.match(r"(?:what|which|how|why|are|do|is|does|who|tell me)\b", line):
-        if re.search(r"\b(?:you|your|skyfall|you're|my voice)\b", line) and re.search(
+        if re.search(r"\b(?:you|your|skyfall|boss ?mouse|you're|my voice)\b", line) and re.search(
                 r"\b(?:model[s]?|voice|speech|recognition|tts|stt|transcribe|transcription|planner|brain|engine|technology|tech stack|configuration|settings|built with|powered by|gpt|astra|gemini|parakeet|shortcut|mode|microphone|listening)\b", line):
             return "info"
-    if re.match(r"(?:change|switch|set|use|enable|disable|turn on|turn off) (?:your |skyfall's )(?:voice|model|planner|settings|speech|microphone|recognition)\b", line):
+    if re.match(r"(?:change|switch|set|use|enable|disable|turn on|turn off) (?:your |skyfall's |boss ?mouse's )(?:voice|model|planner|settings|speech|microphone|recognition)\b", line):
         return "unsupported"
     return None

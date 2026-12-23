@@ -212,7 +212,7 @@ async def locate(provider, name: str) -> str | None:
 
 
 def everyday(command: str, request: str):
-    """The command a model named (spoken.Said), if it is one Skyfall knows and
+    """The command a model named (spoken.Said), if it is one Bossmouse knows and
     every name in it came from the user."""
     from . import concepts
     from .spoken import understand

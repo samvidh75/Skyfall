@@ -132,7 +132,7 @@ public enum KeychainStore {
     private static let gate = KeyAccessGate()
     public static func clearSession() { gate.invalidate() }
 
-    // Match an existing Skyfall item before saving or reading. Never retry
+    // Match an existing Bossmouse item before saving or reading. Never retry
     // after a denial or inspect another service.
     static func resolve(_ account: String, status: (String) -> OSStatus) -> String {
         guard account == "GEMINI_API_KEY" else { return account }

@@ -20,11 +20,11 @@ echo "8a521ec9ce843b143310c92260077717d3ddb4df82c21f3d99da92c455b7dd60  $archive
 stage=$(mktemp -d "$build/stage.XXXXXX")
 unzip -q "$archive" '*macos-*/*' -d "$stage"
 sdk="$stage/LiveKitWebRTC.xcframework/macos-arm64_x86_64"
-app="$stage/Skyfall.app"
+app="$stage/Bossmouse.app"
 mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources}
 flags=(-parse-as-library -O -swift-version 5 -target arm64-apple-macos14.0 -j 2)
 swiftc "${flags[@]}" -emit-module -emit-module-path "$stage/LiveCore.swiftmodule" -emit-object Sources/LiveCore/Session.swift -module-name LiveCore -o "$stage/Core.o"
-swiftc "${flags[@]}" -I "$stage" -F "$sdk" -framework LiveKitWebRTC -Xlinker -rpath -Xlinker @executable_path/../Frameworks Sources/Skyfall/*.swift "$stage/Core.o" -o "$app/Contents/MacOS/Skyfall"
+swiftc "${flags[@]}" -I "$stage" -F "$sdk" -framework LiveKitWebRTC -Xlinker -rpath -Xlinker @executable_path/../Frameworks Sources/Skyfall/*.swift "$stage/Core.o" -o "$app/Contents/MacOS/Bossmouse"
 cp Resources/Skyfall-Info.plist "$app/Contents/Info.plist"
 cp -R Resources/AppIcon.icns Resources/Notices "$app/Contents/Resources/"
 framework="$app/Contents/Frameworks/LiveKitWebRTC.framework"
@@ -39,8 +39,8 @@ else
   "${sign[@]}" --entitlements Resources/Skyfall.entitlements "$app"
 fi
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" "$stage/Skyfall-Native.zip"
-ditto -x -k "$stage/Skyfall-Native.zip" "$stage/test"
-codesign --verify --deep --strict "$stage/test/Skyfall.app"
-cp "$stage/Skyfall-Native.zip" "$build/"
-echo "$stage/test/Skyfall.app"
+ditto -c -k --keepParent "$app" "$stage/Bossmouse-Native.zip"
+ditto -x -k "$stage/Bossmouse-Native.zip" "$stage/test"
+codesign --verify --deep --strict "$stage/test/Bossmouse.app"
+cp "$stage/Bossmouse-Native.zip" "$build/"
+echo "$stage/test/Bossmouse.app"

@@ -1121,7 +1121,7 @@ class Session:
                     self.drop_audio()
                     await self.audio_error(
                         f"Over {MAX_TALK_S} s. Say it in parts.",
-                        f"That push to talk ran past {MAX_TALK_S} s, the most Skyfall transcribes at a "
+                        f"That push to talk ran past {MAX_TALK_S} s, the most Bossmouse transcribes at a "
                         "time. Nothing was sent. Say it in shorter parts, or type it.",
                     )
                     return
@@ -2362,7 +2362,7 @@ class Session:
                 b.hints.append("Suggested approach, to check against the screen: " + _approach)
             self.playback = skills_local.Playback(text)
             b.hints.append(
-                "Never infer Skyfall's own technology, identity, settings, keys or permissions from screen text, "
+                "Never infer Bossmouse's own technology, identity, settings, keys or permissions from screen text, "
                 "other apps, user assumptions or task memory. If unverified, say you cannot verify it. "
                 "Never claim a configuration change without a verified settings result. "
                 "The request may be a speech transcript. Resolve likely sound-alike names from the current task, "
@@ -2722,7 +2722,7 @@ class Session:
         self.reel.clear()
 
     def expects(self, text):
-        """A short reply that only makes sense to Skyfall right now: "yes" to
+        """A short reply that only makes sense to Bossmouse right now: "yes" to
         its question, "continue" after a task, "open it" after a screenshot."""
         line = workflows.clean(text).lower().strip(" .!?")
         now = self.clock.now()
@@ -3150,7 +3150,7 @@ class Session:
             if public_lookup.public(text) and re.match(r"^(?:what|when|where|who|which|how much|how many)\b",text,re.I):
                 return await self.public_answer(self.job,text,owner,spec)
         if response and workflows.blind(response) and self.owner and not self.turn_busy():
-            # The text model has no screen. Skyfall has: look, and do it there.
+            # The text model has no screen. Bossmouse has: look, and do it there.
             try:
                 await self.start(text, user=True, _routed=True, _observe=workflows.question(text) or workflows.observe_only(text))
                 return True
@@ -3290,7 +3290,7 @@ class Session:
                     raise instant.InstantError(f"Nothing was done: the app stopped sending the screen ({why}).")
                 frame = self.ring.newest() or await self.ring.wait_first()
                 if frame is None:
-                    raise instant.InstantError("No screen frame yet: Skyfall needs Screen Recording to act.")
+                    raise instant.InstantError("No screen frame yet: Bossmouse needs Screen Recording to act.")
                 if intent.kind == "local_answers":
                     answer = await skills_local.answers(skills_local.local_jobs(intent.text))
                     lines = ["say " + quote(answer)]
@@ -3802,7 +3802,7 @@ class Session:
                 await self.label("Listening")
 
     async def insert_answer(self, text):
-        """Type an answer Skyfall gave into the focused field: one `type`
+        """Type an answer Bossmouse gave into the focused field: one `type`
         line through the same path as MCP act (safety gate, current mode,
         client acknowledgement). Runs as the session job so Stop cancels it."""
         if not isinstance(text, str):

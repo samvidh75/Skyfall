@@ -5,7 +5,7 @@ to Program Files and added bin\\ to PATH, so to a new user it looked like
 nothing happened. The installer now shows the license, its progress and a
 last page that names the install folder; a Start menu entry starts the brain
 and asks for tasks through a cmd launcher (no new program); and Apps and
-features lists Skyfall. The CI and release msi jobs install the built MSI,
+features lists Bossmouse. The CI and release msi jobs install the built MSI,
 check all of that and remove it (check-msi.ps1). These tests read the files;
 the MSI is built and installed on Windows in CI.
 """
@@ -42,7 +42,7 @@ def test_the_package_keeps_its_identity():
     pkg = wxs().find(f"{W}Package")
     # The same upgrade code, so a new MSI upgrades the v0.2.0 one in place.
     assert pkg.get("UpgradeCode") == "8CE23E8A-4ACA-422D-93C7-FC73103F1D20"
-    assert pkg.get("Scope") == "perMachine" and pkg.get("Name") == pkg.get("Manufacturer") == "Skyfall"
+    assert pkg.get("Scope") == "perMachine" and pkg.get("Name") == pkg.get("Manufacturer") == "Bossmouse"
     assert pkg.find(f"{W}MajorUpgrade") is not None
 
 
@@ -52,7 +52,7 @@ def test_a_start_menu_entry_runs_the_launcher():
     assert len(menu) == 1
     (comp,) = menu[0].findall(f"{W}Component")
     (link,) = comp.findall(f"{W}Shortcut")
-    assert link.get("Name") == "Skyfall" and link.get("Target") == "[INSTALLFOLDER]skyfall.cmd"
+    assert link.get("Name") == "Bossmouse" and link.get("Target") == "[INSTALLFOLDER]skyfall.cmd"
     assert link.get("WorkingDirectory") == "INSTALLFOLDER"
     key = comp.find(f"{W}RegistryValue")
     assert key.get("KeyPath") == "yes" and key.get("Root") == "HKCU"  # ICE43
@@ -86,7 +86,7 @@ def test_apps_and_features_lists_it_with_links_and_no_modify():
 # What <ui:WixUI Id="WixUI_Minimal"/> links in from the WiX 5.0.2 UI extension
 # (wixtoolset/wix tag v5.0.2, src/ext/UI/wixlib: WixUI_Minimal.wxs, Common.wxs,
 # Common_Platform.wxi for x64, and the dialogs they reference). A symbol defined
-# both there and in Skyfall.wxs fails the link: public msi job on 3008523,
+# both there and in Bossmouse.wxs fails the link: public msi job on 3008523,
 # "WIX0091: Duplicate Property with identifier ARPNOMODIFY". Taken from the
 # sources by following UIRef, DialogRef, Publish and Show references; update it
 # when build-msi.ps1 moves to another WiX version.
@@ -218,7 +218,7 @@ def test_the_launcher_starts_the_brain_once_and_runs_tasks_in_dry_run():
     # Says plainly, before anything, that the Windows preview does not act yet.
     notice = START.index("It does not click or type yet.")
     assert notice < START.index('"%CLIENT%"') and "plans each task and shows what it would do" in START
-    assert 'start "Skyfall brain" /min "%HERE%skyfall-brain.cmd" --only-named-hosted' in body
+    assert 'start "Bossmouse brain" /min "%HERE%skyfall-brain.cmd" --only-named-hosted' in body
     # A typed task stays text: delayed expansion, quotes dropped, one argument.
     assert "setlocal EnableDelayedExpansion" in body and 'set "TASK=!TASK:"=!"' in body
     assert '"!CLIENT!" --text "!TASK!"' in body
@@ -248,8 +248,8 @@ def test_the_launcher_stops_when_the_client_fails_and_never_says_ready(tmp_path)
     and task prompt replaced, so nothing waits, opens or listens."""
     script = START.replace(r"bin\skyfall-windows.exe", r"bin\skyfall-windows.cmd")
     script = script.replace('"%CLIENT%" --fake', 'call "%CLIENT%" --fake')
-    script = script.replace('start "Skyfall brain" /min "%HERE%', 'call "%HERE%')
-    script = script.replace('set /p "TASK=What should Skyfall do? "', "echo TASK-PROMPT& exit /b 0")
+    script = script.replace('start "Bossmouse brain" /min "%HERE%', 'call "%HERE%')
+    script = script.replace('set /p "TASK=What should Bossmouse do? "', "echo TASK-PROMPT& exit /b 0")
     # The owner token comes from the bundled Python; the stand-in prints a fixed one.
     token_call = 'call "%MISSING%" -I -B -c "import secrets; print(secrets.token_hex(32))"'
     assert token_call in script
@@ -290,7 +290,7 @@ def test_the_launcher_stops_when_the_client_fails_and_never_says_ready(tmp_path)
 
     def stopped(result, *named):
         code, out, _, started = result
-        assert code == 1 and "Skyfall is ready" not in out and "TASK-PROMPT" not in out and not started, out
+        assert code == 1 and "Bossmouse is ready" not in out and "TASK-PROMPT" not in out and not started, out
         for text in named:
             assert text in out, (text, out)
 
@@ -298,9 +298,9 @@ def test_the_launcher_stops_when_the_client_fails_and_never_says_ready(tmp_path)
     stopped(run([], client=False), "client is missing", client)
     stopped(run([2]), "code 2:", client)
     stopped(run([-1073741515]), "code -1073741515:", client)
-    # Another Skyfall's brain answers and serves only its own Skyfall (exit 3):
+    # Another Bossmouse's brain answers and serves only its own Bossmouse (exit 3):
     # say so at once instead of starting a brain that cannot get the port.
-    stopped(run([3]), "Skyfall is already running", '"Skyfall brain" window')
+    stopped(run([3]), "Bossmouse is already running", '"Bossmouse brain" window')
     # An ERRORLEVEL variable in the environment must not stand in for the code.
     stopped(run([2], env={"ERRORLEVEL": "0"}), "code 2:", client)
     # A token left in the environment is cleared: only the fresh one reaches the brain.
@@ -311,11 +311,11 @@ def test_the_launcher_stops_when_the_client_fails_and_never_says_ready(tmp_path)
     # Unchanged: a brain that answers is reused without its files; one that
     # starts is waited for, through a crash on a retry; 61 probes then stop.
     code, out, probes, started = run([0], brain=False, python=False)
-    assert code == 0 and "Skyfall is ready" in out and "TASK-PROMPT" in out and probes == 1 and not started
+    assert code == 0 and "Bossmouse is ready" in out and "TASK-PROMPT" in out and probes == 1 and not started
     code, out, probes, started = run([1, -1073741819])
-    assert code == 0 and "Skyfall is ready" in out and probes == 3 and started
+    assert code == 0 and "Bossmouse is ready" in out and probes == 3 and started
     code, out, probes, started = run([], default=1)
-    assert code == 1 and "within a minute" in out and "Skyfall is ready" not in out and probes == 61 and started
+    assert code == 1 and "within a minute" in out and "Bossmouse is ready" not in out and probes == 61 and started
 
 
 def test_ci_and_release_install_check_and_remove_the_msi():
@@ -323,13 +323,13 @@ def test_ci_and_release_install_check_and_remove_the_msi():
         job = re.search(r"(?ms)^  msi:\n(.*?)(?=^  [\w-]+:\n|\Z)", text).group(1)
         assert job.index("build-msi.ps1") < job.index("check-msi.ps1"), name
     for needle in (
-        'DisplayName -ceq "Skyfall"',
-        "Start Menu\\Programs\\Skyfall.lnk",
+        'DisplayName -ceq "Bossmouse"',
+        "Start Menu\\Programs\\Bossmouse.lnk",
         'Join-Path $InstallDir "skyfall.cmd"',
         "/qn",
         "/l*v",
         "-notin @(0, 3010, 1641)",
-        "still lists Skyfall after uninstall",
+        "still lists Bossmouse after uninstall",
         "is still there after uninstall",
         "import skyfall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities",
     ):

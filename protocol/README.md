@@ -1,4 +1,4 @@
-# Skyfall protocol
+# Bossmouse protocol
 
 `skyfall-protocol.v1.json` is the client-brain wire contract as JSON Schema
 (draft 2020-12). The schema uses `ws://127.0.0.1:8765/v1/session` as an example. The app launcher supplies the actual local endpoint.

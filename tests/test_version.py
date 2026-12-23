@@ -49,7 +49,7 @@ def test_the_mac_app_shows_it_in_settings():
     assert re.findall(r'public static let version = "([^"]+)"', text) == [VERSION]
     # The hello's client name carries MAJOR.MINOR only.
     major_minor = ".".join(VERSION.split(".")[:2])
-    assert re.findall(r'public static let clientName = "Skyfall\.app/([^"]+)"', text) == [major_minor]
+    assert re.findall(r'public static let clientName = "Bossmouse\.app/([^"]+)"', text) == [major_minor]
 
 
 def test_the_msi_build_defaults_to_it():
@@ -60,7 +60,7 @@ def test_the_msi_build_defaults_to_it():
 
 def test_the_msi_check_example_names_it():
     script = (ROOT / "clients" / "windows" / "packaging" / "check-msi.ps1").read_text(encoding="utf-8")
-    assert re.findall(r"out/Skyfall-(\d+\.\d+\.\d+)-x64\.msi", script) == [VERSION]
+    assert re.findall(r"out/Bossmouse-(\d+\.\d+\.\d+)-x64\.msi", script) == [VERSION]
 
 
 def test_the_release_workflow_refuses_a_tag_for_another_version():

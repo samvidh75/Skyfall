@@ -11,7 +11,7 @@ LITERAL = re.compile(
     r'\b(?:type|write|dictate|paste|insert|message|text me|email|send|password|delete|transfer|buy|pay|quote|spell)\b|["“”@/:=]',
     re.I,
 )
-FILLER = re.compile(r"^(?:(?:um+|uh+|erm+|hey skyfall|skyfall|please|could you|can you|would you)[, ]+)+", re.I)
+FILLER = re.compile(r"^(?:(?:um+|uh+|erm+|(?:hey )?(?:skyfall|boss ?mouse)|please|could you|can you|would you)[, ]+)+", re.I)
 ACTION = re.compile(
     r"^(?:open|launch|play|watch|search|look up|show|calculate|what is|actually|instead|change that to)\b", re.I
 )

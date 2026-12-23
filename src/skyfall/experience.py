@@ -62,7 +62,7 @@ _PATH = re.compile(r"(?<!\S)[~/]\S*/\S*")
 _NUMBER = re.compile(r"\d[\d.,:/-]*")
 _WORD = re.compile(r"[^\W_]+")
 _STOP = frozenset(
-    "a an the to of in on at for and or then with my me i it this that is are be please can could would you skyfall "
+    "a an the to of in on at for and or then with my me i it this that is are be please can could would you skyfall bossmouse "
     "now just some from into by as up number text address".split()
 )
 # Controls whose names belong to the app. Links, rows and cells are named

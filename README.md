@@ -1,18 +1,18 @@
 <p align="center">
-  <img src="docs/assets/skyfall.png" alt="Skyfall logo" width="104" height="104">
+  <img src="docs/assets/skyfall.png" alt="Bossmouse logo" width="104" height="104">
 </p>
 
-<h1 align="center">Skyfall</h1>
+<h1 align="center">Bossmouse</h1>
 <p align="center"><strong>An open-source alternative to OpenAI Skydive for macOS.</strong><br>
-Tell Skyfall what you need. Follow the blue dot as it works on your screen.</p>
+Tell Bossmouse what you need. Follow the blue dot as it works on your screen.</p>
 
 <p align="center">
-  <a href="https://github.com/samvidh75/Skyfall/raw/v1.0.1/docs/assets/Skyfall-demo.mp4"><img src="docs/assets/skyfall.gif" width="640" alt="Skyfall practice demo. The blue dot selects the search field, types Jev and finds Jev Lindqvist."></a><br>
-  <sub>Built-in practice demo · <a href="https://github.com/samvidh75/Skyfall/raw/v1.0.1/docs/assets/Skyfall-demo.mp4">Download the full practice demo (MP4)</a></sub>
+  <a href="https://github.com/samvidh75/Bossmouse/raw/v1.0.1/docs/assets/Skyfall-demo.mp4"><img src="docs/assets/skyfall.gif" width="640" alt="Bossmouse practice demo. The blue dot selects the search field, types Jev and finds Jev Lindqvist."></a><br>
+  <sub>Built-in practice demo · <a href="https://github.com/samvidh75/Bossmouse/raw/v1.0.1/docs/assets/Skyfall-demo.mp4">Download the full practice demo (MP4)</a></sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/samvidh75/Skyfall/releases/download/v1.0.1/Skyfall-macOS.dmg"><img src="https://img.shields.io/badge/Download_Skyfall_for_Mac-1.0.1-155DFB?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download Skyfall 1.0.1 for Mac (DMG)"></a><br>
+  <a href="https://github.com/samvidh75/Bossmouse/releases/download/v1.0.1/Skyfall-macOS.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-1.0.1-155DFB?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download Bossmouse 1.0.1 for Mac (DMG)"></a><br>
   <sub>Apple silicon · macOS 14 or later · Ad-hoc signed, not notarized</sub>
 </p>
 
@@ -22,11 +22,13 @@ Tell Skyfall what you need. Follow the blue dot as it works on your screen.</p>
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-Skyfall is a voice and screen agent that lives in your Mac’s menu bar. Speak or type in English or Hinglish to switch Chrome tabs, open apps, or ask about the window in front of you. Choose OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter or a local model through Ollama. Screen questions need a vision-capable model.
+Bossmouse is a voice and screen agent that lives in your Mac’s menu bar. Speak or type in English or Hinglish to switch Chrome tabs, open apps, or ask about the window in front of you. Choose OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter or a local model through Ollama. Screen questions need a vision-capable model.
 
 ## Install
 
-1. [Download Skyfall-macOS.dmg](https://github.com/samvidh75/Skyfall/releases/download/v1.0.1/Skyfall-macOS.dmg) and [SHA256SUMS](https://github.com/samvidh75/Skyfall/releases/download/v1.0.1/SHA256SUMS) to Downloads. Verify them in Terminal with `cd ~/Downloads && shasum -a 256 -c SHA256SUMS`. Continue only if Skyfall-macOS.dmg passes.
+Version 1.0.1 was released before the app was renamed, so that download still says **Skyfall**. [Build from source](docs/SETUP.md) to get Bossmouse.
+
+1. [Download Skyfall-macOS.dmg](https://github.com/samvidh75/Bossmouse/releases/download/v1.0.1/Skyfall-macOS.dmg) and [SHA256SUMS](https://github.com/samvidh75/Bossmouse/releases/download/v1.0.1/SHA256SUMS) to Downloads. Verify them in Terminal with `cd ~/Downloads && shasum -a 256 -c SHA256SUMS`. Continue only if Skyfall-macOS.dmg passes.
 2. Open the disk image, drag **Skyfall** to **Applications**, then open it from there. The app includes its Python runtime.
 3. This build has no Apple Developer ID or notarization. If macOS blocks the first launch, review [Apple’s first-open guidance](https://support.apple.com/en-us/102445). Only if you trust this download, use **System Settings → Privacy & Security → Open Anyway**. Your Mac may request permissions again after an update.
 
@@ -34,18 +36,18 @@ Skyfall is a voice and screen agent that lives in your Mac’s menu bar. Speak o
 <summary>Download, verify and open the disk image in Terminal</summary>
 
 ```sh
-(cd "$(mktemp -d)" && curl -fL -o Skyfall-macOS.dmg https://github.com/samvidh75/Skyfall/releases/download/v1.0.1/Skyfall-macOS.dmg && echo '8af4e2877aba091b7fc2dc606b31694d5cb7bb07762978609104f5d578ff3bd7  Skyfall-macOS.dmg' | shasum -a 256 -c - && open Skyfall-macOS.dmg)
+(cd "$(mktemp -d)" && curl -fL -o Skyfall-macOS.dmg https://github.com/samvidh75/Bossmouse/releases/download/v1.0.1/Skyfall-macOS.dmg && echo '8af4e2877aba091b7fc2dc606b31694d5cb7bb07762978609104f5d578ff3bd7  Skyfall-macOS.dmg' | shasum -a 256 -c - && open Skyfall-macOS.dmg)
 ```
 
 Drag Skyfall to Applications and follow the first-open instructions above.
 
 </details>
 
-## Try Skyfall without an API key
+## Try Bossmouse without an API key
 
-Choose **Demo** during setup, then **Show me** on the practice screen. The sample directory runs inside Skyfall and leaves your apps untouched. The animation above uses rendered stages of that exercise.
+Choose **Demo** during setup, then **Show me** on the practice screen. The sample directory runs inside Bossmouse and leaves your apps untouched. The animation above uses rendered stages of that exercise.
 
-To use your own apps, choose a provider under **Settings → Models**. For voice input, download a speech model under **Settings → Voice**. Review [what gets shared](SECURITY.md) before enabling computer use. Once allowed, Skyfall can take actions including sending and deleting without another prompt.
+To use your own apps, choose a provider under **Settings → Models**. For voice input, download a speech model under **Settings → Voice**. Review [what gets shared](SECURITY.md) before enabling computer use. Once allowed, Bossmouse can take actions including sending and deleting without another prompt.
 
 > “Switch to the Canva tab and calculate 29 times 31.”
 
@@ -81,12 +83,12 @@ Anyone near the microphone can issue commands. Local speech recognition keeps au
 | [Contributing](CONTRIBUTING.md) · [Testing](docs/TESTING.md) | Development, automated checks and manual acceptance tests |
 | [Release history](CHANGELOG.md) | Version 1.0 changes and known limitations |
 
-## Help improve Skyfall
+## Help improve Bossmouse
 
-If Skyfall saved you time, **star this repository** so you can find it again. If a command failed, [report it](https://github.com/samvidh75/Skyfall/issues/new) with a sample command, your macOS version, the mode and what happened. Leave out API keys and private screen content.
+If Bossmouse saved you time, **star this repository** so you can find it again. If a command failed, [report it](https://github.com/samvidh75/Bossmouse/issues/new) with a sample command, your macOS version, the mode and what happened. Leave out API keys and private screen content.
 
 Developers can start with the [Swift client and Python planner architecture](docs/ARCHITECTURE.md) or [add a regression test](CONTRIBUTING.md) for a command that failed.
 
 ## Credits and license
 
-Skyfall is available under the [MIT license](LICENSE). See the [third-party notices](Native/Resources/Notices) for bundled components.
+Bossmouse is available under the [MIT license](LICENSE). See the [third-party notices](Native/Resources/Notices) for bundled components.

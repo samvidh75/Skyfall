@@ -26,7 +26,7 @@ extension AppState {
     func localSettings(_ action: String) -> String {
         if action == "shortcut" { return "Hold " + companion.talk.words + " to talk. Release to send." }
         if action == "capabilities" {
-            return "I'm Skyfall, a Mac assistant. I can calculate, search Gmail, draft emails and posts, schedule reminders and open supported sites. I can try guided tasks in Canva and Photoshop with a connected planner and access to the app. I can switch reply voices and mute or unmute spoken replies. Model and permission changes require setup."
+            return "I'm Bossmouse, a Mac assistant. I can calculate, search Gmail, draft emails and posts, schedule reminders and open supported sites. I can try guided tasks in Canva and Photoshop with a connected planner and access to the app. I can switch reply voices and mute or unmute spoken replies. Model and permission changes require setup."
         }
         if action == "info" {
             let input = LocalSpeechModel.named(speechModel).map { $0.name + " on this Mac" }

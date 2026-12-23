@@ -32,7 +32,7 @@ def _clear_keys(monkeypatch):
 
 
 def _doctor(monkeypatch, capsys, tmp_path, provider: str, handler) -> str:
-    """Run `skyfall doctor` end to end with the OS checks stubbed and the local servers mocked."""
+    """Run `bossmouse doctor` end to end with the OS checks stubbed and the local servers mocked."""
     _clear_keys(monkeypatch)
     # Voice is set up (its default needs this key), so only the planner is checked.
     monkeypatch.setenv("OPENAI_API_KEY", "x")

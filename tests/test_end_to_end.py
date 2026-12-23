@@ -95,7 +95,7 @@ async def mac(monkeypatch, *, vision=True, app="Google Chrome", bundle="com.goog
     async with fake_google() as google:
         cfg = Config(provider="gemini:gemini-3.1-flash-lite", stt="parakeet:v3")
         cfg.base_urls["gemini"] = google.base_url
-        serve_notes(cfg)  # as `skyfall serve`: no OpenAI key, so the offline checker
+        serve_notes(cfg)  # as `bossmouse serve`: no OpenAI key, so the offline checker
         assert cfg.decider == "local"
         hub = Hub(cfg, owner_token=APP_OWNER_TOKEN)
         with socket_dir() as tmp:

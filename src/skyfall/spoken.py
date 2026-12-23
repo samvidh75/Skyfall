@@ -4,12 +4,12 @@
     understand("could you kill spotify")    -> Said("quit spotify")
     understand("awaaz badhao")              -> Said("volume up", control="volume_up")
 
-The rest of Skyfall knows one plain wording for each command ("close this tab",
+The rest of Bossmouse knows one plain wording for each command ("close this tab",
 "open netflix", "next tab"). This module maps the many ways to say it, in
 English, Hinglish and as recognizers mishear it, to that wording. It runs
 before any model call and never guesses: the *whole* request has to match, a
 loose verb ("start", "kill", "get me") counts only with an app or website
-Skyfall knows, and "don't", quoted text and anything longer return None and go
+Bossmouse knows, and "don't", quoted text and anything longer return None and go
 where they went before.
 
 `control` names an action of the app itself (event `system.control`): volume,
@@ -36,7 +36,7 @@ class Said:
 
 # ---------------------------------------------------------------- the words
 _LEAD = re.compile(
-    r"^(?:(?:(?:hey|hi|ok|okay) sky ?fall|sky ?fall|hey|ok|okay|alright|so|um+|uh+|erm+|hmm+|now|just|please|kindly|quickly|"
+    r"^(?:(?:(?:hey|hi|ok|okay) (?:sky ?fall|boss ?mouse)|sky ?fall|boss ?mouse|hey|ok|okay|alright|so|um+|uh+|erm+|hmm+|now|just|please|kindly|quickly|"
     r"(?:can|could|would|will) you|i(?:['’]d| would) like (?:you )?to|i (?:want|need) (?:you )?to|go ahead and|if you can|if possible|let['’]?s|let us|"
     r"zara|jara|bhai|yaar|arre|are bhai|abhi|jaldi|jaldi se)[, .!]+)+", re.I)
 _TRAIL = re.compile(

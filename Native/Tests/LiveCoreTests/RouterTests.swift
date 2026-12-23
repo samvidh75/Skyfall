@@ -4,7 +4,7 @@ import LiveCore
 final class RouterTests:XCTestCase {
     func testBoundaries() {
         XCTAssertEqual(Instruction("Actually, open Chess instead.",hasWork:true),.replace(0,"open Chess"))
-        XCTAssertEqual(Instruction("Hey Skyfall, opne Clock then open Notes",hasWork:false),.append(["open Clock","open Notes"]))
+        XCTAssertEqual(Instruction("Hey Bossmouse, opne Clock then open Notes",hasWork:false),.append(["open Clock","open Notes"]))
         XCTAssertEqual(Instruction("Could you please look up Saturn V?",hasWork:false),.append(["look up Saturn V"]))
         XCTAssertNil(DirectLaunch.application(for:"Open Mai"))
         XCTAssertNil(DirectLaunch.application(for:"Open Calculator?"))

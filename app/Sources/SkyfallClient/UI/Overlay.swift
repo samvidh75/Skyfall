@@ -4,8 +4,8 @@ import SwiftUI
 /// Transparent panel covering one screen at screen-saver level. Click-through
 /// everywhere except over a pill (stop, cancel, now): `OverlayController`
 /// turns mouse events on only while the pointer is over one. Never activates
-/// Skyfall. `sharingType = .none` keeps it out of ScreenCaptureKit unless the
-/// user lets the model see Skyfall.
+/// Bossmouse. `sharingType = .none` keeps it out of ScreenCaptureKit unless the
+/// user lets the model see Bossmouse.
 final class OverlayPanel: NSPanel {
     let displayID: CGDirectDisplayID
 
@@ -31,7 +31,7 @@ final class OverlayPanel: NSPanel {
     override var canBecomeKey: Bool { true }  // Esc on the confirmation pill
     override var canBecomeMain: Bool { false }
 
-    /// Input Skyfall posted itself never reaches the pill: the agent cannot
+    /// Input Bossmouse posted itself never reaches the pill: the agent cannot
     /// answer its own question.
     override func sendEvent(_ event: NSEvent) {
         if Self.dropsInjected(event.type, event.cgEvent) { return }
@@ -261,13 +261,13 @@ public final class OverlayController {
         drawing.hide()
     }
 
-    /// Let the model see Skyfall: include the overlay in screen capture.
+    /// Let the model see Bossmouse: include the overlay in screen capture.
     public func setVisibleToCapture(_ on: Bool) {
         visibleToCapture = on
         panels.forEach { $0.sharingType = on ? .readOnly : .none }
     }
 
-    /// True when the user lets the model see Skyfall: then anything on the
+    /// True when the user lets the model see Bossmouse: then anything on the
     /// pill can reach the model through a frame.
     public private(set) var visibleToCapture = false
 

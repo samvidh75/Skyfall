@@ -61,7 +61,7 @@ import LiveCore
                 fail("Open Setup & Permissions to enable the microphone."); return
             }
             let speech = SFSpeechRecognizer.authorizationStatus()
-            guard speech == .authorized else { fail("Enable Speech Recognition for Skyfall in Privacy & Security."); return }
+            guard speech == .authorized else { fail("Enable Speech Recognition for Bossmouse in Privacy & Security."); return }
             recognizer = ["en-IN","en-US"].compactMap { SFSpeechRecognizer(locale: Locale(identifier:$0)) }
                 .first { $0.supportsOnDeviceRecognition && $0.isAvailable }
             guard recognizer != nil else { fail("On-device English speech recognition unavailable."); return }
@@ -117,7 +117,7 @@ import LiveCore
         let command = heard.trimmingCharacters(in:.whitespacesAndNewlines.union(.punctuationCharacters))
         let version = revision ?? live.plan.revision
         reset()
-        if ["stop listening","microphone off","pause skyfall"].contains(command.lowercased()) {
+        if ["stop listening","microphone off","pause bossmouse","pause boss mouse","pause skyfall"].contains(command.lowercased()) {
             stop(); return
         }
         if !command.isEmpty { live.issue = ""; live.submit(command,at:version) }

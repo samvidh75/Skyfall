@@ -54,7 +54,7 @@ public enum FrontElements {
     }
 
     /// Whose controls to list, in order: the app the agent works in, then the
-    /// app in front when none of the first one's controls show. Never Skyfall.
+    /// app in front when none of the first one's controls show. Never Bossmouse.
     public static func order(working: Int32?, front: Int32?, own: Int32) -> [Int32] {
         var out: [Int32] = []
         for case let pid? in [working, front] where pid > 0 && pid != own && !out.contains(pid) { out.append(pid) }

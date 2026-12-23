@@ -6,7 +6,7 @@ import Testing
 /// provider that works on this Mac (model_picks.json), and never on a model
 /// that failed a safety check. The same rule as src/skyfall/first_model.py.
 @Suite struct FirstWorkingModelTests {
-    /// The repo's picks file, the one bundle.sh copies into Skyfall.app.
+    /// The repo's picks file, the one bundle.sh copies into Bossmouse.app.
     static let repoPicksURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("src/skyfall/model_picks.json")
     let picks = ModelPicks.load(from: [FirstWorkingModelTests.repoPicksURL])
@@ -63,9 +63,9 @@ import Testing
     }
 
     @Test func theAppLooksInItsResourcesThenInTheRepoItWasBuiltFrom() {
-        let urls = ModelPicks.candidates(resources: URL(fileURLWithPath: "/Applications/Skyfall.app/Contents/Resources"),
-                                         bundlePath: "/opt/builds/skyfall/app/build/Skyfall.app")
-        #expect(urls.map(\.path) == ["/Applications/Skyfall.app/Contents/Resources/model_picks.json",
+        let urls = ModelPicks.candidates(resources: URL(fileURLWithPath: "/Applications/Bossmouse.app/Contents/Resources"),
+                                         bundlePath: "/opt/builds/skyfall/app/build/Bossmouse.app")
+        #expect(urls.map(\.path) == ["/Applications/Bossmouse.app/Contents/Resources/model_picks.json",
                                      "/opt/builds/skyfall/src/skyfall/model_picks.json"])
     }
 

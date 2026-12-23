@@ -100,12 +100,12 @@ def _acting_lock_per_test(tmp_path_factory: pytest.TempPathFactory, monkeypatch:
 
 @pytest.fixture(autouse=True)
 def _no_installed_skyfall_app(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
-    """`skyfall doctor` looks for Skyfall.app and its readiness.json: each test
+    """`bossmouse doctor` looks for Bossmouse.app and its readiness.json: each test
     sees an empty home and no /Applications copy, never this computer's."""
     from skyfall import app_status
 
     home = tmp_path_factory.mktemp("app-home")
-    monkeypatch.setattr(app_status, "APP_PLACES", (home / "Applications/Skyfall.app",))
+    monkeypatch.setattr(app_status, "APP_PLACES", (home / "Applications/Bossmouse.app",))
     real_check = app_status.check
     monkeypatch.setattr(app_status, "check", lambda home_=None, now=None: real_check(home_ or home, now))
 

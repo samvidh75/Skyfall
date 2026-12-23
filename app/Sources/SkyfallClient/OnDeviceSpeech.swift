@@ -85,7 +85,7 @@ public final class AppleOnDeviceSpeech: OnDeviceRecognizer {
     public static func request() -> SFSpeechAudioBufferRecognitionRequest {
         let r = SFSpeechAudioBufferRecognitionRequest()
         r.requiresOnDeviceRecognition = true
-        r.contextualStrings = ["Skyfall", "YouTube", "Samay Raina", "India’s Got Latent",
+        r.contextualStrings = ["Bossmouse", "YouTube", "Samay Raina", "India’s Got Latent",
                                "Google Chrome", "Stickies", "TextEdit", "Hyderabad", "in the background",
                                "GitHub", "Netflix", "SpaceX", "Starship", "Canva", "Adobe Photoshop",
                                "Photoshop", "Gemini", "Gmail", "Claude", "Anthropic", "NVIDIA",

@@ -206,7 +206,7 @@ public struct LocalSpeechModel: Equatable, Sendable, Identifiable {
     }
 }
 
-/// One line of `skyfall speech-model install` output.
+/// One line of `bossmouse speech-model install` output.
 public enum SpeechModelState: Equatable, Sendable {
     case checking, unavailable, missing, ready
     case downloading(Double)
@@ -226,7 +226,7 @@ public enum SpeechModelState: Equatable, Sendable {
         }
     }
 
-    /// Why `skyfall speech-model remove` failed, or nil when it removed the
+    /// Why `bossmouse speech-model remove` failed, or nil when it removed the
     /// model (exit status 0). The tool prints `error <reason>` and exits 1
     /// when files stay behind; without such a line the reason is a general one.
     public static func removalError(succeeded: Bool, output: [String]) -> String? {
@@ -745,8 +745,8 @@ public struct ErrorEvent: Codable, Equatable, Sendable {
 
 public enum Skyfall {
     public static let version = "1.0.1"
-    public static let clientName = "Skyfall.app/1.0"
-    /// Value put in kCGEventSourceUserData on every event Skyfall posts, so the
+    public static let clientName = "Bossmouse.app/1.0"
+    /// Value put in kCGEventSourceUserData on every event Bossmouse posts, so the
     /// listen-only tap can tell agent input from user input. Same as the Python core.
     public static let eventTag: Int64 = 0x05C7_D1FE
     public static let defaultBrainURL = "ws://127.0.0.1:18765/v1/session"

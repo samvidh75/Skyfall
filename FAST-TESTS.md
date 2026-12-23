@@ -1,4 +1,4 @@
-# Historical measurements for Skyfall 0.15
+# Historical measurements for Bossmouse 0.15
 
 These measurements are from one Mac. They do not predict performance on a particular website or person's speech.
 

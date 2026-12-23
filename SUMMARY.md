@@ -34,8 +34,8 @@ Full Python suite: 6,275 passed, 26 failed, 22 errors, 44 skipped. All of these 
 
 ## Open issues
 
-- On GitHub’s Mac the full app builds, passes its self-test, and all 786 Swift tests passed on 2026-12-23 (commit `1015062`). Newer commits: see [Actions](https://github.com/samvidh75/Skyfall/actions).
-- Skyfall read the real help of Photoshop (847 pages listed), Blender, iMovie, Figma, Premiere Pro and Illustrator. How well a real model uses it is unknown. The other help sites in the list were not opened.
+- On GitHub’s Mac the full app builds, passes its self-test, and all 786 Swift tests passed on 2026-12-23 (commit `1015062`). Newer commits: see [Actions](https://github.com/samvidh75/Bossmouse/actions).
+- Bossmouse read the real help of Photoshop (847 pages listed), Blender, iMovie, Figma, Premiere Pro and Illustrator. How well a real model uses it is unknown. The other help sites in the list were not opened.
 - Uploading to Instagram was tested only up to the plan. The file dialog is the riskiest step.
 - Reading and pressing Chrome’s tabs through Accessibility, and learning from your clicks, were never tried on a real Mac.
 - The check before “done” is a model looking at a picture. It can be wrong.
@@ -44,7 +44,7 @@ Full Python suite: 6,275 passed, 26 failed, 22 errors, 44 skipped. All of these 
 - “Reliance” finds the American Reliance (RS). Say “Reliance Industries”.
 - `test_gate_backtracking` fails since the test machine restarted. It allows 10 ms per pattern, and this work did not change those patterns.
 - Pause and play are the same key.
-- What comes next is ranked in [PLAN.md](PLAN.md). Skyfall is not shown to beat Freefall or Skydive: [COMPARISON.md](COMPARISON.md).
+- What comes next is ranked in [PLAN.md](PLAN.md). Bossmouse is not shown to beat Freefall or Skydive: [COMPARISON.md](COMPARISON.md).
 
 ## Test it on your Mac
 
@@ -53,10 +53,10 @@ Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
 1. Get the code.
 
    ```bash
-   git clone https://github.com/samvidh75/Skyfall.git skyfall-test
+   git clone https://github.com/samvidh75/Bossmouse.git skyfall-test
    ```
 
-2. Build and install it. You need an Apple silicon Mac, Swift 6 and Python 3.13; see [Setup](docs/SETUP.md). This moves every older Skyfall to the Trash after one question, installs the new one in Applications and shows the setup page again.
+2. Build and install it. You need an Apple silicon Mac, Swift 6 and Python 3.13; see [Setup](docs/SETUP.md). This moves every older Bossmouse to the Trash after one question, installs the new one in Applications and shows the setup page again.
 
    ```bash
    bash skyfall-test/scripts/install_mac.sh
@@ -74,7 +74,7 @@ Allow about 30 minutes. Use a spare Chrome window and nothing unsaved.
    | “Lower the sound and take a screenshot” | Both, in that order |
    | “Open Calculator” | It comes to the front |
    | “Open Photoshop”, then “Create a new file in it” | A new document in Photoshop, without a question |
-   | “Now close it”, without saying Skyfall | Photoshop closes, or asks to save |
+   | “Now close it”, without saying Bossmouse | Photoshop closes, or asks to save |
    | “Click the first video”, with YouTube open | Your pointer moves there and the video opens |
    | “Force quit Calculator” | It quits at once |
    | “What do you think will happen to NVIDIA?” | A short verdict, then a report with sources |

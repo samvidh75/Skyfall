@@ -8,7 +8,7 @@ Same boundary as the ChatGPT plan provider (providers/chatgpt.py):
   (never empty, relative or current-folder entries), and run only if
   `trusted_executable` passes, with a trimmed environment (no API keys) and the
   home folder as working folder.
-- Skyfall never reads, copies or opens another tool's credential files or
+- Bossmouse never reads, copies or opens another tool's credential files or
   tokens; the CLI keeps its own state. The output is reduced to a category and
   dropped (it can hold an email address or a masked key).
 
@@ -80,7 +80,7 @@ class AgentCLI:
     binary: str
     args: tuple[str, ...]
     account: str  # what the account is called
-    route: str  # what using it means in Skyfall
+    route: str  # what using it means in Bossmouse
     classify: Callable[[int, str], str]
 
 
@@ -194,7 +194,7 @@ def detect(
 
 
 def summary(found: dict[str, str]) -> list[str]:
-    """Plain lines for `skyfall doctor`: what is signed in and what Skyfall does with it."""
+    """Plain lines for `bossmouse doctor`: what is signed in and what Bossmouse does with it."""
     words = {
         SIGNED_IN: "signed in",
         API_KEY_ONLY: "signed in with an API key",

@@ -132,7 +132,7 @@ def ask(text: str) -> Ask | None:
     parts = [p.strip() for p in re.split(r"[?!]+\s*|\.\s+", " ".join(text.replace("’", "'").split())) if p.strip(" .")]
     earlier = next((name for p in parts[:-1] for kind, name in [public_lookup.target(p)] if kind == "quote"), None)
     for part in reversed(parts):
-        part = re.sub(r"^(?:(?:hey |ok )?skyfall|and|so|please|can you|could you|tell me|then)[, ]+", "", part.strip(" .,"), flags=re.I)
+        part = re.sub(r"^(?:(?:hey |ok )?(?:skyfall|boss ?mouse)|and|so|please|can you|could you|tell me|then)[, ]+", "", part.strip(" .,"), flags=re.I)
         part = re.sub(r"^(?:can you|could you|please|tell me)[, ]+", "", part, flags=re.I)
         for patterns, finance in ((_FINANCE, True), (_GENERAL, False)):
             for rx in patterns:
@@ -345,7 +345,7 @@ async def judge(provider, a: Ask, sources: list[Source], quote: str = "") -> Rep
 
 
 def client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=6, trust_env=False, follow_redirects=False, headers={"User-Agent": "Skyfall/1.0 (macOS)"})
+    return httpx.AsyncClient(timeout=6, trust_env=False, follow_redirects=False, headers={"User-Agent": "Bossmouse/1.0 (macOS)"})
 
 
 async def gather(a: Ask, make_client: Callable[[], httpx.AsyncClient] = client) -> tuple[Ask, list[Source], str]:

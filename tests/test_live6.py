@@ -28,7 +28,7 @@ def test_two_utterances_with_steady_noise_and_no_commands_after_stop():
 def test_local_live_reply_and_settings_without_planner():
     async def run():
         s = session()
-        s.transcribe = AsyncMock(side_effect=["Hey Skyfall, calculate 125 times 24", "Can you use a Gemini voice?"])
+        s.transcribe = AsyncMock(side_effect=["Hey Bossmouse, calculate 125 times 24", "Can you use a Gemini voice?"])
         await s.live_start("local:stream")
         for _ in range(2):
             s.live.feed_audio(b"\x00\x08" * 480 * 15 + bytes(960 * 32))
@@ -300,7 +300,7 @@ def test_voice_stop_and_replacement_language():
     from skyfall.audio.utterance import is_stop
     from skyfall.audio.handsfree import spoken_request, replacement
     from skyfall.workflows import independent_site
-    stops=["stop","stop that","cancel","actually don't do that","never mind","forget that","scratch that","abort the task","cancel the previous command","please stop right now","stop what you're doing","no stop","hold on","wait","stop everything","cancel all tasks","Skyfall please stop","actually, never mind","actually do not do that","no, cancel that","don't do it","stop doing that","that's enough"]
+    stops=["stop","stop that","cancel","actually don't do that","never mind","forget that","scratch that","abort the task","cancel the previous command","please stop right now","stop what you're doing","no stop","hold on","wait","stop everything","cancel all tasks","Bossmouse please stop","actually, never mind","actually do not do that","no, cancel that","don't do it","stop doing that","that's enough"]
     negative=["don't stop","stop the timer","cancel my subscription","wait five minutes","write stop","don't cancel","tell me what to stop","open the stop sign","stop playing music","cancel my order","stop recording a video"]
     changes=["actually open GitHub","instead open Calculator","no, open Clock instead","change that to open Dictionary","actually don't do that, open Netflix instead","scratch that and open Notes","cancel that and open Clock","no wait, open Maps"]
     sites=["open Netflix","launch GitHub","go to Git Hub","take me to YouTube","open up Netflix","bring up Gmail","show me GitHub","open netflix in a new tab","switch to GitHub","open You Tube","please open Netflix in Chrome","open GitHub please"]

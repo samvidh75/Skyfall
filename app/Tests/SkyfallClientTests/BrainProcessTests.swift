@@ -4,7 +4,7 @@ import Testing
 @testable import SkyfallClient
 @testable import SkyfallCore
 
-/// Starting the local brain the way Skyfall.app does. The live tests need the
+/// Starting the local brain the way Bossmouse.app does. The live tests need the
 /// repo's .venv (`make app` or `scripts/install.sh --brain`) and are skipped
 /// without it. They bind 127.0.0.1 only and use the scripted demo model or a
 /// synthetic key with no network call.
@@ -82,7 +82,7 @@ import Testing
     @Test func notInstalledSaysWhatToRun() {
         let b = BrainProcess()
         b.install = BrainLaunch.Install(python: "/nonexistent/python", root: "/nonexistent")
-        b.bundlePath = "/nonexistent/app/build/Skyfall.app"
+        b.bundlePath = "/nonexistent/app/build/Bossmouse.app"
         b.logURL = scratchLog("missing")
         #expect(b.start(host: "127.0.0.1", port: freePort(), providerSpec: "fake:demo", keys: [:])
             == .failed(BrainLaunch.notInstalledMessage))
@@ -92,7 +92,7 @@ import Testing
     @Test func brainThatExitsIsExplained() {
         let b = BrainProcess()
         b.install = BrainLaunch.Install(python: "/usr/bin/false")
-        b.bundlePath = "/nonexistent/app/build/Skyfall.app"
+        b.bundlePath = "/nonexistent/app/build/Bossmouse.app"
         b.logURL = scratchLog("exits")
         b.startTimeout = 5
         guard case .failed(let why) = b.start(host: "127.0.0.1", port: freePort(), providerSpec: "fake:demo", keys: [:]) else {
@@ -105,7 +105,7 @@ import Testing
 
     @Test func userRunBrainGetsNoKeys() {
         let b = BrainProcess()
-        b.isSkyfallBrain = { _, _ in true }  // a Skyfall brain someone else started
+        b.isSkyfallBrain = { _, _ in true }  // a Bossmouse brain someone else started
         b.logURL = scratchLog("foreign")
         let port = freePort()
         let fd = foreignListener(port: port)
@@ -121,7 +121,7 @@ import Testing
         #expect(!asked && b.process == nil)
     }
 
-    // MARK: Only a real Skyfall brain on the port
+    // MARK: Only a real Bossmouse brain on the port
 
     /// A port whose next one is free too, for the moved-brain tests.
     func freePortPair() -> Int {
@@ -158,12 +158,12 @@ import Testing
         let b = BrainProcess()
         b.logURL = scratchLog("taken")
         b.install = BrainLaunch.Install(python: "/nonexistent/python", root: "/nonexistent")
-        b.bundlePath = "/nonexistent/app/build/Skyfall.app"
+        b.bundlePath = "/nonexistent/app/build/Bossmouse.app"
         b.isSkyfallBrain = { _, _ in false }
         let port = freePortPair()
         let fd = foreignListener(port: port)
         defer { close(fd) }
-        // Not a Skyfall brain: never .alreadyRunning; ours is started next to
+        // Not a Bossmouse brain: never .alreadyRunning; ours is started next to
         // it (here the brain is not installed, so the start says so).
         #expect(ensure(b, port: port, spec: "fake:demo", keys: { [:] }) == .failed(BrainLaunch.notInstalledMessage))
         #expect(b.lastCommand == nil)
@@ -257,7 +257,7 @@ import Testing
         let pid = try #require(b.process?.processIdentifier)
         // The brain found the key in its environment and says so by name.
         let log = b.logTail()
-        #expect(log.contains("uses OPENROUTER_API_KEY, from Skyfall.app"), "log: \(log)")
+        #expect(log.contains("uses OPENROUTER_API_KEY, from Bossmouse.app"), "log: \(log)")
         // Never in the log, never in ps-visible arguments.
         #expect(!log.contains(Self.syntheticKey))
         let argv = arguments(of: pid)

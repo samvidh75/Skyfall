@@ -1,5 +1,5 @@
 """Everyday commands in people's own words (spoken.py, concepts.py), and the
-wordings Skyfall learns."""
+wordings Bossmouse learns."""
 
 import asyncio
 
@@ -15,7 +15,7 @@ from skyfall.spoken import lesson, nearly, understand, several
 @pytest.mark.parametrize("text, command, control", [
     ("close this tab", "close this tab", ""),
     ("ye tab band karo", "close this tab", ""),
-    ("hey Skyfall, could you kill Spotify please", "quit Spotify", ""),
+    ("hey Bossmouse, could you kill Spotify please", "quit Spotify", ""),
     ("ditch the budget 2026 tab", "close the budget 2026 tab", ""),
     ("quarterly plan tab", "switch to the quarterly plan tab", ""),
     ("awaaz thodi badhao", "volume up", "volume_up"),
@@ -60,7 +60,7 @@ def test_a_model_may_only_name_known_commands_with_the_users_words():
 
 
 def test_a_lesson_keeps_names_out():
-    assert lesson("Skyfall, chuck Netflix on the telly", "open netflix") == ("chuck {} on the telly", "open {}")
+    assert lesson("Bossmouse, chuck Netflix on the telly", "open netflix") == ("chuck {} on the telly", "open {}")
     assert lesson("surface my budget tab", "switch to the budget tab") == ("surface my {} tab", "switch to the {} tab")
     assert lesson("wipe it", "close this tab") == ("wipe it", "close this tab")
     assert lesson("chuck it on", "open netflix") is None  # the name was not in it

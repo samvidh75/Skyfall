@@ -4,7 +4,8 @@ cd "$(dirname "$0")"
 W=${BUILD:-"$PWD/.fusion"}
 PY=${PY:-python3}
 mkdir -p "$W"
-app="$W/Skyfall.app"
+app="$W/Bossmouse.app"
+rm -rf "$W/Skyfall.app"  # a build from before the app was renamed
 if [[ "${RELINK_ONLY:-0}" != 1 ]]; then
   "$PY" scripts/dmg_brain.py stage --app "$app" --cache "$W/cache"
 fi
@@ -35,7 +36,7 @@ sdk="$W/LiveKitWebRTC.xcframework/macos-arm64_x86_64"
 mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources}
 flags=(-parse-as-library -O -swift-version 5 -target arm64-apple-macos14.0 -j 2)
 swiftc "${flags[@]}" -emit-module -emit-module-path "$W/LiveCore.swiftmodule" -emit-object Native/Sources/LiveCore/Session.swift -module-name LiveCore -o "$W/Core.o"
-swiftc "${flags[@]}" -I "$W" -I "$lib/Modules" -F "$sdk" -framework LiveKitWebRTC -Xlinker -rpath -Xlinker @executable_path/../Frameworks Native/Sources/Skyfall/*.swift "$W/Core.o" "$lib/libSkyfallApp.a" -o "$app/Contents/MacOS/Skyfall"
+swiftc "${flags[@]}" -I "$W" -I "$lib/Modules" -F "$sdk" -framework LiveKitWebRTC -Xlinker -rpath -Xlinker @executable_path/../Frameworks Native/Sources/Skyfall/*.swift "$W/Core.o" "$lib/libSkyfallApp.a" -o "$app/Contents/MacOS/Bossmouse"
 cp Native/Resources/Skyfall-Info.plist "$app/Contents/Info.plist"
 if [[ "${SKYFALL_RELEASE_STAGE:-0}" != 1 ]]; then
   plutil -insert SkyfallLocalGemini -bool YES "$app/Contents/Info.plist"

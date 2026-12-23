@@ -281,7 +281,7 @@ class Config:
     # ChatGPT plan (provider "chatgpt:"): runs the user's own Codex CLI. Off
     # unless that provider is picked. "" = find a trusted `codex` in the usual
     # install folders, then absolute PATH folders; else an absolute path. Never
-    # installed or downloaded by Skyfall, and never set by ./skyfall.toml.
+    # installed or downloaded by Bossmouse, and never set by ./skyfall.toml.
     codex_bin: str = ""
     codex_effort: str = "low"  # reasoning effort per planner turn; "" = the model's default
 
@@ -299,11 +299,11 @@ class Config:
     runs_dir: str = "runs"
     log_sessions: bool = False  # serve: write one JSONL timing log per app session to runs_dir
     data_dir: str = str(Path.home() / ".skyfall")
-    # Per-app notes (data_dir/app-notes.json, `skyfall notes`): sent to the
+    # Per-app notes (data_dir/app-notes.json, `bossmouse notes`): sent to the
     # model only for the app they are written for. False: never sent. A
     # client can turn them off per session (session.create `app_notes: false`).
     app_notes: bool = True
-    # `skyfall run --live`: remember which routes finished a task and show them
+    # `bossmouse run --live`: remember which routes finished a task and show them
     # to the planner for similar ones (experience.py). The app has its own
     # setting (Settings > Learning) and ignores this one.
     learning: bool = False

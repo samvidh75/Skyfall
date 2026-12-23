@@ -2,7 +2,7 @@ import SkyfallClient
 import SkyfallCore
 import SwiftUI
 
-/// The one plain screen shown once before any frame is sent: what Skyfall
+/// The one plain screen shown once before any frame is sent: what Bossmouse
 /// sends, and to whom, with a way to switch to Private mode.
 struct ShareConsent: View {
     @ObservedObject var state: AppState
@@ -61,7 +61,7 @@ struct DisclosureView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 DropMark(size: 28)
-                Text("Before Skyfall starts").font(T.title).foregroundStyle(P.ink)
+                Text("Before Bossmouse starts").font(T.title).foregroundStyle(P.ink)
             }
             .padding(.bottom, 14)
             ShareConsent(state: state, accepted: done)

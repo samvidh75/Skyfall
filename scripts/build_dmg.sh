@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build dist/Skyfall.dmg: Skyfall.app with its brain inside, for a Mac with
+# Build dist/Bossmouse.dmg: Bossmouse.app with its brain inside, for a Mac with
 # no Command Line Tools, no Python and no clone (macOS 14+, Apple silicon).
 #
 #   scripts/build_dmg.sh             build, sign, and notarize when credentials are set
@@ -16,13 +16,13 @@
 #
 # Without SKYFALL_SIGN_ID the app and DMG are ad-hoc signed and notarization is
 # skipped (said clearly at the end). With SKYFALL_SIGN_ID and only part of the
-# notary key set, the build stops. Output: dist/Skyfall.dmg, dist/SHA256SUMS.
+# notary key set, the build stops. Output: dist/Bossmouse.dmg, dist/SHA256SUMS.
 # Intermediate files: build/dmg/ (SKYFALL_DMG_WORK to move it).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${SKYFALL_DMG_WORK:-$ROOT/build/dmg}"
 DIST="${SKYFALL_DMG_DIST:-$ROOT/dist}"
-DMG="$DIST/Skyfall.dmg"
+DMG="$DIST/Bossmouse.dmg"
 CHECK=0
 for arg in "$@"; do
   case "$arg" in
@@ -60,18 +60,18 @@ step "Release plan: $MODE ($WHY)"
 [ "$MODE" != error ] || fail "$WHY"
 
 # ---------------------------------------------------------------- app
-step "Skyfall.app (release build)"
+step "Bossmouse.app (release build)"
 # Never a local identity in a DMG for other Macs: ad hoc, or SKYFALL_SIGN_ID.
 SKYFALL_CONFIG=release SKYFALL_SIGNING=adhoc SKYFALL_LOCAL_SIGN=0 "$ROOT/app/scripts/bundle.sh"
 mkdir -p "$WORK" "$DIST"
 STAGE="$WORK/stage"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-ditto "$ROOT/app/build/Skyfall.app" "$STAGE/Skyfall.app"
-APP="$STAGE/Skyfall.app"
+ditto "$ROOT/app/build/Bossmouse.app" "$STAGE/Bossmouse.app"
+APP="$STAGE/Bossmouse.app"
 # Debug symbols carry this machine's build paths (object files, home folder):
 # strip them before signing. check_dmg.sh greps the result for the build root.
-strip -S "$APP/Contents/MacOS/Skyfall"
+strip -S "$APP/Contents/MacOS/Bossmouse"
 
 # ---------------------------------------------------------------- brain
 step "Bundled brain (pinned runtime and dependencies)"
@@ -96,7 +96,7 @@ notarize() (  # file
 
 if [ "$MODE" = notarize ]; then
   step "Notarize and staple the app"
-  ZIP="$WORK/Skyfall-notarize.zip"
+  ZIP="$WORK/Bossmouse-notarize.zip"
   rm -f "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
   notarize "$ZIP"
@@ -105,13 +105,13 @@ if [ "$MODE" = notarize ]; then
 fi
 
 # ---------------------------------------------------------------- dmg
-step "Skyfall.dmg"
+step "Bossmouse.dmg"
 ROOTDIR="$WORK/dmgroot"
 rm -rf "$ROOTDIR" "$DMG"
 mkdir -p "$ROOTDIR"
-ditto "$APP" "$ROOTDIR/Skyfall.app"
+ditto "$APP" "$ROOTDIR/Bossmouse.app"
 ln -s /Applications "$ROOTDIR/Applications"
-hdiutil create -quiet -volname Skyfall -srcfolder "$ROOTDIR" -fs APFS -format ULMO -ov "$DMG"
+hdiutil create -quiet -volname Bossmouse -srcfolder "$ROOTDIR" -fs APFS -format ULMO -ov "$DMG"
 rm -rf "$ROOTDIR"
 if [ -n "$IDENTITY" ]; then
   codesign --force --timestamp --sign "$IDENTITY" "$DMG"
@@ -124,7 +124,7 @@ if [ "$MODE" = notarize ]; then
   spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 fi
 hdiutil verify -quiet "$DMG"
-( cd "$DIST" && shasum -a 256 Skyfall.dmg > SHA256SUMS )
+( cd "$DIST" && shasum -a 256 Bossmouse.dmg > SHA256SUMS )
 
 # ---------------------------------------------------------------- done
 END=$(date +%s)

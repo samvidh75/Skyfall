@@ -169,7 +169,7 @@ async def listing(client, name):
 
 
 async def finance_quote_url(name):
-    async with httpx.AsyncClient(timeout=2, trust_env=False, headers={"User-Agent": "Skyfall/1.0 (macOS)"}) as client:
+    async with httpx.AsyncClient(timeout=2, trust_env=False, headers={"User-Agent": "Bossmouse/1.0 (macOS)"}) as client:
         try:
             rows = (await data(client, "https://query1.finance.yahoo.com/v1/finance/search",
                                q=name, quotesCount=8, newsCount=0))["quotes"]
@@ -366,7 +366,7 @@ async def lookup(q,provider=None):
     if not public(q):
         return None
     kind,name=target(q)
-    async with httpx.AsyncClient(timeout=3.5,trust_env=False,follow_redirects=False,headers={"User-Agent":"Skyfall/1.0 (macOS)"}) as client:
+    async with httpx.AsyncClient(timeout=3.5,trust_env=False,follow_redirects=False,headers={"User-Agent":"Bossmouse/1.0 (macOS)"}) as client:
         if kind == "listing":
             return await listing(client, name)
         if kind!="search":

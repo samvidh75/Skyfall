@@ -105,7 +105,7 @@ def _drop_thinking_for_retry(payload: dict, exc: ProviderError) -> bool:
     return payload["generationConfig"].pop("thinkingConfig", None) is not None
 
 
-# The small models Skyfall may use in place of a rate-limited one.
+# The small models Bossmouse may use in place of a rate-limited one.
 LITE = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
 SHORT_WAIT_S = 20.0
 

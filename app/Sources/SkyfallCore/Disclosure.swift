@@ -1,6 +1,6 @@
 import Foundation
 
-/// What Skyfall tells people about the data it sends, and to whom. Pure, so
+/// What Bossmouse tells people about the data it sends, and to whom. Pure, so
 /// the wording is tested and the same in onboarding, the popover and the
 /// menu bar.
 public enum Disclosure {
@@ -89,7 +89,7 @@ public enum Disclosure {
         return company
     }
 
-    /// Who receives data while Skyfall runs: the planner's company (with the
+    /// Who receives data while Bossmouse runs: the planner's company (with the
     /// model's company when a router forwards it), the Live model's (pass it
     /// only while Live is on), and OpenAI when its key is saved
     /// (push-to-talk speech-to-text and the safety check).
@@ -225,12 +225,12 @@ public enum Disclosure {
     /// With memory on (the default) it also says what memory sends.
     public static func firstRun(recipients: [String], voiceLocal: Bool = false, memoryOn: Bool = false) -> String {
         guard !recipients.isEmpty else {
-            let base = "Skyfall reads your screen, your voice and the text of the app you are using on this Mac only, while it is running."
+            let base = "Bossmouse reads your screen, your voice and the text of the app you are using on this Mac only, while it is running."
             return memoryOn ? base + " " + memoryLocal : base
         }
         let base = voiceLocal
-            ? "Skyfall sends your screen and the text of the app you are using to \(list(recipients)), while it is running. Your voice stays on this Mac."
-            : "Skyfall sends your screen, your voice and the text of the app you are using to \(list(recipients)), while it is running."
+            ? "Bossmouse sends your screen and the text of the app you are using to \(list(recipients)), while it is running. Your voice stays on this Mac."
+            : "Bossmouse sends your screen, your voice and the text of the app you are using to \(list(recipients)), while it is running."
         return memoryOn ? base + " " + memorySent : base
     }
 
@@ -254,7 +254,7 @@ public enum Disclosure {
         guard let recipient else {
             return "Notes for one app stay on this Mac: the model you picked runs here."
         }
-        return "Notes for one app go to \(recipient) with requests while that app is the one Skyfall works in or the one in front."
+        return "Notes for one app go to \(recipient) with requests while that app is the one Bossmouse works in or the one in front."
     }
 
     /// Memory (Settings > Privacy), when the model is remote.
@@ -322,7 +322,7 @@ public enum Disclosure {
     /// The line under it, next to the Private mode link.
     public static let privateModeHint = "Private mode sends only the windows of one app you pick."
 
-    /// The menu-bar line. While Skyfall works on something (a task, push to
+    /// The menu-bar line. While Bossmouse works on something (a task, push to
     /// talk, Live): "Screen → OpenAI", "Safari → OpenAI, Google". While idle
     /// frames stay with the brain on this Mac until you ask: "Shared with
     /// OpenAI when you ask".

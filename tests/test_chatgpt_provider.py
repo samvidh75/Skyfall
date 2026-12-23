@@ -47,7 +47,7 @@ def _ignore_real_codex_install(monkeypatch):
 
 @pytest.fixture
 def codex(tmp_path, monkeypatch):
-    """A `codex` executable that is the stub, plus its JSONL log. Skyfall gives
+    """A `codex` executable that is the stub, plus its JSONL log. Bossmouse gives
     Codex a trimmed environment, so the stub's settings travel in a file the
     wrapper loads, not in environment variables."""
     if sys.platform == "win32":
@@ -663,7 +663,7 @@ PLAN_MODEL_ERROR = json.dumps(
     "model, hint",
     [
         ("", "Codex used the model in its own settings"),
-        ("gpt-6.1-terra", 'Skyfall asked Codex for "gpt-6.1-terra". Set the model to "default"'),
+        ("gpt-6.1-terra", 'Bossmouse asked Codex for "gpt-6.1-terra". Set the model to "default"'),
     ],
 )
 def test_a_model_the_plan_does_not_offer_reads_plainly_and_says_what_to_do(model, hint):
@@ -781,7 +781,7 @@ def test_a_hung_turn_times_out_and_is_interrupted(codex, monkeypatch):
 
 def test_codex_login_works_without_restarting_the_brain(codex):
     """Public #1533: a brain started while Codex was signed out kept that
-    app-server, so `codex login` was ignored until Skyfall restarted."""
+    app-server, so `codex login` was ignored until Bossmouse restarted."""
     codex.mode("signed-out")
     p = provider_for(codex)
 
@@ -826,7 +826,7 @@ async def send(ws, kind, **data):
 
 
 def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
-    """The done check: speech-free text task -> Skyfall brain -> chatgpt: provider ->
+    """The done check: speech-free text task -> Bossmouse brain -> chatgpt: provider ->
     stub Codex app-server -> skyfall_commands tool -> safety gate -> dry-run
     command for the FixtureApp client, acknowledged, task done."""
     cfg = Config(provider="chatgpt:", decider="local", codex_bin=codex.exe, data_dir=str(codex.home / "data"))

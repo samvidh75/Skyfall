@@ -2,9 +2,9 @@
 
 `chatgpt:` runs the Codex CLI the user already installed and signed in with
 (`codex login`), in app-server mode over stdio (JSON-RPC, one JSON object per
-line). People with a ChatGPT plan can then run Skyfall without an API key.
+line). People with a ChatGPT plan can then run Bossmouse without an API key.
 
-What Skyfall does and does not do here:
+What Bossmouse does and does not do here:
 
 - It finds `codex` in the usual install folders, then absolute PATH folders
   (never empty, relative or current-folder entries), or takes an absolute
@@ -22,7 +22,7 @@ What Skyfall does and does not do here:
   app-server must then report no MCP server on, or the provider stops), the sandbox is read-only, approvals are never
   granted, threads are ephemeral (not saved) and the working directory is an
   empty folder. The model gets exactly one tool, `skyfall_commands`, which
-  hands Skyfall command lines back.
+  hands Bossmouse command lines back.
 - Lines from that tool are yielded as plain text, so they go through the same
   LineParser, safety gate and mode (dry-run, background, drive) as every other
   provider. If Codex starts any other tool, the turn is interrupted and the
@@ -54,9 +54,9 @@ MAX_LINES_PER_CALL = 24
 MAX_LINE_CHARS = 2000
 
 TOOL_DESCRIPTION = (
-    "Hand Skyfall the next command lines to run on the user's Mac. Each string is one command in the "
-    'Skyfall grammar from your instructions (for example: press cmd+t, click 412 230, type "hello", '
-    'done "summary"). Skyfall checks every line with its safety gate before anything happens.'
+    "Hand Bossmouse the next command lines to run on the user's Mac. Each string is one command in the "
+    'Bossmouse grammar from your instructions (for example: press cmd+t, click 412 230, type "hello", '
+    'done "summary"). Bossmouse checks every line with its safety gate before anything happens.'
 )
 TOOL_SPEC: dict[str, Any] = {
     "type": "function",
@@ -79,12 +79,12 @@ TOOL_SPEC: dict[str, Any] = {
 }
 
 TOOL_PREAMBLE = (
-    "You are running inside Skyfall through the Codex CLI. You have exactly one tool, "
+    "You are running inside Bossmouse through the Codex CLI. You have exactly one tool, "
     f"{TOOL_NAME}. Deliver this turn's command lines by calling {TOOL_NAME} once with all of them, "
     "then end your turn. Do not write the commands as chat text and do not use any other tool.\n\n"
 )
 
-# Codex features turned off for the Skyfall process, when this Codex version
+# Codex features turned off for the Bossmouse process, when this Codex version
 # has them (an unknown `--disable` name makes Codex refuse to start).
 DISABLE_FEATURES = (
     "shell_tool",
@@ -112,7 +112,7 @@ DISABLE_FEATURES = (
 )
 # Fail closed: refuse to run a Codex that cannot turn these off.
 REQUIRED_DISABLED = ("shell_tool",)
-# Thread items a Skyfall turn may contain. Anything else means Codex used a
+# Thread items a Bossmouse turn may contain. Anything else means Codex used a
 # tool it should not have: the turn is interrupted and the step fails.
 ALLOWED_ITEMS = {"userMessage", "agentMessage", "reasoning", "plan", "dynamicToolCall", "contextCompaction"}
 _BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -121,7 +121,7 @@ _V2_APPROVALS = {"item/commandExecution/requestApproval", "item/fileChange/reque
 
 SIGN_IN_HINT = "Run `codex login` in Terminal and choose Sign in with ChatGPT."
 INSTALL_HINT = (
-    "Skyfall could not find a trusted Codex CLI. Install it yourself (see developers.openai.com/codex), "
+    "Bossmouse could not find a trusted Codex CLI. Install it yourself (see developers.openai.com/codex), "
     "run `codex login`, or set codex_bin / SKYFALL_CODEX_BIN to its absolute path."
 )
 MODEL_NOT_ON_PLAN = re.compile(r"model_not_found|model is not supported|model[^.]{0,80}does not exist", re.I)
@@ -131,7 +131,7 @@ def codex_error(prefix: str, err: Any, model: str | None) -> str:
     """Codex's error in plain words. Codex often passes the API's JSON body
     on as its message; the readable part is the inner message, which a
     200-character cut of the raw JSON can lose. A model the ChatGPT plan does
-    not offer gets a next step: `model` is the name Skyfall asked for, "" when
+    not offer gets a next step: `model` is the name Bossmouse asked for, "" when
     it asked for none (Codex then uses the model from its own settings), and
     None when the caller does not know."""
     raw = str((err.get("message") if isinstance(err, dict) else None) or "unknown")
@@ -150,10 +150,10 @@ def codex_error(prefix: str, err: Any, model: str | None) -> str:
     out = f"{prefix}: {text[:300]}"
     if code == "model_not_found" or MODEL_NOT_ON_PLAN.search(raw):
         if model:
-            out += f' Skyfall asked Codex for "{model[:80]}". Set the model to "default" so Codex picks one your ChatGPT plan includes.'
+            out += f' Bossmouse asked Codex for "{model[:80]}". Set the model to "default" so Codex picks one your ChatGPT plan includes.'
         elif model == "":
             out += (
-                ' Skyfall asked for no model, so Codex used the model in its own settings (the "model" line in'
+                ' Bossmouse asked for no model, so Codex used the model in its own settings (the "model" line in'
                 " ~/.codex/config.toml). Remove that line or set a model your ChatGPT plan includes."
             )
         else:
@@ -188,7 +188,7 @@ def ownership_issue() -> str | None:
     """Windows needs a native ownership check before we can trust a CLI."""
     if not hasattr(os, "getuid"):
         return (
-            "Skyfall could not find a trusted Codex CLI because file ownership checks "
+            "Bossmouse could not find a trusted Codex CLI because file ownership checks "
             "are unavailable on this platform. Choose another provider."
         )
     return None
@@ -351,7 +351,7 @@ def available_features(codex: str, run: Callable[..., Any] = _run) -> set[str]:
     return {line.split()[0] for line in r.stdout.splitlines() if line.strip()}
 
 
-MCP_LIST_FAILED = "could not list Codex MCP servers, so Skyfall cannot turn them off"
+MCP_LIST_FAILED = "could not list Codex MCP servers, so Bossmouse cannot turn them off"
 
 
 def mcp_server_names(codex: str, run: Callable[..., Any] = _run, flags: Sequence[str] = ()) -> list[str] | None:
@@ -383,7 +383,7 @@ def launch_argv(codex: str, run: Callable[..., Any] = _run) -> list[str]:
     missing = [f for f in REQUIRED_DISABLED if f not in features]
     if missing:
         raise ProviderError(
-            f"this Codex CLI cannot turn off {', '.join(missing)}, so Skyfall will not run it. "
+            f"this Codex CLI cannot turn off {', '.join(missing)}, so Bossmouse will not run it. "
             "Update Codex (`codex --version`) and try again."
         )
     flags = [x for f in DISABLE_FEATURES if f in features for x in ("--disable", f)]
@@ -394,7 +394,7 @@ def launch_argv(codex: str, run: Callable[..., Any] = _run) -> list[str]:
     for name in names:  # every server, also those already off: the override is what we can prove
         if not _BARE_KEY.match(name):
             raise ProviderError(
-                f"cannot turn off the Codex MCP server {name!r} for Skyfall; rename or disable "
+                f"cannot turn off the Codex MCP server {name!r} for Bossmouse; rename or disable "
                 "it in ~/.codex/config.toml"
             )
         argv += ["-c", f"mcp_servers.{name}.enabled=false"]
@@ -412,7 +412,7 @@ def disabled_mcp_servers(argv: Sequence[str]) -> set[str]:
 
 async def verify_no_mcp(client: "CodexClient", disabled: set[str]) -> None:
     """Ask the running app-server which MCP servers it has. Every one must be a
-    server Skyfall turned off, with no tools. Anything else, or no answer,
+    server Bossmouse turned off, with no tools. Anything else, or no answer,
     stops the provider before any thread starts (fail closed)."""
     cursor = None
     for _ in range(50):
@@ -423,7 +423,7 @@ async def verify_no_mcp(client: "CodexClient", disabled: set[str]) -> None:
             page = await client.request("mcpServerStatus/list", params, timeout=30)
         except ProviderError as exc:
             raise ProviderError(
-                f"could not confirm that Codex MCP servers are off ({exc}), so Skyfall will not use this Codex"
+                f"could not confirm that Codex MCP servers are off ({exc}), so Bossmouse will not use this Codex"
             ) from exc
         data = page.get("data") if isinstance(page, dict) else None
         if not isinstance(data, list):
@@ -432,7 +432,7 @@ async def verify_no_mcp(client: "CodexClient", disabled: set[str]) -> None:
             name = server.get("name") if isinstance(server, dict) else None
             if name not in disabled or server.get("tools"):
                 raise ProviderError(
-                    f"the Codex MCP server {name!r} is still on, so Skyfall will not use this Codex. "
+                    f"the Codex MCP server {name!r} is still on, so Bossmouse will not use this Codex. "
                     "Disable it in ~/.codex/config.toml"
                 )
         cursor = page.get("nextCursor")
@@ -571,7 +571,7 @@ class CodexClient:
         await self.request(
             "initialize",
             {
-                "clientInfo": {"name": "skyfall", "title": "Skyfall", "version": __version__},
+                "clientInfo": {"name": "bossmouse", "title": "Bossmouse", "version": __version__},
                 "capabilities": {"experimentalApi": True},  # needed for dynamicTools
             },
             timeout=30,
@@ -609,7 +609,7 @@ class CodexClient:
                 q.put_nowait(None)
 
     async def _refuse(self, msg: dict) -> None:
-        await self.reply(msg, error={"code": -32601, "message": "not supported by Skyfall"})
+        await self.reply(msg, error={"code": -32601, "message": "not supported by Bossmouse"})
 
     async def request(self, method: str, params: dict, timeout: float = 60) -> Any:
         if self.closed:
@@ -796,7 +796,7 @@ class ChatGPTProvider:
             "ephemeral": True,
             "dynamicTools": [TOOL_SPEC],
             "config": {"web_search": "disabled"},
-            "serviceName": "skyfall",
+            "serviceName": "bossmouse",
         }
         if self.workdir:
             p["cwd"] = self.workdir
@@ -872,7 +872,7 @@ class ChatGPTProvider:
                                 "contentItems": [
                                     {
                                         "type": "inputText",
-                                        "text": f"Skyfall received {len(lines)} line(s). Each one goes through its safety "
+                                        "text": f"Bossmouse received {len(lines)} line(s). Each one goes through its safety "
                                         "gate; you will see the result in the next screenshot. End your turn now.",
                                     }
                                 ],
@@ -886,14 +886,14 @@ class ChatGPTProvider:
                         continue
                     await self._deny(client, msg)
                     raise ProviderError(
-                        f"Codex asked for {method or 'a tool'}, which Skyfall does not allow; the step was stopped"
+                        f"Codex asked for {method or 'a tool'}, which Bossmouse does not allow; the step was stopped"
                     )
                 if method == "item/started":
                     kind = (params.get("item") or {}).get("type")
                     tool = (params.get("item") or {}).get("tool")
                     if kind not in ALLOWED_ITEMS or (kind == "dynamicToolCall" and tool != TOOL_NAME):
                         raise ProviderError(
-                            f"Codex started a {kind} step, which Skyfall does not allow; the step was stopped"
+                            f"Codex started a {kind} step, which Bossmouse does not allow; the step was stopped"
                         )
                 elif method == "item/agentMessage/delta":
                     text.append(str(params.get("delta") or ""))
@@ -949,7 +949,7 @@ class ChatGPTProvider:
         elif method in _V1_APPROVALS:
             await client.reply(msg, {"decision": "abort"})
         else:
-            await client.reply(msg, error={"code": -32601, "message": "not supported by Skyfall"})
+            await client.reply(msg, error={"code": -32601, "message": "not supported by Bossmouse"})
 
 
 def create(model: str, config: Any) -> ChatGPTProvider:

@@ -22,8 +22,8 @@ if SCRIPT is None:
     pytest.skip("install.sh not present", allow_module_level=True)
 
 IS_MAC = sys.platform == "darwin" and shutil.which("hdiutil") is not None
-DMG = "Skyfall-macOS.dmg"
-APPIMAGE = "Skyfall-linux-x86_64.AppImage"
+DMG = "Bossmouse-macOS.dmg"
+APPIMAGE = "Bossmouse-linux-x86_64.AppImage"
 
 
 def sha256(path: Path) -> str:
@@ -63,18 +63,18 @@ def mounted(tmp_path: Path) -> bool:
 
 @pytest.fixture
 def mac_release(tmp_path):
-    """A release folder with a real DMG holding a tiny Skyfall.app."""
+    """A release folder with a real DMG holding a tiny Bossmouse.app."""
     if not IS_MAC:
         pytest.skip("needs macOS hdiutil")
     src = tmp_path / "dmgroot"
-    app = src / "Skyfall.app" / "Contents"
+    app = src / "Bossmouse.app" / "Contents"
     (app / "MacOS").mkdir(parents=True)
     (app / "Info.plist").write_bytes(
         plistlib.dumps(
-            {"CFBundleIdentifier": "test.skyfall.fake", "CFBundleExecutable": "Skyfall", "CFBundleVersion": "9.9"}
+            {"CFBundleIdentifier": "test.skyfall.fake", "CFBundleExecutable": "Bossmouse", "CFBundleVersion": "9.9"}
         )
     )
-    exe = app / "MacOS" / "Skyfall"
+    exe = app / "MacOS" / "Bossmouse"
     exe.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     exe.chmod(0o755)
     release = tmp_path / "release"
@@ -87,7 +87,7 @@ def mac_release(tmp_path):
             "-srcfolder",
             str(src),
             "-volname",
-            "Skyfall",
+            "Bossmouse",
             "-format",
             "UDZO",
             "-ov",
@@ -146,22 +146,22 @@ def test_good_hash_installs_the_app(tmp_path, mac_release):
     dest = tmp_path / "Apps"
     r = run(tmp_path, mac_release, dest)
     assert r.returncode == 0, r.stdout + r.stderr
-    plist = dest / "Skyfall.app" / "Contents" / "Info.plist"
+    plist = dest / "Bossmouse.app" / "Contents" / "Info.plist"
     assert plistlib.loads(plist.read_bytes())["CFBundleVersion"] == "9.9"
-    assert os.access(dest / "Skyfall.app" / "Contents" / "MacOS" / "Skyfall", os.X_OK)
+    assert os.access(dest / "Bossmouse.app" / "Contents" / "MacOS" / "Bossmouse", os.X_OK)
     assert "Checksum OK" in r.stdout
-    assert not (dest / ".Skyfall.app.installing").exists()
+    assert not (dest / ".Bossmouse.app.installing").exists()
     assert not mounted(tmp_path) and not leftovers(tmp_path)
 
 
 def test_good_hash_replaces_an_older_install(tmp_path, mac_release):
     write_sums(mac_release, {DMG: sha256(mac_release / DMG).upper()})  # case of the hex does not matter
     dest = tmp_path / "Apps"
-    (dest / "Skyfall.app" / "old").mkdir(parents=True)
+    (dest / "Bossmouse.app" / "old").mkdir(parents=True)
     r = run(tmp_path, mac_release, dest)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert not (dest / "Skyfall.app" / "old").exists()
-    assert (dest / "Skyfall.app" / "Contents" / "Info.plist").exists()
+    assert not (dest / "Bossmouse.app" / "old").exists()
+    assert (dest / "Bossmouse.app" / "Contents" / "Info.plist").exists()
 
 
 @pytest.mark.parametrize("sums", ["bad", "missing", "malformed"])
@@ -170,7 +170,7 @@ def test_bad_or_missing_hash_installs_nothing(tmp_path, mac_release, sums):
     if sums == "bad":
         write_sums(mac_release, {DMG: good[:-1] + ("0" if good[-1] != "0" else "1")})
     elif sums == "missing":
-        write_sums(mac_release, {"Skyfall-other.dmg": good})
+        write_sums(mac_release, {"Bossmouse-other.dmg": good})
     else:
         write_sums(mac_release, {DMG: good[:40]})
     dest = tmp_path / "Apps"
@@ -184,11 +184,11 @@ def test_bad_or_missing_hash_installs_nothing(tmp_path, mac_release, sums):
 def test_bad_hash_keeps_the_existing_install(tmp_path, mac_release):
     write_sums(mac_release, {DMG: "0" * 64})
     dest = tmp_path / "Apps"
-    keep = dest / "Skyfall.app" / "keep"
+    keep = dest / "Bossmouse.app" / "keep"
     keep.mkdir(parents=True)
     r = run(tmp_path, mac_release, dest)
     assert r.returncode != 0 and "checksum mismatch" in r.stderr
-    assert keep.exists() and sorted(p.name for p in dest.iterdir()) == ["Skyfall.app"]
+    assert keep.exists() and sorted(p.name for p in dest.iterdir()) == ["Bossmouse.app"]
 
 
 def test_missing_release_fails(tmp_path):
@@ -227,7 +227,7 @@ def test_linux_other_arch_is_refused(tmp_path, linux_release):
 def test_windows_prints_the_msi_link(tmp_path, linux_release):
     r = run(tmp_path, linux_release, tmp_path / "x", SKYFALL_OS="MINGW64_NT-10.0")
     assert r.returncode == 0
-    assert linux_release.as_uri() + "/Skyfall-windows-x64.msi" in r.stdout
+    assert linux_release.as_uri() + "/Bossmouse-windows-x64.msi" in r.stdout
     assert not (tmp_path / "x").exists()
 
 

@@ -132,12 +132,12 @@ struct SpeechRecognitionSection: View {
         Section(header: FormHeader("Models on this Mac")) {
             if models.available {
                 if models.needsRuntime {
-                    Text("On-device speech is not part of this brain. Skyfall.dmg includes it; for a source install with Python 3.12 or 3.13, run in the Skyfall folder: make app")
+                    Text("On-device speech is not part of this brain. Bossmouse.dmg includes it; for a source install with Python 3.12 or 3.13, run in the Bossmouse folder: make app")
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
                 ForEach(LocalSpeechModel.all) { row($0) }
             } else {
-                Text("On-device speech needs Python 3.12 or 3.13. Install Python 3.13, delete the .venv folder in the Skyfall folder, then run: make app")
+                Text("On-device speech needs Python 3.12 or 3.13. Install Python 3.13, delete the .venv folder in the Bossmouse folder, then run: make app")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
         }

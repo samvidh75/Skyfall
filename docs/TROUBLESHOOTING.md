@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with one disposable document, one normal Chrome window and one Skyfall process. Disable Live before changing inputs or restarting.
+Start with one disposable document, one normal Chrome window and one Bossmouse process. Disable Live before changing inputs or restarting.
 
 | Symptom | Check | Recovery |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Start with one disposable document, one normal Chrome window and one Skyfall pro
 | The wrong Chrome tab stays visible | Check for duplicate tab titles, another Chrome profile or a modal dialog. | Say the full tab title. Verify the active address before editing or closing anything. |
 | Editor cannot set dimensions | Check sign-in, selected site, pixel units and visibility of both fields. | Open Custom size or New from the editor home page. Clear any blocking modal yourself. Inspect the fields before retrying. |
 | A queue stops | Look for an unanswered question, missing target or unverified native action. | Check completed work and submit only the remaining items. |
-| A model reports a quota error | Use “Check Gemini status” and inspect the provider dashboard. | Skyfall waits out short limits by itself. A used-up daily quota resets at midnight Pacific time. Slow responses alone cannot establish quota exhaustion. |
+| A model reports a quota error | Use “Check Gemini status” and inspect the provider dashboard. | Bossmouse waits out short limits by itself. A used-up daily quota resets at midnight Pacific time. Slow responses alone cannot establish quota exhaustion. |
 | A quote or headline looks stale | Compare ticker, exchange, session, source date and timestamp. | Request a specific listing. Check the provider directly before relying on the result. |
 | A build fails | Check the Swift and Python versions, disk space, dependency downloads and signing identity. | Record the first error. Do not regenerate a signing identity or disable signature checks as a first response. |
 

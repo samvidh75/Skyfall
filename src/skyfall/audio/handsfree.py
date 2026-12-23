@@ -20,13 +20,13 @@ SITE = re.compile(r"^(?:please )?open you\s*tube[,.!]?\s*(?:and |then |$)", re.I
 PLAY = re.compile(r"^(?:please )?open you\s*tube[,.!]?\s+(?:and )?(?:then )?play\s+(.+)", re.I)
 
 
-COMMAND = re.compile(r"^(?:please |skyfall[, ]+)?(?:in (?:adobe photoshop|photoshop|canva|gmail|outlook|keynote|excel|powerpoint|google sheets)|brainstorm|outline|evaluate|rank|prioritize|recommend|reconcile|summarise|rewrite|estimate|propose|organize|organise|plan|code|generate|build|implement|debug|fix|review|refactor|optimize|optimise|program|convert|translate|autofill|enter|draft|compose|write|prepare|create|design|edit|resize|remove the background|post|publish|schedule|make|export|format|reply|use|start|set|remind|open|play|search|google|run a google search|do a google search|next tab|previous tab|last tab|focus|bring up|find|show|launch|switch|calculate|stop|actually|instead|cancel|scroll|check|audit|analyze|analyse|what|how|define|differentiate|teach me|elaborate|simplify|give me an example|tell me more|read|summarize|tell|look|list|close|dismiss|shut|quit|exit|pause|describe|where|when|why|which|who|is there|do you see|can you see|see|explain|compare|watch|go to|navigate|switch|type|press|click|select|copy|paste|resume|inspect|validate|zoom|crop|rotate|align|duplicate|group|ungroup|undo|redo|drag|move|draw|insert|highlight|sort|filter|format|arrange|center|fit|rename|change|adjust|increase|decrease|hide|reveal|bring|switch|expand|collapse|describe|outline|break down|walk me through|read back|rephrase|continue|clarify|go back|go forward|refresh|reload|pin|unpin|mute|unmute)\b", re.I)
+COMMAND = re.compile(r"^(?:please |(?:skyfall|boss ?mouse)[, ]+)?(?:in (?:adobe photoshop|photoshop|canva|gmail|outlook|keynote|excel|powerpoint|google sheets)|brainstorm|outline|evaluate|rank|prioritize|recommend|reconcile|summarise|rewrite|estimate|propose|organize|organise|plan|code|generate|build|implement|debug|fix|review|refactor|optimize|optimise|program|convert|translate|autofill|enter|draft|compose|write|prepare|create|design|edit|resize|remove the background|post|publish|schedule|make|export|format|reply|use|start|set|remind|open|play|search|google|run a google search|do a google search|next tab|previous tab|last tab|focus|bring up|find|show|launch|switch|calculate|stop|actually|instead|cancel|scroll|check|audit|analyze|analyse|what|how|define|differentiate|teach me|elaborate|simplify|give me an example|tell me more|read|summarize|tell|look|list|close|dismiss|shut|quit|exit|pause|describe|where|when|why|which|who|is there|do you see|can you see|see|explain|compare|watch|go to|navigate|switch|type|press|click|select|copy|paste|resume|inspect|validate|zoom|crop|rotate|align|duplicate|group|ungroup|undo|redo|drag|move|draw|insert|highlight|sort|filter|format|arrange|center|fit|rename|change|adjust|increase|decrease|hide|reveal|bring|switch|expand|collapse|describe|outline|break down|walk me through|read back|rephrase|continue|clarify|go back|go forward|refresh|reload|pin|unpin|mute|unmute)\b", re.I)
 
 
-# Speech meant for Skyfall that starts with no command word. The reasoning
+# Speech meant for Bossmouse that starts with no command word. The reasoning
 # step works out what to do with it (reason.py).
 ADDRESSED = re.compile(
-    r"^(?:(?:hey[, ]+)?skyfall\b|please\b|(?:can|could|would|will) you\b|i (?:want|need|would like|wish)\b|i['’]d like\b|"
+    r"^(?:(?:hey[, ]+)?(?:skyfall|boss ?mouse)\b|please\b|(?:can|could|would|will) you\b|i (?:want|need|would like|wish)\b|i['’]d like\b|"
     r"(?:let['’]?s|let us|help me|give me|get me|take me|bring me|remind me|put|turn|add|remove|delete|send|call|book|order|buy|"
     r"message|text|email|download|upload|install|save|pick|choose|skip|mark|sign|log|join|start|answer|solve|finish|"
     r"complete|fill|connect|disconnect|share|record|capture|take|empty|clean|maximi[sz]e|minimi[sz]e|pull up|"
@@ -63,7 +63,7 @@ def focus_math(text):
 
 def spoken_request(text):
     # People pause around a wake word. Only strip a request prefix at the start.
-    candidate = re.sub(r"^(?:(?:hey[, ]+skyfall|skyfall|please|can you|could you|would you|uh+|um+|erm+)[, .!?]+)+",
+    candidate = re.sub(r"^(?:(?:(?:hey[, ]+)?(?:skyfall|boss ?mouse)|please|can you|could you|would you|uh+|um+|erm+)[, .!?]+)+",
                        "", text.strip(), flags=re.I)
     direct = re.sub(r"^i (?:want|would like|need) you to +", "", candidate, flags=re.I)
     if COMMAND.match(direct) or public_lookup.readback(direct):
@@ -511,7 +511,7 @@ class HandsFree:
                 text = clean_transcript(text)
                 if not text:
                     continue
-                # An everyday command in any wording is for Skyfall.
+                # An everyday command in any wording is for Bossmouse.
                 wrong = getattr(s, "called_wrong", lambda _: False)(text)
                 everyday = None if manual.learn_request(text) or replacement(text) or _LATE.search(text) or PLAY.match(text) else spoken.understand(text, getattr(s, "wordings", None))
                 text = everyday.text if everyday else heard_tab(spoken_request(text))
@@ -565,16 +565,16 @@ class HandsFree:
                     if NEGATIVE.search(text) or not (ADDRESSED.match(clean_transcript(raw)) or ADDRESSED.match(text)):
                         self.missed = (time.monotonic(), raw)
                         # Overheard speech stays on this computer, but never
-                        # looks like Skyfall broke: say what was heard.
+                        # looks like Bossmouse broke: say what was heard.
                         if len(text.split()) >= 3 and time.monotonic() - self.unsure_t > 30:
                             self.unsure_t = time.monotonic()
-                            self.notice("I heard “" + text[:100] + "”. If that was for me, start with “Skyfall”.")
+                            self.notice("I heard “" + text[:100] + "”. If that was for me, start with “Bossmouse”.")
                         continue
                     if len(text.split()) < 2:
                         self.notice("I missed the action. Try “Draft an email about Thursday” or hold Control + Option + K.")
                         continue
                 await s.emit("live.transcript", role="user", text=text[:240], final=True)
-                text = re.sub(r"^skyfall[, ]+", "", text, flags=re.I)
+                text = re.sub(r"^(?:skyfall|boss ?mouse)[, ]+", "", text, flags=re.I)
                 if replacement(text) or is_stop(text):
                     self.pending.clear()
                 elif (s.turn_busy() or self.pending) and not (

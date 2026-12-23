@@ -93,7 +93,7 @@ def test_behind_panel_typed_fallback():
         s.plan = AsyncMock()
         s.queue_read = Mock()
         try:
-            prompt = "What application is visible behind Skyfall? Answer only; do not click anything."
+            prompt = "What application is visible behind Bossmouse? Answer only; do not click anything."
             await s.receive(json.dumps({"type":"input.text.append","data":{"text":prompt}}))
             s.queue_read.assert_not_called()
             assert s.brain.call_args.kwargs["observe"] is True

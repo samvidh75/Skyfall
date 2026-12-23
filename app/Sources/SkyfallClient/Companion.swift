@@ -115,8 +115,8 @@ public final class LaunchAtLogin {
     public var note: String? {
         if let lastError { return lastError }
         switch service.state {
-        case .needsApproval: return "Approve Skyfall in System Settings > General > Login Items."
-        case .unavailable: return "Available once Skyfall runs as an app from its bundle."
+        case .needsApproval: return "Approve Bossmouse in System Settings > General > Login Items."
+        case .unavailable: return "Available once Bossmouse runs as an app from its bundle."
         default: return nil
         }
     }

@@ -464,14 +464,14 @@ public enum OverlayGeometry {
 
 // MARK: - Capture: which of our own windows the model sees
 
-/// What the full-display capture filter does with Skyfall's own windows.
+/// What the full-display capture filter does with Bossmouse's own windows.
 public enum OwnWindowFilter: Equatable, Sendable {
-    /// Leave out Skyfall's app, except these windows (the drawing layer).
+    /// Leave out Bossmouse's app, except these windows (the drawing layer).
     case excludeApp(except: [UInt32])
-    /// Show Skyfall's windows, except these.
+    /// Show Bossmouse's windows, except these.
     case excludeWindows([UInt32])
 
-    /// `includeOwn`: the user lets the model see Skyfall (popover, companion).
+    /// `includeOwn`: the user lets the model see Bossmouse (popover, companion).
     /// `drawVisible`: the model sees its own drawings (default on).
     public static func choose(includeOwn: Bool, drawVisible: Bool, drawWindows: [UInt32]) -> OwnWindowFilter {
         switch (includeOwn, drawVisible) {

@@ -323,15 +323,15 @@ class MissingKey(ValueError):
         self.vendor, self.env = vendor, env
         name = VENDOR_NAMES.get(vendor, vendor)
         if os.environ.get("SKYFALL_APP_KEYS") is not None:
-            # Skyfall.app started this brain (cli.APP_KEYS_ENV) and strips
+            # Bossmouse.app started this brain (cli.APP_KEYS_ENV) and strips
             # inherited keys from it: a variable would never reach it.
             super().__init__(f"No key for {name}. Paste it in Settings > Models.")
         elif platform == "windows":
             # The Windows client has no settings screen. The brain keeps the
             # user's environment, and setx keeps the key for every later start.
-            super().__init__(f"No key for {name}. Run setx {env} <your key> in a terminal, then start Skyfall again.")
+            super().__init__(f"No key for {name}. Run setx {env} <your key> in a terminal, then start Bossmouse again.")
         elif platform == "linux":
-            super().__init__(f"No key for {name}. Run export {env}=<your key>, then start Skyfall from that terminal.")
+            super().__init__(f"No key for {name}. Run export {env}=<your key>, then start Bossmouse from that terminal.")
         else:
             super().__init__(f"No key for {name}. Add it in Settings > Models, or export {env}=<your key>.")
 
@@ -466,7 +466,7 @@ RECOVERY_HINTS = {
     "website or online service, open its https address instead. Otherwise do the job in an app that is already open.",
     "off_target_app": "this session is limited to one app, so another app or a folder cannot be opened. Do the "
     "task inside the shared app, or tell the user with say what you need them to share.",
-    "password_field": "that is a password field, and Skyfall never types into one. Ask the user with say to type it "
+    "password_field": "that is a password field, and Bossmouse never types into one. Ask the user with say to type it "
     "themselves, then stop.",
     "element_disabled": "that element is disabled right now. Look at the screenshot for what must happen first.",
     "off_target_element": "that element is not in the app you are working in, or another window covers it. "
@@ -485,7 +485,7 @@ RECOVERY_HINTS = {
 DRIVE_RECOVERABLE = frozenset({"open_not_found", "element_disabled", "password_field"})
 # macOS drops the clicks and keys of an app without Accessibility: no other route helps.
 INPUT_NOT_ALLOWED = (
-    "macOS is not letting Skyfall click or type. In System Settings > Privacy & Security > Accessibility, turn Skyfall on "
+    "macOS is not letting Bossmouse click or type. In System Settings > Privacy & Security > Accessibility, turn Bossmouse on "
     "(if it is already on, turn it off and on again), then ask again"
 )
 MAX_LONG_TYPES = 2  # the same for a text too long for Windows Drive

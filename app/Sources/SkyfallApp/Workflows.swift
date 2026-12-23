@@ -107,7 +107,7 @@ final class ResultBanner: NSObject {
             box.addSubview(button)
         }
         let win = panel ?? NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        win.title = "Skyfall result"
+        win.title = "Bossmouse result"
         win.isOpaque = false
         win.backgroundColor = .clear
         win.level = .statusBar
@@ -328,13 +328,13 @@ extension AppState {
             return
         }
         if type == "writing.preview", data["format"] == "report", summary == nil { return }
-        resultBanner?(summary ?? (type == "writing.preview" ? "Draft ready · Open Skyfall to review" : "Open Skyfall to confirm the time"))
+        resultBanner?(summary ?? (type == "writing.preview" ? "Draft ready · Open Bossmouse to review" : "Open Bossmouse to confirm the time"))
         if type == "writing.preview", let copy = data["text"], !copy.isEmpty, copy.count <= (data["format"] == "code" ? 64000 : 12000) {
             workDrafts.insert(WorkDraft(email: data["format"] == "email", text: copy, code: data["format"] == "code"), at: 0)
             showAnswer(summary ?? (data["format"] == "code" ? "Code ready for review. It hasn’t been run." : "Draft ready for review. Nothing has been sent."))
         } else if type == "schedule.preview", let item = WorkSchedule(data) {
             proposedWork.append(item)
-            showAnswer("Review the time and click Schedule in Skyfall.")
+            showAnswer("Review the time and click Schedule in Bossmouse.")
         }
     }
 
@@ -389,7 +389,7 @@ extension AppState {
                 NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: config) { [weak self] _, error in
                     DispatchQueue.main.async {
                         if error == nil { self?.showAnswer("Opening \(url.host ?? "the site") in the background.") }
-                        else { self?.showProblem("Couldn’t open the scheduled site. Review it in Skyfall.") }
+                        else { self?.showProblem("Couldn’t open the scheduled site. Review it in Bossmouse.") }
                     }
                 }
             } else {
@@ -525,7 +525,7 @@ extension PopoverView {
                     Text(item.summary).foregroundStyle(P.canopy)
                     Text(item.destination.map { "Open \($0.host ?? "site") in the default browser." }
                          ?? "Reminder only. Review the task when due.")
-                    Text("Saved on this Mac. Keep Skyfall running. Missed tasks appear as reminders.")
+                    Text("Saved on this Mac. Keep Bossmouse running. Missed tasks appear as reminders.")
                     HStack {
                         Button("Schedule") { state.acceptWork(item) }.buttonStyle(SecondaryButton())
                         Button("Cancel") { state.proposedWork.removeAll { $0.id == item.id } }.buttonStyle(LinkButton())
@@ -730,7 +730,7 @@ final class CodeWindows: NSObject, NSWindowDelegate {
                           width: size.width, height: size.height)
         let window = NSPanel(contentRect: rect, styleMask: [.titled,.closable,.resizable,.nonactivatingPanel],
                              backing: .buffered, defer: false)
-        window.title = "Skyfall code"
+        window.title = "Bossmouse code"
         window.isReleasedWhenClosed = false
         window.isFloatingPanel = true
         window.hidesOnDeactivate = false
@@ -797,7 +797,7 @@ private struct CodeSheet: View {
                 Text("Not run").foregroundStyle(.secondary)
                 Spacer()
                 Text(notice)
-                Button(kept ? "Kept" : "Keep in Skyfall") {
+                Button(kept ? "Kept" : "Keep in Bossmouse") {
                     var copy = draft
                     copy.pinned = true
                     keep(copy)

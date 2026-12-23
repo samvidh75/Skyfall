@@ -66,7 +66,7 @@ extension OnboardingView {
                 Text("On-device speech needs Python 3.12 or 3.13 in this brain. You can still use the cloud, or set it up later in Settings > Voice.")
                     .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
             } else if speech.needsRuntime {
-                Text("On-device speech is not part of this brain. Skyfall.dmg includes it. You can still use the cloud.")
+                Text("On-device speech is not part of this brain. Bossmouse.dmg includes it. You can still use the cloud.")
                     .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 0) {

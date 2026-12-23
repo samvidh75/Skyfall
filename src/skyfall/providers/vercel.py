@@ -3,10 +3,10 @@
 Spec `vercel:<provider/model>`, e.g. `vercel:google/gemini-3.1-flash-lite`.
 The gateway speaks OpenAI Chat Completions at https://ai-gateway.vercel.sh/v1,
 so frames travel as `image_url` parts. There is no default model yet: the
-spec must name one (`skyfall models --provider vercel --vision --tools` lists the
+spec must name one (`bossmouse models --provider vercel --vision --tools` lists the
 models that take images and call tools).
 
-Skyfall drives models with command lines (the brain grammar). When the brain passes
+Bossmouse drives models with command lines (the brain grammar). When the brain passes
 tools, they are sent as OpenAI function tools, and a streamed tool call comes
 back as one command line (`click 120 340`), so it goes through the same parser
 and safety gate as text.

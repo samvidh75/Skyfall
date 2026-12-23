@@ -5,7 +5,7 @@ set +x
 umask 077
 dir="$HOME/Library/Application Support/Skyfall/LocalSigning"
 kc="$HOME/Library/Keychains/skyfall-local-signing.keychain-db"
-name="Skyfall Local Development"
+name="Skyfall Local Development"  # the certificate already in the keychain
 die() { echo "$*" >&2; exit 1; }
 [[ "$kc" != *'"'* && "$kc" != *$'\n'* ]] || die "Unsupported keychain path."
 [[ ! -L "$dir" && ! -L "$kc" ]] || die "Unexpected symlink."

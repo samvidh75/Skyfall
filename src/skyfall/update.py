@@ -1,10 +1,10 @@
-"""Built-in updates: find, fetch and prove a newer Skyfall release.
+"""Built-in updates: find, fetch and prove a newer Bossmouse release.
 
-Nothing here runs on its own. The app (or `skyfall update ...`) calls it only
+Nothing here runs on its own. The app (or `bossmouse update ...`) calls it only
 after the user asked: "Check for Updates..." or the opt-in daily check.
 
 What a check sends: one GET to the GitHub releases API with two headers,
-`Accept` and `User-Agent: Skyfall-update-check`. No cookies, no auth, no
+`Accept` and `User-Agent: Bossmouse-update-check`. No cookies, no auth, no
 body, no machine or user id. A download adds GETs for the signed manifest,
 its signature and the installer, all from the same public release.
 
@@ -43,7 +43,7 @@ from urllib.parse import urljoin, urlsplit
 # The public repo the releases come from. scripts/export_public.py rewrites
 # it to the repo named by --repo-url.
 FEED_REPO = "disabled/unpublished"
-USER_AGENT = "Skyfall-update-check"
+USER_AGENT = "Bossmouse-update-check"
 TIMEOUT = 10.0  # seconds per connect and per read
 MANIFEST_NAME = "skyfall-update.json"
 SIGNATURE_NAME = MANIFEST_NAME + ".sig"
@@ -294,7 +294,7 @@ def verify_signature(manifest: bytes, signature_b64: bytes, keys: list[bytes]) -
             return
         except InvalidSignature:
             continue
-    raise UpdateError("The update is not signed by Skyfall's update key, so it was refused.")
+    raise UpdateError("The update is not signed by Bossmouse's update key, so it was refused.")
 
 
 # ---------------------------------------------------------------- manifest
@@ -438,7 +438,7 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
         raise UpdateError("GitHub's answer was not readable. Try again later.") from None
     rel = pick_release(releases, current)
     if rel is None:
-        return {"status": "up_to_date", "message": "Skyfall is up to date."}
+        return {"status": "up_to_date", "message": "Bossmouse is up to date."}
     tag = rel["tag_name"]
     manifest_raw = fetch(feed, feed.asset_url(tag, MANIFEST_NAME), MAX_MANIFEST_BYTES, timeout=timeout)
     sig = fetch(feed, feed.asset_url(tag, SIGNATURE_NAME), MAX_SIGNATURE_BYTES, timeout=timeout)
@@ -453,7 +453,7 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
         return {
             "status": "no_build",
             "version": m.version,
-            "message": f"Skyfall {m.version} has no build for this computer ({platform}).",
+            "message": f"Bossmouse {m.version} has no build for this computer ({platform}).",
         }
     return Found(m, asset, feed.download_base + f"/{feed.repo}/releases/tag/{tag}")
 
@@ -531,7 +531,7 @@ def download(
 
 # --------------------------------------------------------------------- CLI
 def cmd_update(args) -> int:
-    """`skyfall update check|download --json`: one JSON object on stdout. Exit 0
+    """`bossmouse update check|download --json`: one JSON object on stdout. Exit 0
     for an answer (any status), 1 for a refusal or failure (status error)."""
     as_json = getattr(args, "json", False)
     current = args.current or _own_version()
@@ -568,8 +568,8 @@ def cmd_update(args) -> int:
 
 def _sentence(out: dict) -> str:
     if out["status"] == "downloaded":
-        return f"Skyfall {out['version']} downloaded and verified: {out['path']}"
-    return f"Skyfall {out['version']} is available (you have {out['current']}). Notes: {out['notes_url']}"
+        return f"Bossmouse {out['version']} downloaded and verified: {out['path']}"
+    return f"Bossmouse {out['version']} is available (you have {out['current']}). Notes: {out['notes_url']}"
 
 
 def _own_version() -> str:

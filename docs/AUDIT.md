@@ -1,4 +1,4 @@
-# Skyfall 1.0 audit
+# Bossmouse 1.0 audit
 
 Scope: the Python planner (`src/skyfall`, about 35,000 lines) by reading and running it, and the parts of the Swift client that talk to it by reading only. Nothing here was run on a Mac.
 
@@ -19,7 +19,7 @@ The base is stronger than its behaviour suggests. The safety gate, credential sc
 | 7 | **Accessibility elements reach the planner only when one app is shared (Private mode).** In the default whole-screen Background mode it clicks by coordinates. This is probably the largest remaining cause of missed clicks. | `ClientSession.refreshElements`, `Session.brain` | Built: during a Background task the planner gets the visible controls of the app in use. **Not yet compiled or run on a Mac.** Settings → Privacy turns it off. |
 | 7b | In Background mode, the check before Space or Return read the front app's focus, even when the keys were going to an app behind it. | `ClientSession.publishState` | Fixed: it reads the app the keys go to. Same Mac caveat. |
 | 8 | No CI in this repository, so nothing compiles the Swift code or runs the tests on a change. | `.github/workflows/mac.yml` | Added: a Mac builds the app, runs its self-test and runs the Swift tests on each pull request. The Python suite is not in it (see 9). |
-| 9 | 27 tests fail and 22 error in a clean Linux container. Most look for files this snapshot leaves out: workflows, Linux and Windows packaging, website pages. 8 expect `skyfall update`, which the command line no longer has. Two depend on the container (running as root, network proxy). | `tests/` | Open |
+| 9 | 27 tests fail and 22 error in a clean Linux container. Most look for files this snapshot leaves out: workflows, Linux and Windows packaging, website pages. 8 expect `bossmouse update`, which the command line no longer has. Two depend on the container (running as root, network proxy). | `tests/` | Open |
 | 10 | Update checks point at `disabled/unpublished`, so the app cannot find a new version. | `update.py` | Open |
 | 11 | The Gemini key is stored unencrypted in the default build. | `LocalGemini.swift` | Open; disclosed in [SECURITY.md](../SECURITY.md) |
 | 12 | `Session.start` is about 530 lines of ordered pattern matching. A new phrase can change what an older one does. | `server/session.py` | Open. Split it into a table of routes before adding many more phrases. |
@@ -34,6 +34,10 @@ The base is stronger than its behaviour suggests. The safety gate, credential sc
 | 20 | In Drive, “upload the video I just created” vanished: the file search used a queue that takes Background requests only. | `server/session.py` | Fixed, with a test. |
 | 21 | Onboarding told VoiceOver users to change the talk shortcut in Settings, which has no such control. A notice about a moved shortcut could never appear. | `OnboardingVoiceStep.swift`, `AppState.swift` | Fixed. Found through a compiler warning on the GitHub Mac. |
 | 22 | 24 places in the planner ignore any error without a log line. Most are clean-up steps. | `except Exception: pass` across `src/skyfall` | Open. Add a log line where a user would notice the failure. |
+| 23 | Eight checks of the Chrome permission could wait for ever, most on the main thread. | `AppClose.swift`, `ChromeMediaTab.swift` | Fixed: one bounded check in `ChromePermission.swift` |
+| 24 | Video title correction used Gemini 2.5 Flash-Lite, which new keys may not reach. A failure was silent. | `Native/Sources/Skyfall/Service.swift` | Fixed: 3.5 Flash-Lite. Not tried with a real key |
+| 25 | The default planner model, Gemini 3.1 Flash-Lite, may shut down from 7 May 2027. In `model_picks.json` it passed 8 of 12 safety checks; the other two models passed all 12. | `BrainLaunch.swift` | Open: measure 3.5 Flash-Lite before switching |
+| 26 | Pillow 13.0.0 has CVE-2026-137940 (ImageMath). No fixed version is on PyPI yet. The planner does not use ImageMath. | `pyproject.toml` | Open: update when a fix is out |
 
 ## Suggested order
 

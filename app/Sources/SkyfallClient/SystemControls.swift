@@ -163,7 +163,7 @@ import SkyfallCore
             }
         }
         guard ended, FileManager.default.fileExists(atPath: file.path) else {
-            return failed("I couldn’t save a screenshot. Check Skyfall’s Screen Recording permission.")
+            return failed("I couldn’t save a screenshot. Check Bossmouse’s Screen Recording permission.")
         }
         lastScreenshot = file
         ScreenshotPreview.show(file)

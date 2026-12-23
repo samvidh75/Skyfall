@@ -33,7 +33,7 @@ import Testing
         #expect(state.workDrafts.count == 1 && mails.count == 1)
         state.mode = .dryRun
         state.receiveWork("calculation.preview", ["text":"not allowed"])
-        #expect(banners == ["15 plus 27 is 42", "Draft ready · Open Skyfall to review"])
+        #expect(banners == ["15 plus 27 is 42", "Draft ready · Open Bossmouse to review"])
     }
 
     @Test func sourceExport() throws {

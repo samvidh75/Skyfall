@@ -175,7 +175,7 @@ final class AppState: ObservableObject {
     var pickingFirstModel = false
     @Published var driveConsent: Bool { didSet { defaults.set(driveConsent, forKey: "driveConsent"); if !driveConsent && mode == .drive { mode = .background } } }
     /// Ask before sending, deleting, paying or entering credentials (default
-    /// on). Off: Skyfall asks only before quitting an app or closing a window
+    /// on). Off: Bossmouse asks only before quitting an app or closing a window
     /// or tab. Sent to the brain in session.create.
     @Published var confirmRisky: Bool { didSet { defaults.set(confirmRisky, forKey: "confirmRisky"); captureChanged(oldValue != confirmRisky) } }
     @Published var countdown: Int {
@@ -226,7 +226,7 @@ final class AppState: ObservableObject {
     /// mode, only `privateApp`'s windows.
     @Published var captureMode: CaptureMode { didSet { defaults.set(captureMode.rawValue, forKey: "captureMode"); captureChanged(oldValue != captureMode) } }
     @Published var privateApp: String { didSet { defaults.set(privateApp, forKey: "privateApp"); captureChanged(oldValue != privateApp && captureMode == .app) } }
-    /// The companies the user accepted in the disclosure (what Skyfall
+    /// The companies the user accepted in the disclosure (what Bossmouse
     /// sends, and to whom). Stored as a set, so turning Live on or switching
     /// the model to a company not in it asks again before any frame or audio
     /// goes there.
@@ -249,7 +249,7 @@ final class AppState: ObservableObject {
     @Published var autoStartBrain: Bool { didSet { defaults.set(autoStartBrain, forKey: "autoStartBrain") } }
     /// Settings > Startup: check GitHub for a signed newer release once a day.
     /// Off by default: until it is on, or the user clicks "Check for Updates...",
-    /// Skyfall makes no update request. It only tells; it never downloads by itself.
+    /// Bossmouse makes no update request. It only tells; it never downloads by itself.
     @Published var updateDaily: Bool { didSet { defaults.set(updateDaily, forKey: "updateDailyCheck") } }
     /// Set by the update controller: one line in the popover when the daily check found a release.
     @Published var updateNote: String?
@@ -306,7 +306,7 @@ final class AppState: ObservableObject {
     /// "Play a test reply" (onboarding and Settings > Voice): one fixed line in
     /// the picked voice. No microphone, no brain. The cloud voice sends only
     /// this line to OpenAI, and only with its key saved; otherwise it plays on this Mac.
-    static let testReplyText = "Hi, I'm Skyfall. Hold the talk keys and tell me what to do."
+    static let testReplyText = "Hi, I'm Bossmouse. Hold the talk keys and tell me what to do."
     var testVoice: SpeechEngine?
 
     func playTestReply(_ text: String = AppState.testReplyText) {
@@ -343,7 +343,7 @@ final class AppState: ObservableObject {
     @Published var openShortcutNote: String?
     /// The open shortcut, only when it works on this Mac.
     var workingOpenShortcut: Shortcut? { openShortcutNote == nil ? companion.open : nil }
-    /// The latest answer Skyfall gave in words (Copy / Insert).
+    /// The latest answer Bossmouse gave in words (Copy / Insert).
     @Published var answer: String?
     @Published var answerNote: String?
     /// The card holds what went wrong (an error, a lost connection), not an
@@ -689,7 +689,7 @@ final class AppState: ObservableObject {
                              active: menuBarActivity.isActive, voiceLocal: voiceStaysLocal)
     }
 
-    /// Apps Private mode can share: running apps with a Dock icon, not Skyfall.
+    /// Apps Private mode can share: running apps with a Dock icon, not Bossmouse.
     static func shareableApps() -> [String] {
         let own = ProcessInfo.processInfo.processIdentifier
         let names = NSWorkspace.shared.runningApplications
@@ -830,7 +830,7 @@ final class AppState: ObservableObject {
         if firstLook, !OnboardingFlow.firstLookAllowed(autoStartBrain: autoStartBrain, brainURL: url.absoluteString,
                                                        sessionOpen: false) {
             status = .off
-            failPending("The first look needs Skyfall to start its own brain on this Mac (Settings > Brain).")
+            failPending("The first look needs Bossmouse to start its own brain on this Mac (Settings > Brain).")
             return
         }
         status = .connecting
@@ -1213,7 +1213,7 @@ final class AppState: ObservableObject {
             if n.full != n.short { self?.showProblem(n.full) }
         }
         s.events.clock = { [weak self] c in self?.clock(c) }
-        s.events.log = { NSLog("Skyfall: %@", $0) }
+        s.events.log = { NSLog("Bossmouse: %@", $0) }
     }
 
     /// `replay`: History's "Replay in Dry-run". The title may have been written
@@ -1231,7 +1231,7 @@ final class AppState: ObservableObject {
         if !replay, forcedMode == nil, mode == .background, captureMode == .screen,
            disclosureAccepted, BehindPanel.matches(t) {
             let name = appBehindPanel()
-            let reply = name ?? "I couldn’t verify which app is behind the Skyfall panel."
+            let reply = name ?? "I couldn’t verify which app is behind the Bossmouse panel."
             draft = ""
             showAnswer(reply)
             resultBanner?(reply)
@@ -1616,7 +1616,7 @@ final class AppState: ObservableObject {
     func startListening() {
         testVoice?.stop()
         systemReply?.stop()
-        session?.stopSpeaking()  // the talk shortcut silences Skyfall at once
+        session?.stopSpeaking()  // the talk shortcut silences Bossmouse at once
         guard !listening, !live else { return }
         guard disclosureAccepted else { needsDisclosure = true; showDisclosure(); return }
         // A denied microphone records silence: say so instead of showing Listening.

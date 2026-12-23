@@ -27,6 +27,6 @@ struct PlannerStrip: View {
             .foregroundColor(P.canopy)
             .frame(width: 36, height: 30)
             .background(.black, in: Capsule())
-            .accessibilityLabel("Skyfall microphone active")
+            .accessibilityLabel("Bossmouse microphone active")
     }
 }

@@ -78,7 +78,7 @@ dependencies = [
 # Live microphone input. Not needed for --voice-file.
 voice = ["sounddevice==0.5.6"]
 # On-device speech-to-text (audio/local_speech.py), about 121 MB. Not in the
-# default dependencies: Skyfall.dmg's brain ships with these pins (hashed in
+# default dependencies: Bossmouse.dmg's brain ships with these pins (hashed in
 # scripts/brain-lock.txt) and install.sh adds them on Python 3.12 or 3.13.
 # Nothing installs them at runtime. onnx-asr has the preprocessing and
 # decoding of each model family. 1.23.2 is the last ONNX Runtime with Intel
@@ -100,7 +100,8 @@ dev = ["pytest==9.2.0", "iniconfig==2.3.1", "packaging==26.4", "pluggy==1.7.0", 
        "coverage==7.18.0"]
 
 [project.scripts]
-skyfall = "skyfall.cli:main"
+bossmouse = "skyfall.cli:main"
+skyfall = "skyfall.cli:main"  # the name until December 2026
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -97,14 +97,14 @@ public final class Executor {
     /// CGWindowListCopyWindowInfo rows (already front to back, all layers):
     /// floating panels, banners, the Dock, menus and popovers count like any
     /// window, so another app's on top of the target blocks the point. Rows
-    /// with alpha 0 are dropped. Skyfall's own windows are dropped only when
+    /// with alpha 0 are dropped. Bossmouse's own windows are dropped only when
     /// they ignore mouse events (`ownClickThrough`, by window number), and
     /// the parts of those that still take clicks (`ownTakingClicks`, Quartz
     /// global points) go on top as blocking.
     static func clickStack(_ info: [[String: Any]], target pid: pid_t, own: pid_t,
                            ownClickThrough: Set<Int>, ownTakingClicks: [CGRect]) -> [StackedWindow] {
         var out = ownTakingClicks.map {
-            StackedWindow(x: Double($0.minX), y: Double($0.minY), w: Double($0.width), h: Double($0.height), isTarget: false, owner: "Skyfall")
+            StackedWindow(x: Double($0.minX), y: Double($0.minY), w: Double($0.width), h: Double($0.height), isTarget: false, owner: "Bossmouse")
         }
         for w in info {
             guard let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
@@ -263,10 +263,10 @@ public final class Executor {
 
     // MARK: - Execute
 
-    /// macOS lets this copy of Skyfall click and type. Read before every line
-    /// that posts input: the grant can go while Skyfall runs.
+    /// macOS lets this copy of Bossmouse click and type. Read before every line
+    /// that posts input: the grant can go while Bossmouse runs.
     public var inputAllowed: () -> Bool = { true }
-    public static let inputNotAllowed = "input_not_allowed: Accessibility is off for Skyfall, so macOS drops its clicks and keys"
+    public static let inputNotAllowed = "input_not_allowed: Accessibility is off for Bossmouse, so macOS drops its clicks and keys"
 
     /// Background: the user allowed their real mouse too (Computer use). Clicks
     /// and drags then go through the real pointer, because web pages and drawn

@@ -5,14 +5,14 @@ import SkyfallClient
 import SkyfallCore
 import SwiftUI
 
-// Skyfall: menu-bar app. The Drop lives on screen; this shell is the quiet
+// Bossmouse: menu-bar app. The Drop lives on screen; this shell is the quiet
 // utility around it (popover, onboarding, settings, history).
 //
-//   Skyfall.app                      normal launch
+//   Bossmouse.app                      normal launch
 //   SkyfallApp --shot popover|onboarding|settings|history [--theme light|dark] [--frame-file PATH]
 //                                     render one window with sample data for screenshots
 //                                     (no brain connection, no microphone, no prompts)
-//   Skyfall --self-test DIR          onboarding to the Demo model and a dry run with the
+//   Bossmouse --self-test DIR          onboarding to the Demo model and a dry run with the
 //                                     app's own brain, settings isolated (see SelfTest.swift)
 //   SkyfallApp --render-onboarding DIR
 //                                     every onboarding screen to PNG (ImageRenderer, light
@@ -118,10 +118,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateItem.target = updates
         updateItem.action = #selector(UpdateController.menuAction)
 
-        appMenu.addItem(withTitle: "Open Skyfall", action: #selector(openCommandBox), keyEquivalent: "k").target = self
+        appMenu.addItem(withTitle: "Open Bossmouse", action: #selector(openCommandBox), keyEquivalent: "k").target = self
         appMenu.addItem(withTitle: "Settings…", action: #selector(openSettingsWindow), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Skyfall", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit Bossmouse", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
         let editItem = NSMenuItem()
@@ -173,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.results.show("Opening Gmail…")
             draft.composeGmail { [weak self] in
                 self?.state.workDrafts.insert(draft, at: 0)
-                self?.results.show("Chrome unavailable · Draft kept in Skyfall")
+                self?.results.show("Chrome unavailable · Draft kept in Bossmouse")
             }
         }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -181,7 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.setAccessibilityLabel("Skyfall")
+        item.button?.setAccessibilityLabel("Bossmouse")
         statusItem = item
 
 
@@ -238,7 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         show("onboarding")
     }
 
-    /// Opening Skyfall again (Dock, Finder, Spotlight) opens the command box,
+    /// Opening Bossmouse again (Dock, Finder, Spotlight) opens the command box,
     /// so it is reachable even when the menu-bar icon hides behind the notch.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !state.onboarded { show("onboarding") } else { openCommandBox() }
@@ -291,14 +291,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.hasShadow = true
         p.appearance = NSAppearance(named: .darkAqua)
         p.setContentSize(host.preferredContentSize)
-        p.title = "Skyfall"
+        p.title = "Bossmouse"
         p.titleVisibility = .hidden
         p.titlebarAppearsTransparent = true
         p.level = .statusBar
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        p.setAccessibilityLabel("Skyfall command box")
+        p.setAccessibilityLabel("Bossmouse command box")
         p.setFrameOrigin(NotchPanel.origin(p.frame.size, in: screen.visibleFrame))
         stopPanelWatch()
         let center = NotificationCenter.default
@@ -400,8 +400,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let mode = state.live ? "Live microphone on" : state.listening ? "Listening" : activity.displayLabel.word
         let detail = state.status == .connected ? state.sendingText : "Disconnected"
-        b.toolTip = "Skyfall · \(mode). \(detail). Click for controls. Hold \(state.companion.talk.display) to talk."
-        b.setAccessibilityLabel("Skyfall, \(mode). \(detail)")
+        b.toolTip = "Bossmouse · \(mode). \(detail). Click for controls. Hold \(state.companion.talk.display) to talk."
+        b.setAccessibilityLabel("Bossmouse, \(mode). \(detail)")
     }
 
     @objc func togglePopover() {
@@ -434,7 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             check.isEnabled = u.menuEnabled
             m.addItem(check)
             if let old = u.installer.rollbackVersion {
-                let back = NSMenuItem(title: "Go back to Skyfall \(old)…", action: #selector(UpdateController.rollbackAction),
+                let back = NSMenuItem(title: "Go back to Bossmouse \(old)…", action: #selector(UpdateController.rollbackAction),
                                       keyEquivalent: "")
                 back.target = u
                 m.addItem(back)
@@ -444,7 +444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettingsWindow), keyEquivalent: ",")
         settings.target = self
         m.addItem(settings)
-        m.addItem(withTitle: "Quit Skyfall", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        m.addItem(withTitle: "Quit Bossmouse", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return m
     }
 
@@ -480,7 +480,7 @@ enum AppWindows {
     static func make(_ name: String, state: AppState, onboardingDone: @escaping () -> Void = {}) -> NSWindow {
         let view: AnyView
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
-        var title = "Skyfall"
+        var title = "Bossmouse"
         switch name {
         case "onboarding":
             // A first run picks up where it left off (a relaunch for Screen
@@ -501,7 +501,7 @@ enum AppWindows {
             style.insert(.fullSizeContentView)
         case "disclosure":
             view = AnyView(DisclosureView(state: state, done: onboardingDone))
-            title = "What Skyfall sends"
+            title = "What Bossmouse sends"
         default:
             view = AnyView(PopoverView(state: state).background(.regularMaterial))
         }

@@ -457,7 +457,7 @@ class Manual:
 
 
 def client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=10, trust_env=False, follow_redirects=False, headers={"User-Agent": "Skyfall/1.0 (macOS)"})
+    return httpx.AsyncClient(timeout=10, trust_env=False, follow_redirects=False, headers={"User-Agent": "Bossmouse/1.0 (macOS)"})
 
 
 async def learn(directory, app: str, ask: Callable, wanted: frozenset[str] = frozenset()) -> tuple[Manual, int]:

@@ -1,4 +1,4 @@
-# Contributing to Skyfall
+# Contributing to Bossmouse
 
 Start with the [build guide](docs/SETUP.md) and [request flow](docs/ARCHITECTURE.md). Use a branch based on main. Keep changes focused and add a test that reproduces the failure before correcting it.
 

@@ -3,7 +3,7 @@ import CoreGraphics
 import Security
 
 /// macOS ties a permission to one app's exact signature. After another copy of
-/// Skyfall is installed, System Settings can still show its switch as on while
+/// Bossmouse is installed, System Settings can still show its switch as on while
 /// macOS refuses this copy. Such an entry is removed once per signature, so the
 /// switch tells the truth and the person can allow this copy. Nothing is granted here.
 enum StaleGrants {

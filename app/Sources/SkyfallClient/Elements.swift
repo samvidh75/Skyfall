@@ -49,7 +49,7 @@ public enum ElementReader {
         return ([], false)
     }
 
-    /// Every window that can hide a control, front to back. Skyfall's own
+    /// Every window that can hide a control, front to back. Bossmouse's own
     /// windows are left out (they are not in the frames), and so are
     /// transparent ones and the Dock's and window server's: those keep
     /// see-through windows the size of the display above every app.
@@ -72,7 +72,7 @@ public enum ElementReader {
 extension ElementReader {
     // Local, read-only inspection. Never request field values or walk other windows.
     static func controls(pid: pid_t) -> String {
-        guard AXIsProcessTrusted() else { return "Allow Accessibility for Skyfall to inspect controls." }
+        guard AXIsProcessTrusted() else { return "Allow Accessibility for Bossmouse to inspect controls." }
         let root = AXNode.application(pid: pid)
         guard let value = root.attr(kAXFocusedWindowAttribute),
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return "No focused window found." }

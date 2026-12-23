@@ -43,7 +43,7 @@ public struct SessionConfig {
     public var flyToTargets = true
     /// Stop a running command when the user touches the mouse or keyboard.
     /// nil = by mode: on for drive and dry-run, off for background (the user
-    /// keeps working while Skyfall acts inside another app; Esc twice still
+    /// keeps working while Bossmouse acts inside another app; Esc twice still
     /// stops everything).
     public var interruptOnUserInput: Bool? = nil
     /// Guide never acts, so the user's own clicks (following the pointer)
@@ -191,7 +191,7 @@ public final class ClientSession {
     /// Names of controls the user presses are looked up here, never on the queues that act.
     private let watchWork = DispatchQueue(label: "skyfall.watch", qos: .utility)
     private var watching = 0
-    /// Memory and Learning are on: what the user does themselves teaches Skyfall.
+    /// Memory and Learning are on: what the user does themselves teaches Bossmouse.
     private var learnsFromUser = false
     public private(set) var live: LiveState?
     /// Whether the app's microphone is capturing right now (push to talk
@@ -467,7 +467,7 @@ public final class ClientSession {
         return true
     }
 
-    public static let unverifiedBrain = "Another program is answering on the brain's port and could not prove it is the brain Skyfall started. Nothing was sent to it."
+    public static let unverifiedBrain = "Another program is answering on the brain's port and could not prove it is the brain Bossmouse started. Nothing was sent to it."
 
     /// Live was started with "Watch the screen during Live" on.
     private var liveWatches = false
@@ -532,7 +532,7 @@ public final class ClientSession {
         let message: String
         if !permitted {
             message = "Check Screen Recording permission"
-        } else if cause.domain == "Skyfall", cause.code == 2 {
+        } else if cause.domain == "Bossmouse", cause.code == 2 {
             message = source.options.targetApp == nil ? "Choose an app to share" : "Show the shared app's window"
         } else {
             message = "Screen capture failed. Try reconnecting."
@@ -1245,7 +1245,7 @@ public final class ClientSession {
                 case EventType.writingPreview:
                     let summary = data["combined"].flatMap { $0.count <= 512 ? $0 : nil }
                     speaker?.speak(summary ?? "Your draft is ready for review.")
-                default: speaker?.speak("Check the time and click Schedule in Skyfall.")
+                default: speaker?.speak("Check the time and click Schedule in Bossmouse.")
                 }
             }
         case EventType.speechCancel:
@@ -1759,7 +1759,7 @@ public final class ClientSession {
         }
         send(EventType.commandResults, CommandResults(results: [commandResult(cmd, out)]))
         // The local note may name another app: log and show it, never send it.
-        // While the model may see Skyfall the pill can land in a frame, so
+        // While the model may see Bossmouse the pill can land in a frame, so
         // it then shows the error without the name.
         if let note = out.localNote {
             events.log("cmd \(cmd.cmd_id): \(note)")
@@ -1767,8 +1767,8 @@ public final class ClientSession {
         }
         if out.error == Executor.inputNotAllowed, !askedForInput {
             askedForInput = true  // once per session: open the switch that is off
-            events.log("Accessibility is off for this copy of Skyfall: clicks and keys are dropped by macOS")
-            overlay?.model.showError("Allow Accessibility for Skyfall")
+            events.log("Accessibility is off for this copy of Bossmouse: clicks and keys are dropped by macOS")
+            overlay?.model.showError("Allow Accessibility for Bossmouse")
             if let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
                 NSWorkspace.shared.open(pane)
             }

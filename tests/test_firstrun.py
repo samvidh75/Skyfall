@@ -143,7 +143,7 @@ def test_serve_says_where_the_key_came_from(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", FAKE_OR_KEY)
     monkeypatch.setenv("SKYFALL_APP_KEYS", "OPENROUTER_API_KEY")
     notes = serve_notes(Config(provider="openrouter:x/y", decider="local"))
-    assert notes[-1] == "model openrouter:x/y uses OPENROUTER_API_KEY, from Skyfall.app"
+    assert notes[-1] == "model openrouter:x/y uses OPENROUTER_API_KEY, from Bossmouse.app"
     assert len(notes) == 2 and "push to talk is off" in notes[0]  # no OpenAI key for speech (public #1250)
     assert not any("sk-or" in n for n in notes)
     monkeypatch.delenv("SKYFALL_APP_KEYS")
@@ -153,7 +153,7 @@ def test_serve_says_where_the_key_came_from(monkeypatch):
 def test_serve_without_key_says_who_should_supply_it(monkeypatch):
     _clear_keys(monkeypatch)
     monkeypatch.setenv("SKYFALL_APP_KEYS", "")  # started by the app, nothing saved
-    assert "not saved in Skyfall.app" in serve_notes(Config(provider="openrouter:x/y", decider="local"))[-1]
+    assert "not saved in Bossmouse.app" in serve_notes(Config(provider="openrouter:x/y", decider="local"))[-1]
     monkeypatch.delenv("SKYFALL_APP_KEYS")  # started by hand
     monkeypatch.setattr("sys.platform", "darwin")
     note = serve_notes(Config(provider="openrouter:x/y", decider="local"))[-1]
@@ -166,7 +166,7 @@ def test_missing_key_advice_matches_preview_platform(monkeypatch, platform):
     monkeypatch.delenv("SKYFALL_APP_KEYS", raising=False)
     monkeypatch.setattr("sys.platform", platform)
     note = serve_notes(Config(provider="openrouter:x/y", decider="local"))[-1]
-    assert "needs OPENROUTER_API_KEY" in note and "Skyfall.app" not in note
+    assert "needs OPENROUTER_API_KEY" in note and "Bossmouse.app" not in note
     if platform == "win32":
         assert "user environment variables" in note and "export " not in note
         assert "restart" in note
@@ -212,7 +212,7 @@ def test_doctor_names_the_selected_model_and_its_key(monkeypatch):
 
     assert selected_key_report(Config(provider="fake:demo"), *app_selection(_Run("Demo", True))) == [
         "Selected model: fake:demo (needs no key)",
-        "Skyfall.app uses Demo, which needs no key.",
+        "Bossmouse.app uses Demo, which needs no key.",
     ]
     assert app_selection(_Run(None, True)) == (None, None)  # app never opened
 

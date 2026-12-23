@@ -1,4 +1,4 @@
-"""What Skyfall may say about its own work.
+"""What Bossmouse may say about its own work.
 
 A model says "I uploaded the video" as easily as it says anything else. So
 words like these are held back until something other than the model's own word
@@ -11,7 +11,7 @@ import re
 
 _LEAD = (
     r"^(?:\W*(?:ok(?:ay)?|alright|all right|great|perfect|sure|yes|and|now|then|finally|also|please|can you|could you|"
-    r"just|skyfall|i want you to|i need you to|go ahead and)\b[\s,.!]*)*"
+    r"just|skyfall|boss ?mouse|i want you to|i need you to|go ahead and)\b[\s,.!]*)*"
 )
 _LASTING = (
     r"upload|attach|post|share|send|publish|submit|download|export|save|delete|remove|erase|create|make|build|add|insert|"
@@ -38,7 +38,7 @@ _CLAIM = re.compile(
 _NOT_YET = re.compile(r"\?|n['’]t\b|\b(?:not|cannot|never|no longer|once|when|if|before|after|until|unable|failed|will|going to|about to)\b", re.I)
 
 _CANNOT = re.compile(
-    r"\b(?:i|we|skyfall)(?:['’]m| am| was)? ?(?:can['’]?t|cannot|can not|could ?n['’]?t|could not|not able to|unable to|was ?n['’]t able to|"
+    r"\b(?:i|we|skyfall|boss ?mouse)(?:['’]m| am| was)? ?(?:can['’]?t|cannot|can not|could ?n['’]?t|could not|not able to|unable to|was ?n['’]t able to|"
     r"do ?n['’]t know how|do not know how|failed to|did ?n['’]t manage)\b|"
     r"\b(?:is|was)(?: ?n['’]t| not) (?:possible|supported|available|working)\b|\bimpossible\b|"
     r"\b(?:no|not a) way to\b|\bgiv(?:e|ing) up\b|\bcould not be (?:completed|done|found)\b",

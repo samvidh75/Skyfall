@@ -1,6 +1,6 @@
 """A stand-in for Google's API on one loopback port.
 
-It speaks the two wire formats Skyfall uses: streamGenerateContent as server
+It speaks the two wire formats Bossmouse uses: streamGenerateContent as server
 sent events, and the Live API's BidiGenerateContent WebSocket. Tests set
 `plan(prompt, images)` and `see(question, frames)`; everything between them
 and the socket is the shipped code.

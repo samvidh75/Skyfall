@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-[[ $# == 2 ]] || { echo "Pass two distinct locally signed Skyfall.app bundles." >&2; exit 2; }
+[[ $# == 2 ]] || { echo "Pass two distinct locally signed Bossmouse.app bundles." >&2; exit 2; }
 pin=$(cat "$HOME/Library/Application Support/Skyfall/LocalSigning/fingerprint")
 [[ "$pin" =~ ^[0-9A-Fa-f]{40}$ ]]
 rule() { codesign -dr - "$1" 2>&1 | sed -n 's/^designated => //p'; }

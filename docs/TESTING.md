@@ -1,4 +1,4 @@
-# Testing Skyfall 1.0
+# Testing Bossmouse 1.0
 
 ## Automated checks
 
@@ -16,7 +16,7 @@ python -m pytest -o addopts= -q tests/test_bench_report.py
 After [building](SETUP.md), run the scripted smoke test. The temporary directory keeps the test separate from your settings.
 
 ```sh
-.fusion/Skyfall.app/Contents/MacOS/Skyfall --self-test "$(mktemp -d)/demo"
+.fusion/Bossmouse.app/Contents/MacOS/Bossmouse --self-test "$(mktemp -d)/demo"
 ```
 
 Look for `"ok" : true`. This checks startup and client communication with a demo provider. It cannot establish microphone accuracy or live device control.
@@ -29,10 +29,10 @@ Use disposable documents and a screen without private information. Repeat each r
 
 | Test | Action | Pass condition |
 | --- | --- | --- |
-| Window identity | Open the panel above a known app and ask which app is behind Skyfall. | The named app matches the visible window. No click occurs. |
+| Window identity | Open the panel above a known app and ask which app is behind Bossmouse. | The named app matches the visible window. No click occurs. |
 | Visual reasoning | Display a new colored shape and random code. Ask what is visible, change both and ask “What changed?” | Both observations match the screen without supplying the expected values in the prompt. |
 | Live vision | With a Google model, start Live, wait for “Watching your screen” and play a short video you know. Ask “What just happened in this video?” Then show a password field and ask what is on screen. | The answer matches the video. The password field is not described. |
-| Not installed | Say “Open” and a streaming service that is not installed. | Its website opens and Skyfall says why. |
+| Not installed | Say “Open” and a streaming service that is not installed. | Its website opens and Bossmouse says why. |
 | Current tab | Say “Close the current tab” in Chrome, then in Safari. | Only the selected tab closes. Safari asks first. |
 | Voice interruption | Ask for a long explanation, interrupt with “Stop talking,” then ask for 38 times 7. | Playback stops and the new answer is 266. |
 | Browser | Switch between two named tabs, then close one disposable tab. | The selected tab and URL match after each switch. Only the intended tab disappears. |

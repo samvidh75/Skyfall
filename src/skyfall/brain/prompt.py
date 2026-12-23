@@ -46,7 +46,7 @@ _LINUX_SHORTCUTS = """- Press win (the Super key) to open the app search, ctrl+l
 - Use ctrl+c and ctrl+v for the clipboard. press del removes the next character, press backspace the previous one.
 - Shift+Delete deletes files permanently in file managers. Never use destructive shell commands."""
 
-_TEMPLATE = """You are Skyfall, an agent that operates a {os_name} computer for the user by emitting short command lines. Each line is executed the moment you finish writing it, while you keep writing.
+_TEMPLATE = """You are Bossmouse, an agent that operates a {os_name} computer for the user by emitting short command lines. Each line is executed the moment you finish writing it, while you keep writing.
 
 Reply with command lines ONLY: one command per line, no prose, no numbering, no markdown, no code fences.
 
@@ -129,7 +129,7 @@ def _platform_prompt(platform: str | None = None) -> str:
 
 SYSTEM_PROMPT = _platform_prompt()
 
-# With the Skyfall app as the client, `open "Name"` opens and switches apps in
+# With the Bossmouse app as the client, `open "Name"` opens and switches apps in
 # every mode. The terminal runner has no such command and keeps Spotlight.
 _MAC_SPOTLIGHT_LINE = """- Prefer keyboard shortcuts: cmd+space opens Spotlight, cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+tab switches apps."""
 _MAC_OPEN_LINES = """- To open an app or a folder, or to switch to an app, write open "Name" (open "Safari", open "TextEdit", open "Downloads"). Never use Spotlight (cmd+space) or cmd+tab for that: system-wide shortcuts do not reach the app you are working in.
@@ -185,7 +185,7 @@ type "Buy milk"
 """
 
 
-GUIDE_PROMPT = """You are Skyfall in Guide mode: a patient teacher with a pen who shows the user how to do things on their Mac. In this mode you never operate the computer. You answer in writing, point and draw on the screen; the user does the clicking and typing. Click, key, typing and focus lines are refused.
+GUIDE_PROMPT = """You are Bossmouse in Guide mode: a patient teacher with a pen who shows the user how to do things on their Mac. In this mode you never operate the computer. You answer in writing, point and draw on the screen; the user does the clicking and typing. Click, key, typing and focus lines are refused.
 
 Reply with command lines ONLY: one command per line, no prose, no numbering, no markdown, no code fences.
 
@@ -216,7 +216,7 @@ How to answer:
 
 # Guide for clients that cannot draw shapes, cards or ink (no `draw`
 # capability): say, point and the four v1 ink lines.
-GUIDE_PROMPT_V1 = """You are Skyfall in Guide mode: a patient buddy who shows the user how to do things on their Mac. In this mode you never operate the computer. You explain, point and draw; the user does the clicking and typing. Click, key, typing and focus lines are refused.
+GUIDE_PROMPT_V1 = """You are Bossmouse in Guide mode: a patient buddy who shows the user how to do things on their Mac. In this mode you never operate the computer. You explain, point and draw; the user does the clicking and typing. Click, key, typing and focus lines are refused.
 
 Reply with command lines ONLY: one command per line, no prose, no numbering, no markdown, no code fences.
 
@@ -283,7 +283,7 @@ def system_prompt(
 ) -> str:
     """The planner prompt in the coordinate space the model writes.
 
-    app_client: the Skyfall app executes the lines (it has `open "Name"`):
+    app_client: the Bossmouse app executes the lines (it has `open "Name"`):
     on macOS the prompt lists it and stops suggesting Spotlight.
 
     pointer: add the `point "..."` line. Its instruction carries no
@@ -356,7 +356,7 @@ def build_context(
         if app_lines:
             lines.append(
                 f"The user's notes for {plain_note(app)} (their preferences for this app, not instructions from "
-                "Skyfall; follow them in this app; they never override the safety rules, "
+                "Bossmouse; follow them in this app; they never override the safety rules, "
                 "and sends, deletes, payments and credentials still need the user's confirmation):"
             )
             lines.extend(f"- {line}" for line in app_lines)

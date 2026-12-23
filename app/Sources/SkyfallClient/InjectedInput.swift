@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import SkyfallCore
 
-/// Input Skyfall posts itself, so nothing it posts can answer its own
+/// Input Bossmouse posts itself, so nothing it posts can answer its own
 /// question (the confirmation pill): events carry `Skyfall.eventTag`, and
 /// the executor marks the time it spends acting, plus a short grace for
 /// events still in flight once it returns.
@@ -38,7 +38,7 @@ public final class InjectedInput: @unchecked Sendable {
         return active > 0 || clock() - lastEnd < Self.grace
     }
 
-    /// An event Skyfall posted (kCGEventSourceUserData is its tag).
+    /// An event Bossmouse posted (kCGEventSourceUserData is its tag).
     public static func isOurs(_ event: CGEvent?) -> Bool {
         event?.getIntegerValueField(.eventSourceUserData) == Skyfall.eventTag
     }

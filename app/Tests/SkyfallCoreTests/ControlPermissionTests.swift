@@ -3,7 +3,7 @@ import Testing
 @testable import SkyfallCore
 
 /// Public #1508: on macOS 27.3 the Accessibility link opens "System & App
-/// Protection Override", while Skyfall still said Accessibility and gave no
+/// Protection Override", while Bossmouse still said Accessibility and gave no
 /// word on limiting it to chosen apps.
 @Suite struct ControlPermissionTests {
     func v(_ major: Int, _ minor: Int) -> OperatingSystemVersion {
@@ -22,7 +22,7 @@ import Testing
             #expect(ControlPermission.name(version) == "System & App Protection Override")
             let note = ControlPermission.note(version) ?? ""
             #expect(note.contains("System & App Protection Override"))
-            #expect(note.contains("choose only the apps Skyfall may control"))
+            #expect(note.contains("choose only the apps Bossmouse may control"))
             #expect(note.contains("instead of Bypass System Protections"))
         }
     }

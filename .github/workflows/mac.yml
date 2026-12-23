@@ -22,19 +22,19 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
         with:
           python-version: "3.13"
-      - name: Build Skyfall.app
+      - name: Build Bossmouse.app
         env:
           PY: python3
           SKYFALL_RELEASE_STAGE: "1"  # skips the local signing identity
         run: bash build-fusion.sh
       - name: Sign ad hoc
         run: |
-          codesign --force --sign - .fusion/Skyfall.app/Contents/Frameworks/LiveKitWebRTC.framework
-          codesign --force --sign - --entitlements app/Resources/Skyfall.entitlements .fusion/Skyfall.app
-          codesign --verify --strict .fusion/Skyfall.app
+          codesign --force --sign - .fusion/Bossmouse.app/Contents/Frameworks/LiveKitWebRTC.framework
+          codesign --force --sign - --entitlements app/Resources/Skyfall.entitlements .fusion/Bossmouse.app
+          codesign --verify --strict .fusion/Bossmouse.app
       # The demo model on gray frames: no screen capture, permissions or input.
       - name: Start the app and run its self-test
-        run: .fusion/Skyfall.app/Contents/MacOS/Skyfall --self-test "$RUNNER_TEMP/selftest"
+        run: .fusion/Bossmouse.app/Contents/MacOS/Bossmouse --self-test "$RUNNER_TEMP/selftest"
       - name: Planner log
         if: failure()
         run: cat "$RUNNER_TEMP/selftest/brain.log" || true

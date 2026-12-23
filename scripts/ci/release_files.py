@@ -14,7 +14,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-INSTALLERS = ("Skyfall-macOS.dmg", "Skyfall-linux-x86_64.AppImage", "Skyfall-windows-x64.msi")
+INSTALLERS = ("Bossmouse-macOS.dmg", "Bossmouse-linux-x86_64.AppImage", "Bossmouse-windows-x64.msi")
 ALLOWED = frozenset(INSTALLERS + ("skyfall.rb", "skyfall-sbom.spdx.json", "SHA256SUMS"))
 
 

@@ -7,7 +7,7 @@ import SwiftUI
 /// a soft conflict (input source switching) is kept with a warning.
 struct ShortcutRecorder: View {
     var current: Shortcut?
-    /// The other Skyfall shortcuts: a new one must differ from each.
+    /// The other Bossmouse shortcuts: a new one must differ from each.
     var others: [Shortcut?]
     var clearable: Bool
     var onSet: (Shortcut?) -> Void

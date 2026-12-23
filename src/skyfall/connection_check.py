@@ -13,7 +13,7 @@ async def gemini(cfg):
         return "Select a Gemini model first."
     key = cfg.api_key("gemini")
     if not key:
-        return "Save your Gemini API key in Skyfall Settings → Models."
+        return "Save your Gemini API key in Bossmouse Settings → Models."
     try:
         base = cfg.base_url("gemini")
         if base != "https://generativelanguage.googleapis.com/v1beta":

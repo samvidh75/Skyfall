@@ -4,10 +4,10 @@ import Testing
 
 struct BehindPanelTests {
     @Test func typedQuestion() {
-        #expect(BehindPanel.matches("What application is visible behind Skyfall? Answer only; do not click anything."))
-        #expect(BehindPanel.matches("Which app is behind the Skyfall panel?"))
-        #expect(!BehindPanel.matches("What app is behind Skyfall? Click it."))
-        #expect(!BehindPanel.matches("What application is behind Skyfall's design?"))
+        #expect(BehindPanel.matches("What application is visible behind Bossmouse? Answer only; do not click anything."))
+        #expect(BehindPanel.matches("Which app is behind the Bossmouse panel?"))
+        #expect(!BehindPanel.matches("What app is behind Bossmouse? Click it."))
+        #expect(!BehindPanel.matches("What application is behind Bossmouse's design?"))
     }
 
     @Test @MainActor func submitBeforeCollapse() {
@@ -16,7 +16,7 @@ struct BehindPanelTests {
         state.appBehindPanel = { "Codex" }
         var replies = [String]()
         state.resultBanner = { replies.append($0) }
-        let prompt = "What application is visible behind Skyfall? Answer only; do not click anything."
+        let prompt = "What application is visible behind Bossmouse? Answer only; do not click anything."
         state.draft = prompt
         state.ask(prompt)
         #expect(replies == ["Codex"])

@@ -127,7 +127,7 @@ def test_a_new_name_after_no_file(monkeypatch, tmp_path):
 
 def test_a_reply_without_a_screen_becomes_work(monkeypatch, tmp_path):
     blind = "I do not have access to your screen, files, or previous interactions."
-    out, _, prompts = talk(monkeypatch, tmp_path, ["Skyfall, explain photosynthesis"], lambda p, n: 'say "It is on the page."\ndone "ok"' if n else blind)
+    out, _, prompts = talk(monkeypatch, tmp_path, ["Bossmouse, explain photosynthesis"], lambda p, n: 'say "It is on the page."\ndone "ok"' if n else blind)
     assert not any("do not have access" in s for s in out[0].said) and any(n for _, n in prompts)
 
 

@@ -76,8 +76,8 @@ def test_generated_harness():
 
 def test_natural_commands():
     from skyfall.audio.handsfree import spoken_request
-    assert spoken_request("Hey, Skyfall. Can you please calculate fifteen plus twenty seven") == "calculate 15 plus 27"
-    assert spoken_request("Skyfall, I want you to draft an email about Thursday") == "draft an email about Thursday"
+    assert spoken_request("Hey, Bossmouse. Can you please calculate fifteen plus twenty seven") == "calculate 15 plus 27"
+    assert spoken_request("Bossmouse, I want you to draft an email about Thursday") == "draft an email about Thursday"
     assert spoken_request("please don't open Calculator") == "don't open Calculator"
 
 

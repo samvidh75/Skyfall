@@ -1,12 +1,12 @@
 import Foundation
 
-/// What stops a typed or spoken request before Skyfall can act on it,
+/// What stops a typed or spoken request before Bossmouse can act on it,
 /// checked when the request is made, so a missing permission is named in the
 /// answer card instead of the request going nowhere.
 ///
 /// The usual case is an install done by someone else (or by an AI agent in a
-/// terminal): the permissions end up on the terminal, not on Skyfall.app,
-/// and Skyfall "does not take input". Each problem says it is Skyfall that
+/// terminal): the permissions end up on the terminal, not on Bossmouse.app,
+/// and Bossmouse "does not take input". Each problem says it is Bossmouse that
 /// needs the switch, where the switch is, and what to do after.
 public enum InputReadiness {
     public enum Input: Sendable { case typed, spoken }
@@ -65,31 +65,31 @@ public enum InputReadiness {
     static let settings = "System Settings > Privacy & Security"
 
     public static func screenRecording() -> Problem {
-        Problem(id: "screen-recording", short: "Allow Screen Recording for Skyfall",
-                full: "Skyfall cannot see the screen: Screen Recording is off for Skyfall. Open \(settings) > "
-                    + "Screen & System Audio Recording, turn on Skyfall (not your terminal), then quit and reopen Skyfall. "
-                    + "If it is already on, remove Skyfall with - and add this copy with +.")
+        Problem(id: "screen-recording", short: "Allow Screen Recording for Bossmouse",
+                full: "Bossmouse cannot see the screen: Screen Recording is off for Bossmouse. Open \(settings) > "
+                    + "Screen & System Audio Recording, turn on Bossmouse (not your terminal), then quit and reopen Bossmouse. "
+                    + "If it is already on, remove Bossmouse with - and add this copy with +.")
     }
 
     /// Settings note for a switch that is on in System Settings but does not
-    /// hold for this copy of Skyfall: macOS keeps the grant of an older build
+    /// hold for this copy of Bossmouse: macOS keeps the grant of an older build
     /// (an update or a rebuild changes the signature). Nil when nothing is off.
     public static func staleGrantNote(_ p: Permissions, controlName: String = ControlPermission.name()) -> String? {
         var off: [String] = []
         if !p.screenRecordingWorks { off.append("Screen Recording") }
         if !p.accessibility { off.append(controlName) }
         guard !off.isEmpty else { return nil }
-        return "Already on for Skyfall in System Settings? macOS can keep the entry of an older copy after an "
-            + "update or a rebuild. In \(off.joined(separator: " and ")), select Skyfall, remove it with -, "
-            + "add this copy with +, then quit and reopen Skyfall."
+        return "Already on for Bossmouse in System Settings? macOS can keep the entry of an older copy after an "
+            + "update or a rebuild. In \(off.joined(separator: " and ")), select Bossmouse, remove it with -, "
+            + "add this copy with +, then quit and reopen Bossmouse."
     }
 
     public static func accessibility(controlName: String = ControlPermission.name()) -> Problem {
         Problem(id: "accessibility",
-                short: controlName == "Accessibility" ? "Allow Accessibility for Skyfall" : "Allow Skyfall in Protection Override",
-                full: "Skyfall cannot read or use other apps: \(controlName) is off for Skyfall, so no screen is sent "
-                    + "and nothing is clicked or typed. Open \(settings) > \(controlName), turn on Skyfall "
-                    + "(not your terminal). If it is already on, turn it off and on again, or remove Skyfall with - "
+                short: controlName == "Accessibility" ? "Allow Accessibility for Bossmouse" : "Allow Bossmouse in Protection Override",
+                full: "Bossmouse cannot read or use other apps: \(controlName) is off for Bossmouse, so no screen is sent "
+                    + "and nothing is clicked or typed. Open \(settings) > \(controlName), turn on Bossmouse "
+                    + "(not your terminal). If it is already on, turn it off and on again, or remove Bossmouse with - "
                     + "and add this copy with +.")
     }
 
@@ -98,12 +98,12 @@ public enum InputReadiness {
         case .allowed, .notAsked:
             return nil  // not asked yet: starting the mic asks macOS
         case .denied:
-            return Problem(id: "microphone", short: "Allow the microphone for Skyfall",
-                           full: "Skyfall cannot hear you: the microphone is off for Skyfall. Open \(settings) > "
-                               + "Microphone and turn on Skyfall, or type your request instead.")
+            return Problem(id: "microphone", short: "Allow the microphone for Bossmouse",
+                           full: "Bossmouse cannot hear you: the microphone is off for Bossmouse. Open \(settings) > "
+                               + "Microphone and turn on Bossmouse, or type your request instead.")
         case .restricted:
             return Problem(id: "microphone", short: "The microphone is blocked here",
-                           full: "Skyfall cannot hear you: the microphone is restricted on this Mac (by a profile "
+                           full: "Bossmouse cannot hear you: the microphone is restricted on this Mac (by a profile "
                                + "or Screen Time). Type your request instead.")
         }
     }
@@ -130,7 +130,7 @@ public enum InputReadiness {
 
     /// What the app found, written to Application Support so `skyfall-client doctor`
     /// (run in a terminal, whose own permissions are a different app's) can
-    /// say what Skyfall.app itself is missing. No keys, no text, no paths
+    /// say what Bossmouse.app itself is missing. No keys, no text, no paths
     /// other than the app's own.
     public struct Status: Codable, Equatable, Sendable {
         public var version = 1

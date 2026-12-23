@@ -740,7 +740,7 @@ def test_visible_context_uses_read_only_planner(monkeypatch):
     ("Select the third tab in Google Chrome",("tab","3")),
     ("Go to tab number 8",("tab","8")),
     ("Next tab",None), ("Next Chrome tab",("tab","next")),
-    ("Show my Skyfall history",("history","")),
+    ("Show my Bossmouse history",("history","")),
     ("Search task history for sketch",("history","sketch")),
     ("Do not switch to tab 8",None), ("tab 0",None),
     ("next tab and click buy",None), ("Find in task history for my password",None),
