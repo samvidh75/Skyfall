@@ -302,7 +302,7 @@ public final class ClientSession {
 
     /// What this client tells the brain it can do.
     var capabilities: [String] {
-        var c = Skyfall.capabilities + ["native.result", "visible.close"]
+        var c = Skyfall.capabilities + ["native.result", "visible.close", SystemControl.capability]
         if config.listsFrontElements { c.append(FrontElements.capability) }
         if overlay != nil {
             c.append("draw")
@@ -1080,6 +1080,25 @@ public final class ClientSession {
             let id = UUID().uuidString
             pendingClose = (id, request, data["id"])
             overlay.model.requestConfirm(id: id, summary: request.summary, countdown: confirmCountdown)
+        case EventType.systemControl:
+            guard config.ownerToken != nil, brainVerified, config.mode == .background,
+                  config.targetApp == nil, !stopped, let data = try? env.payload([String:String].self) else { return }
+            guard let control = SystemControl(action: data["action"] ?? "", value: data["value"] ?? "") else {
+                nativeResult(data["id"], false)
+                return
+            }
+            if control.action == .showNextOpen {
+                executor.showNextOpen()
+                nativeResult(data["id"], true)
+                return
+            }
+            Task { @MainActor [weak self] in
+                guard let self, self.brainVerified, !self.stopped, self.config.mode == .background,
+                      self.config.targetApp == nil else { return }
+                let outcome = await SystemControls.perform(control)
+                self.nativeResult(data["id"], outcome.done)
+                if !self.stopped, !outcome.say.isEmpty { self.say(outcome.say) }
+            }
         case EventType.desktopNavigate:
             guard config.ownerToken != nil, brainVerified, config.mode == .background,
                   config.targetApp == nil, !stopped, pendingClose == nil,

@@ -8,7 +8,7 @@ from collections import deque
 from .vad import rms_dbfs
 from .refine import UnclearSpeech, NEGATIVE, LITERAL, refine
 from .utterance import clean_transcript, is_stop
-from .. import self_settings, adaptive
+from .. import self_settings, adaptive, spoken
 from types import SimpleNamespace
 from .local_speech import is_local, display_partial
 from ..skills_local import local_jobs, media_reference
@@ -123,6 +123,9 @@ def continuation(text):
     return text
 
 
+_LATE = re.compile(r",? (?:actually|instead)[.!?]*$", re.I)  # "open Netflix actually": it replaces the last request
+
+
 def replacement(text):
     match = re.fullmatch(
         r"(?:(?:actually[, ]+)?(?:don't do that|do not do that|scratch that|cancel that|forget that|stop that|never mind|no wait|no|actually|instead|change that to))"
@@ -147,6 +150,7 @@ class HandsFree:
     def __init__(self, s, *, waiting=False):
         self.waiting = waiting
         self.unsure_t = -1e9
+        self.missed = None  # (time, words) that were heard and not understood
         self.s = s
         self.reply_active = False
         self.buffer = bytearray()
@@ -521,10 +525,20 @@ class HandsFree:
                 text = clean_transcript(text)
                 if not text:
                     continue
-                text = spoken_request(text)
+                # An everyday command in any wording is for Skyfall.
+                wrong = getattr(s, "called_wrong", lambda _: False)(text)
+                everyday = None if replacement(text) or _LATE.search(text) or PLAY.match(text) else spoken.understand(text, getattr(s, "wordings", None))
+                text = everyday.text if everyday else heard_tab(spoken_request(text))
                 if not text:
                     continue
-                text = heard_tab(text)
+                if everyday and hasattr(s, "used_wording"):
+                    s.used_wording(raw)
+                if everyday and self.missed:
+                    # Said again in other words: the first wording meant this.
+                    # Twice the same way, and it is remembered (never guessed).
+                    (at, first), self.missed = self.missed, None
+                    if time.monotonic() - at < 15 and (learn := getattr(s, "learn_wording", None)):
+                        await learn(first, everyday.text, s.learning_epoch, 2)
                 # A trailing correction belongs to the command, never the app name.
                 if re.fullmatch(r"(?:close|shut|dismiss) .+ (?:table|tap|tub)[.!?]?",text,re.I):
                     self.notice("I heard “"+text[:100]+"”. To close a browser tab, say ‘Close the tab named’ followed by its title.")
@@ -560,9 +574,10 @@ class HandsFree:
                     and not re.search(r"\b(on|in|using|via)\b", text, re.I)
                 ):
                     text = re.sub("^(and |then )?", "", text, flags=re.I) + " on YouTube and verify playback"
-                elif not self_settings.request(text) and not is_stop(text) and not replacement(text) and not COMMAND.match(text) and not workflows.length_followup(text) and not workflows.FOLLOWUP.match(text) and not workflows.tab_operation(text) and not workflows.foreground_close(text) and not workflows.fresh_request(text) and not workflows.learn_tools(text) and not adaptive.corrected_tab(text) and not adaptive.command(workflows.clean(text)) and not workflows.observe_only(text) and not adaptive.correction(text) and not getattr(s, "visual_followup", lambda _: None)(text):
+                elif not everyday and not wrong and not self_settings.request(text) and not is_stop(text) and not replacement(text) and not COMMAND.match(text) and not workflows.length_followup(text) and not workflows.FOLLOWUP.match(text) and not workflows.tab_operation(text) and not workflows.foreground_close(text) and not workflows.fresh_request(text) and not workflows.learn_tools(text) and not adaptive.corrected_tab(text) and not adaptive.command(workflows.clean(text)) and not workflows.observe_only(text) and not adaptive.correction(text) and not getattr(s, "visual_followup", lambda _: None)(text):
                     # "Don't ..." is never handed on: guessing could do the opposite.
                     if NEGATIVE.search(text) or not (ADDRESSED.match(clean_transcript(raw)) or ADDRESSED.match(text)):
+                        self.missed = (time.monotonic(), raw)
                         # Overheard speech stays on this computer, but never
                         # looks like Skyfall broke: say what was heard.
                         if len(text.split()) >= 3 and time.monotonic() - self.unsure_t > 30:
@@ -577,7 +592,7 @@ class HandsFree:
                 if replacement(text) or is_stop(text):
                     self.pending.clear()
                 elif (s.turn_busy() or self.pending) and not (
-                    self_settings.request(text) or workflows.tab_operation(text) or workflows.foreground_close(text) or focus_math(text) or local_jobs(text) or site_audit.request(text)
+                    (everyday and everyday.control) or self_settings.request(text) or workflows.tab_operation(text) or workflows.foreground_close(text) or focus_math(text) or local_jobs(text) or site_audit.request(text)
                     or (getattr(s, "eyes", None) and s.eyes.ready and workflows.observe_only(text))
                     or (getattr(s, "mode", None) == "background" and not getattr(s, "target_app", None)
                         and getattr(s, "owner", False) and not getattr(s, "local", True)

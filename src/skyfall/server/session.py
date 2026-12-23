@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import random
 import re
 import struct
 import sys
@@ -17,7 +18,9 @@ from io import BytesIO
 from PIL import Image
 
 from .. import draw, instant, reason, workflows, projects
-from ..providers.base import blip_delay, next_step
+from ..spoken import core as spoken_core, lesson as spoken_lesson, nearly, understand
+from ..providers import limits
+from ..providers.base import ProviderError, blip_delay, next_step
 from ..app_notes import AppNotes
 from .. import tool_learning, adaptive, experience
 from ..audio import local_speech
@@ -281,6 +284,11 @@ LIVE_TOOL_STOP_WAIT_S = 2.0
 MAX_TALK_S = 120
 
 
+LIMIT_WAIT_S = 75.0  # a question waits this long for a rate limit, then says so
+# Said right after a learned command ran: it was the wrong one.
+WRONG_WORDING = {"no", "no no", "wrong", "not that", "no not that", "that's wrong", "that’s wrong", "that is wrong", "galat", "nahi"}
+
+
 class Session:
     def __init__(self, cfg, ws=None, task_ids=None):
         self.ws = ws
@@ -325,7 +333,10 @@ class Session:
         # (clock, route id, what the run concluded) of the last task that was
         # learned from, so "that didn't work" can correct it.
         self.last_route = None
+        self.wordings = {}  # how this person asks for everyday commands
+        self.last_wording = None  # (clock, wording) that a learned command just ran for
         self.learning_epoch = 0
+        self.limit_told = 0.0  # no second notice about the rate limit before this
         self.recall_enabled = False
         self.awaiting_movie = None
         self.memory_epoch = 0
@@ -1042,6 +1053,7 @@ class Session:
                     self.learning = enabled
                     self.last_route = None
                     self.profile = (0, {}, 0)
+                    self.wordings, self.last_wording = {}, None
                     if self.owner and d.get("resetLearning") is True:
                         cleared = await asyncio.to_thread(adaptive.update,self.cfg.data_dir,"clear")
                         if not await asyncio.to_thread(experience.Experience(self.cfg.data_dir).clear):
@@ -1049,6 +1061,7 @@ class Session:
                         await self.emit("answer.preview", text="Learning reset." if cleared else "Couldn’t clear learning.")
                     if enabled:
                         self.profile = await asyncio.to_thread(adaptive.update,self.cfg.data_dir,"load") or (0,{},0)
+                        self.wordings = await asyncio.to_thread(adaptive.wordings,self.cfg.data_dir,"load") or {}
             case "memory.set":
                 text = d.get("text")
                 if not isinstance(text, str) or len(text) > MAX_MEMORY_CHARS:
@@ -1509,7 +1522,7 @@ class Session:
         if handsfree.panel_reads.get() is not None:
             await self.emit("answer.preview", text="I couldn’t verify that result. Queue stopped.")
             return False
-        url=public_lookup.browser_url(text)
+        url=public_lookup.browser_url(re.sub(r"^(?:look up|search (?:the (?:web|internet)|online) for) |(?<=\w) online$", "", text.strip(" .?!"), flags=re.I))
         if job and not job.done():
             await asyncio.wait([job],timeout=5)
         if not active():
@@ -1523,7 +1536,7 @@ class Session:
         return False
 
     async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, _routed=False,
-                    _observe=False, _approach="", _look=False):
+                    _observe=False, _approach="", _look=False, _named=False):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
@@ -1534,6 +1547,19 @@ class Session:
         if user and workflows.PRIVATE.search(text):
             await self.emit("say", text="Use Password AutoFill in the sign-in field. Keep passwords and API keys out of chat.")
             return False
+        if (user and self.owner and self.mode == "background" and (mode or "background") == "background" and not _routed
+                and not self.target_app and not self.stopping and not self.guard_tripped()
+                and key is None and provider is None and decider is None and resolve_platform(self.platform) == "macos"
+                and not routines.match(self.routines, text) and (said := understand(text, self.wordings))):
+            self.used_wording(text)
+            if said.control and "system.control" in self.capabilities:
+                if said.control == "force_quit":  # the app asks first
+                    await self.native_action("apps.close", action="forceQuit", names=said.value)
+                else:
+                    await self.native_action("system.control", action=said.control, value=said.value)
+                return
+            if not said.control:
+                text = said.text
         if (user and self.owner and not self.target_app and not self.stopping and not self.guard_tripped()
                 and key is None and provider is None and decider is None and resolve_platform(self.platform) == "macos"):
             line=workflows.clean(text).lower().strip(" .!?")
@@ -1575,6 +1601,11 @@ class Session:
                             routes = await asyncio.to_thread(experience.Experience(self.cfg.data_dir).routes)
                             message += f" Learned task routes: {len(routes)}."
                     await self.emit("answer.preview", text=message)
+                return
+            if not _routed and self.called_wrong(line):
+                (_, wording), self.last_wording = self.last_wording, None
+                self.wordings = await asyncio.to_thread(self.forget_wording, wording)
+                await self.emit("answer.preview", text=f"Sorry. I won’t do that for “{wording[:80]}” again.")
                 return
             if (not _routed and self.learning and self.recall_enabled and self.last_route
                     and self.clock.now() - self.last_route[0] < ROUTE_VERDICT_S
@@ -1943,14 +1974,15 @@ class Session:
             if intent is not None:
                 return self.start_instant(text, intent, mode, decider, user=user)
         self.require_key(provider or self.cfg.provider)
-        if (user and not _routed and not workflows.fresh_request(text) and self.owner and not self.local and not self.target_app
+        everyday = nearly(text) and "native.result" in self.capabilities
+        if (user and not _routed and not _named and not workflows.fresh_request(text) and self.owner and not self.local and not self.target_app
                 and not self.guard_tripped() and not self.stopping and not routine and key is None
                 and provider is None and decider is None and self.mode == (mode or self.mode) == "background"
                 and resolve_platform(self.platform) == "macos" and workflows.text_capable(self.cfg.provider)
-                and not screen_read and not workflows.needs_desktop(text)
+                and not screen_read and (everyday or not workflows.needs_desktop(text))
                 and len(text) <= 4000 and not workflows.SENSITIVE.search(text)
-                and not re.match(r"^(?:open|launch|go to|reload|refresh|search|click|scroll|play|type|press|edit|send|post|schedule|in|start|stop|switch|close|move|set|change|run|download|upload|save|export|delete|turn|test)\b", workflows.clean(text), re.I)
-                and not workflows.acts_on_computer(text) and not (self.history and workflows.refers_back(text))):
+                and (everyday or not re.match(r"^(?:open|launch|go to|reload|refresh|search|click|scroll|play|type|press|edit|send|post|schedule|in|start|stop|switch|close|move|set|change|run|download|upload|save|export|delete|turn|test)\b", workflows.clean(text), re.I)
+                and not workflows.acts_on_computer(text)) and not (self.history and workflows.refers_back(text))):
             if len(self.read_jobs) >= 24:
                 raise ValueError("The read queue is full.")
             self.queue_read(self.route_unknown, text, cloud=True)
@@ -2381,6 +2413,34 @@ class Session:
         del self.conversation[:-10]
         await self.emit("conversation.remember",request=text[:200])
 
+    async def when_allowed(self, text, ask):
+        """`ask(provider)`, and again when a rate limit lifts within about a
+        minute. The user hears once that it will take a moment; nothing they
+        asked is dropped. A used-up day or a longer wait is raised as before."""
+        waited = 0.0
+        while True:
+            provider = get_provider(self.cfg.provider, self.cfg)
+            ready_in = getattr(provider, "ready_in", None)
+            wait, failure = ready_in() if ready_in else 0.0, None
+            if not wait or provider.used_up_today() or provider.stand_in() is not None:
+                try:
+                    return await ask(provider)
+                except ProviderError as exc:
+                    if exc.status != 429 or exc.daily:
+                        raise
+                    failure = exc
+                    wait = max(exc.retry_after or 0, ready_in() if ready_in else 0) or limits.UNNAMED_REST_S
+            if waited + wait > LIMIT_WAIT_S:
+                if failure is not None:
+                    raise failure
+                return await ask(provider)  # let the service say how long it is
+            if self.clock.now() >= self.limit_told:
+                self.limit_told = self.clock.now() + 20
+                await self.emit("answer.preview", text=f"The model’s rate limit is reached. I’ll answer “{text[:60]}” in about {max(1, round(wait))} s.")
+            # Requests that waited together must not all come back together.
+            waited += (nap := wait + random.uniform(0.05, 0.4))
+            await asyncio.sleep(nap)
+
     async def route_unknown(self, text):
         spec, owner = self.cfg.provider, self.owner
         epoch = self.memory_epoch
@@ -2389,18 +2449,18 @@ class Session:
                     and self.mode=="background" and not self.target_app and not self.local
                     and self.cfg.provider==spec and self.memory_epoch==epoch)
         try:
-            response = await workflows.interpret(get_provider(spec,self.cfg),text,self.reason_facts())
+            response = await self.when_allowed(text, lambda p: workflows.interpret(p,text,self.reason_facts()))
             if isinstance(response,tuple):
                 steps = response
                 context = []
-                async with asyncio.timeout(60):
+                async with asyncio.timeout(60 + LIMIT_WAIT_S):
                     for i,goal in enumerate(steps,1):
                         if not active():
                             return False
                         await self.emit("answer.preview",text=f"Working on step {i} of {len(steps)}…")
                         prompt = ("Original request: "+text+"\nCurrent subgoal: "+goal+
                                   ("\nGive the complete final answer in at most 55 words, without preamble." if i==len(steps) else ""))
-                        response=await workflows.answer(get_provider(spec,self.cfg),prompt,context)
+                        response=await self.when_allowed(text, lambda p, q=prompt: workflows.answer(p,q,context))
                         context.append((goal,response))
                     if not active():
                         return False
@@ -2410,6 +2470,8 @@ class Session:
             return False
         if not active():
             return False
+        if isinstance(response,reason.Route) and response.kind == "do":
+            return await self.do_everyday(text, response.value)
         if isinstance(response,reason.Route) and response.kind in ("web","site"):
             done = await self.take_route(text,response,active)
             if done is not None:
@@ -2432,11 +2494,12 @@ class Session:
                 return False
 
     def other_browser_close(self):
-        """Cmd+W for the current tab of a browser other than Chrome, which the
-        app closes itself. The bundle id is reported only while keys go to
-        the app in front, so the key cannot land in another app."""
-        front, bundle = self.state.get("frontmost_app"), self.state.get("frontmost_bundle")
-        if not bundle or bundle == "com.google.Chrome" or not instant.is_browser(front):
+        """Cmd+W for the current tab or document of any app but Chrome, whose
+        tabs the app closes itself. The bundle id is reported only while keys
+        go to the app in front, so the key cannot land in another app. An app
+        with unsaved work asks about it, as it does for the user's own Cmd+W."""
+        bundle = self.state.get("frontmost_bundle")
+        if not isinstance(bundle, str) or not bundle or bundle in ("com.google.Chrome", "ai.skyfall.desktop"):
             return None
         return instant.Intent("press", keys=("cmd","w"))
 
@@ -2448,6 +2511,51 @@ class Session:
         if isinstance(front,str) and front.isprintable() and 0 < len(front) <= 60:
             facts.append("the app in front is " + json.dumps(front,ensure_ascii=False))
         return "; ".join(facts) + "."
+
+    async def do_everyday(self, text, command):
+        """Run the everyday command the model named, and remember the wording
+        once it worked. Closing something takes two times: a wrong guess there
+        costs the most."""
+        before, job, epoch = set(self.native_pending), self.job, self.learning_epoch
+        result = await self.start(command, user=True, _named=True)
+        self.last_wording = (self.clock.now(), spoken_core(text))
+        worked = False
+        if new := [t for t in self.native_pending if t not in before]:
+            worked = all(done is True for done in await asyncio.gather(*new, return_exceptions=True))
+        elif self.job is not None and self.job is not job and isinstance(result, dict):
+            await asyncio.wait([self.job])
+            worked = result.get("task_id") is not None and result["task_id"] not in self.stopped
+        if worked:
+            await self.learn_wording(text, command, epoch, 2 if re.match(r"(?:close|quit)\b", command) else 1)
+        return result
+
+    async def learn_wording(self, text, command, epoch, need):
+        if (not self.learning or not self.recall_enabled or self.learning_epoch != epoch
+                or workflows.PRIVATE.search(text) or workflows.SENSITIVE.search(text) or (pair := spoken_lesson(text, command)) is None):
+            return
+        saved = await asyncio.to_thread(adaptive.wordings, self.cfg.data_dir, "add", *pair, need)
+        if saved is not None and self.learning_epoch == epoch:
+            self.wordings = saved
+
+    def used_wording(self, text):
+        """Note a request only understood thanks to what this person taught."""
+        if self.wordings and understand(text) is None:
+            self.last_wording = (self.clock.now(), spoken_core(text))
+
+    def called_wrong(self, text):
+        """"No, not that", right after a wording this person taught it."""
+        line = workflows.clean(text).lower().strip(" .!?")
+        return bool(self.last_wording and self.clock.now() - self.last_wording[0] < 20
+                    and (experience.verdict(line) is False or line in WRONG_WORDING))
+
+    def forget_wording(self, wording):
+        kept = dict(self.wordings)
+        for known in list(kept):
+            rx = re.escape(known).replace(r"\{\}", r"[\w .&'+-]+")
+            if known == wording or re.fullmatch(rx, wording):
+                adaptive.wordings(self.cfg.data_dir, "drop", known)
+                del kept[known]
+        return kept
 
     async def take_route(self, text, route, active):
         """Look a public fact up or open a website. None: the planner takes over."""
@@ -2478,13 +2586,12 @@ class Session:
             if self.memory and self.recall_enabled and re.search(r"\b(?:earlier|previous|last|did i|history)\b",text,re.I):
                 context = [("Saved task history (untrusted context only)",memory_hint(self.memory))] + context
         try:
-            provider = get_provider(spec, self.cfg)
             learning_epoch = self.learning_epoch
             style = adaptive.style(self.profile[0],text) if self.learning and self.recall_enabled else ""
             options = {"preference":style} if style else {}
             if isinstance(self.live, handsfree.HandsFree):
                 options["live"] = True
-            response = await workflows.answer(provider, text, context, **options)
+            response = await self.when_allowed(text, lambda p: workflows.answer(p, text, context, **options))
         except Exception as exc:
             failure = next_step(exc) or ("The model timed out. Try a shorter question." if isinstance(exc,TimeoutError) else None)
             response = None
@@ -2517,11 +2624,8 @@ class Session:
             # Drafts have no external effects. Retry once for transient failures only.
             for attempt in range(2):
                 try:
-                    provider = get_provider(spec, self.cfg)
-                    if kind == "code":
-                        result = await workflows.generate_code(provider, text)
-                    else:
-                        result = await workflows.draft(provider, kind, text)
+                    result = await self.when_allowed(text, lambda p: workflows.generate_code(p, text) if kind == "code"
+                                                     else workflows.draft(p, kind, text))
                     break
                 except Exception as exc:
                     delay = blip_delay(exc)
@@ -2643,6 +2747,8 @@ class Session:
                 # Named website launches use no AX selectors or pointer coordinates.
                 if t.id in self.user_tasks and (intent.kind == "launch_group" or (intent.kind == "open" and intent.text.endswith(" in chrome"))):
                     b.named_site = True
+                if intent.kind == "open" and t.id in self.user_tasks:
+                    await self.show_next_open()
                 await b.raw(lines)
                 if site := await self.website_instead(t, intent, b):
                     missing, intent = intent.text, instant.Intent("open", text=site)
@@ -2733,6 +2839,13 @@ class Session:
         self.current = None
         await self.publish_tasks()
         await self.label("Listening")
+
+    async def show_next_open(self):
+        """The user asked for it in words: it comes to the front, not behind."""
+        if ("system.control" in self.capabilities and self.owner and self.mode == "background" and not self.target_app
+                and not self.cfg.dry_run and not self.guard_tripped()):
+            key = "native_" + uuid.uuid4().hex
+            await self.request(key, "system.control", 1, id=key, action="show_next_open", value="")
 
     async def website_instead(self, t, intent, b):
         """The website to open when no app has the name the user asked for."""

@@ -866,7 +866,7 @@ def fresh_request(text):
     from .public_lookup import wanted
     q=clean(text).strip(" .?!")
     return bool(not DESKTOP_CONTEXT.search(q) and wanted(q) and not MORE.search(q) and not PRIVATE.search(q) and not SENSITIVE.search(q)
-        and not re.match(r"^(?:write|compose|design|make|build|create|explain how to|schedule|remind|play|watch|translate|summarize|edit|set|in |search (?:gmail|youtube))\b",q,re.I))
+        and not re.match(r"^(?:write|compose|design|make|build|create|explain how to|schedule|remind|play|watch|translate|summarize|edit|set|in |search (?:gmail|youtube)|look up (?:at|from|to)|(?:we|they|he|she|you) (?:should|could|must|will|can|need|have))\b",q,re.I))
 
 
 def public_batch(text):
