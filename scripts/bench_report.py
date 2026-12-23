@@ -394,6 +394,22 @@ def simulation(runs_dir: Path) -> list[str]:
     return lines
 
 
+def ahead(runs_dir: Path) -> list[str]:
+    """Plans across several screens: bench_ahead.py."""
+    path = runs_dir / "ahead.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [
+        "", "## Planning past a screen change", "",
+        "A task across three screens (open Notes, new note, type). The real session, planner loop and safety gate, with a scripted "
+        f"planner that answers after {data['delay_s']} s and a stand-in app. {data['date']}, {data['runs']} runs each, "
+        "`scripts/bench_ahead.py`. **It shows what a plan written ahead saves, not how often a real model writes one.**", "",
+        "| plan | model calls | median | slowest |", "|---|---:|---:|---:|",
+        *(f"| {r['plan']} | {r['calls']} | {r['median_s']:.2f} s | {r['max_s']:.2f} s |" for r in data["rows"]),
+    ]
+
+
 def render(runs_dir: Path = RUNS) -> str:
     lines = [
         "# Benchmarks",
@@ -451,6 +467,7 @@ def render(runs_dir: Path = RUNS) -> str:
                 if diff:
                     lines += ["", *diff]
     lines += simulation(runs_dir)
+    lines += ahead(runs_dir)
     return "\n".join(lines) + "\n"
 
 
