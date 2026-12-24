@@ -1,0 +1,33 @@
+"""The brain's board: goal, parts and proof."""
+
+from skyfall.brain.board import Board
+from skyfall.commands import Command, parse_line
+
+
+def board(*lines):
+    b = Board()
+    for line in lines:
+        cmd = parse_line(line)
+        assert isinstance(cmd, Command) and cmd.verb == "use", cmd
+        b.take(cmd.args["tool"], cmd.args["text"])
+    return b
+
+
+def test_a_new_plan_keeps_what_was_proven():
+    b = board('goal "tidy"', 'plan "mail moved | note written"', 'proof 1 "it is in Archive"', 'plan "note written | mail moved | alarm set"')
+    assert b.left() == ["1. note written", "3. alarm set"]
+    assert b.report() == "Done: mail moved. Not done: note written; alarm set."
+
+
+def test_new_words_make_the_goal_old_until_a_new_one_is_written():
+    b = board('goal "a"')
+    b.heard("no, b")
+    assert b.stale and "BEFORE the user's last words" in b.lines()
+    b.take("goal", "b")
+    assert not b.stale
+
+
+def test_proof_needs_a_part_and_words():
+    b = board('plan "one | two"')
+    assert b.take("proof", "3: seen") and b.take("proof", "1:") and b.take("proof", "seen")
+    assert not b.take("proof", "2: the list shows it") and b.left() == ["1. one"]

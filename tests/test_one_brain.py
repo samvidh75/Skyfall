@@ -64,11 +64,44 @@ def test_a_follow_up_sees_the_conversation():
     assert "what's the capital of Mongolia" in seen[-1][0] and "Ulaanbaatar" in seen[-1][0]
 
 
+def test_a_question_before_anything_was_tried_is_thought_over_once():
+    seen, out, _ = run(lambda n, p: 'ask "Which tab do you mean?"' if n == 1 else 'use tab "switch: Inbox"\ndone "Here is Gmail."', "bring the mail one up")
+    assert "Not asked yet" in seen[1][0] and out[0].said == ["Here is Gmail."]
+
+
 def test_a_question_ends_the_turn_and_one_word_answers_it():
-    seen, out, mac = run(lambda n, p: 'ask "Gmail or the news?"' if n == 1 else 'use tab "switch: Inbox"\ndone "Here is Gmail."',
+    seen, out, mac = run(lambda n, p: 'ask "Gmail or the news?"' if n <= 2 else 'use tab "switch: Inbox"\ndone "Here is Gmail."',
                          "bring that one up", "Gmail")
-    assert len(seen) == 2 and "Gmail or the news?" in " ".join(out[0].said)
+    assert len(seen) == 3 and "Gmail or the news?" in " ".join(out[0].said)
     assert mac.desktop.selected == 0
+
+
+def test_done_needs_proof_for_every_part():
+    looks = []
+
+    def look(text):
+        looks.append(text)
+        return "MISSING: the video tab is still open" if len(looks) == 1 else "DONE"
+
+    def plan(n, p):
+        if n == 1:
+            return 'goal "Only the news is left open"\nplan "mail tab closed | video tab closed"\nuse tab "close: Inbox"\ndone "All closed."'
+        return 'proof 1 "no mail tab in the strip"\nuse tab "close: YouTube"\ndone "Both are closed."'
+
+    async def go():
+        async with Simulation() as sim:
+            sim.cfg.one_brain, n = True, []
+
+            def think(p, i):
+                n.append(p)
+                return plan(len(n), p)
+            sim.google.plan, sim.google.look = think, look
+            async with sim.client(CHROME) as mac:
+                await sim.say(mac, "shut the mail and the video", timeout=20)
+                return n, [t for t, _ in mac.desktop.tabs], mac.said()
+    prompts, tabs, said = asyncio.run(go())
+    assert "1. mail tab closed [OPEN]" in prompts[1] and "Your goal: Only the news is left open" in prompts[1]
+    assert "proven: no mail tab" in looks[1] and "YouTube" not in tabs and said == ["Both are closed."]
 
 
 def test_a_failed_tool_is_told_and_another_way_is_tried():

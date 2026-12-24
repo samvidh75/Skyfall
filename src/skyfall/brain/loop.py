@@ -2369,9 +2369,18 @@ class Brain:
     def withholds(self, cmd: Command) -> bool:
         """Words the user must not hear yet: that it is done, before anything
         showed it, or that it cannot be done, before other ways were tried."""
-        if cmd.verb != "say" or cmd.args.get("ask") or self.cfg.guide or self.cfg.dry_run:
+        if cmd.verb != "say" or self.cfg.guide or self.cfg.dry_run:
             return False
         text = cmd.args["text"]
+        if self.board is not None and not self._ask_checked and not self._explored() and (cmd.args.get("ask") or text.rstrip().endswith("?")):
+            # A question before anything was looked up or tried. It is asked
+            # when the model still wants to after thinking again.
+            self._ask_checked, self._withheld = True, ("ask", text)
+            self._turn_verbs.add("say")
+            self._log("held_back", kind="ask")
+            return True
+        if cmd.args.get("ask"):
+            return False
         if self.cfg.routes and claims.gives_up(text):
             self._withheld = ("blocked", text)
         elif self.cfg.proof and (claims.lasting(self.task) or self._pressed or self._turn_verbs & PRESSES) and claims.claims(text):
@@ -2382,6 +2391,10 @@ class Brain:
         self.print(f"held back: {text!r}")
         self._log("held_back", kind=self._withheld[0])
         return True
+
+    def _explored(self) -> bool:
+        """Something was tried or looked up in this run."""
+        return self._acted or bool(getattr(self, "tool_read", False))
 
     def _another_route(self, why: str) -> bool:
         """The run is blocked. True when it gets another way to try."""
@@ -3223,6 +3236,7 @@ class Brain:
         if self.board is not None and not self._heard:
             self.board = Board()
         self._asked_again: set[tuple] = set()
+        self._ask_checked = False
         self._sent_twice: set[tuple] = set()  # delivered a second time after the app missed it
         self._landed_at = 0.0
         self._causes: list[str] = []  # why something did not work, in order (layer 8)
@@ -3441,6 +3455,9 @@ class Brain:
                 break
             if self._withheld and self._done_summary is None and self._turn_verbs <= {"say", "note", "task"}:
                 kind, words = self._withheld
+                if kind == "ask":
+                    self.feedback.append(ASK_LATER.format(words=words[:200]))
+                    continue
                 if kind == "claim":
                     self._done_summary = words  # said instead of done: judged like done
                 elif self._another_route(words):
@@ -3653,6 +3670,10 @@ PRESSED_BEFORE = ("That press was delivered in your last turn and the screen cha
                   "If the screenshot shows the result, write done. Only if the task needs the same press once more, write it again.")
 PRESSED_ONCE = ("That press was already delivered and nothing on the screen has changed since, so it was not sent a second time (it could "
                 "send, buy or pause twice). If the task needs nothing else, write done and say exactly what you pressed. Otherwise use a different control.")
+ASK_LATER = ("Not asked yet: {words!r}. You have not looked for the answer yourself. An app or site that is not open is opened by you (its own "
+             "address, or a search in the browser), a name you do not know is searched for on the screen, in the app or in its other pages, "
+             "and of two readings the likelier one is taken when it is easy to undo. Do that now. Only if nothing you can look at would settle "
+             "it, because the request itself leaves out what only the user knows, write the same ask again.")
 PRESSED_TWICE = ("That was delivered twice and nothing on the screen changed either time, so this way is closed for this task. Reach the same result in a "
                  "different way: another control, a menu, the right mouse button, a keyboard shortcut, or the place in the picture.")
 MISSED_AFTER_S = 1.0  # an app that has not reacted by then did not take the press
