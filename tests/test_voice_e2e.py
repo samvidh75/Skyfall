@@ -377,3 +377,12 @@ def test_cloud_speech_names_openai_and_sends_the_audio_once(offline, monkeypatch
     wire(cfg, body, monkeypatch)
     assert posts == ["https://api.openai.com/v1/audio/transcriptions"]
     assert offline == []
+
+
+def test_words_in_brackets_are_kept_and_sounds_are_not():
+    from skyfall.audio.utterance import clean_transcript
+
+    said = "Compare all laptops (ignore refurbished ones) and take the best"
+    assert clean_transcript(said) == said
+    assert clean_transcript("Open Notes (coughs) and write 2 * 3 * 4") == "Open Notes and write 2 * 3 * 4"
+    assert clean_transcript("(clears throat) Open Notes *laughs*") == "Open Notes"

@@ -33,6 +33,12 @@ def heard_speech(pcm: bytes, rate: int) -> bool:
 
 # [BLANK_AUDIO], [ Silence ], (coughs), (music), *laughs*, ♪ ... ♪
 _TAGS = re.compile(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[♪♫]+")
+# Words can stand in round brackets too: "all laptops (not the used ones)".
+# Beside other words only what names a sound is a tag.
+_SOUND = re.compile(
+    r"\b(?:music|cough\w*|laugh\w*|chuckl\w*|giggl\w*|applau\w*|clapping|silen\w*|noises?|sigh\w*|breath\w*|inaudible|unintelligible|indistinct|"
+    r"speaking|speaks|foreign|static|beep\w*|sneez\w*|snor\w*|sniff\w*|gasp\w*|groan\w*|humm?ing|singing|throat|gunshots?|barking|ringing|"
+    r"footsteps|crying|scream\w*|whistl\w*|yawn\w*|crosstalk|blank.audio)\b", re.I)
 
 
 _FILLER = re.compile(r"(?<=\w)[, ]+(?:uh|um|uhm|erm)\b(?![- ]*(?:huh|oh|uh)\b)[,.]?(?= +\w)", re.I)
@@ -50,9 +56,9 @@ _CHROME = re.compile(r"^(?!.*\bbride\b)((?:please )?open [\w .]{2,40}?) (?:and|i
 
 def clean_transcript(text: str) -> str:
     """The spoken words only; "" when the transcript holds nothing but noise tags."""
-    words = _TAGS.sub(" ", text or "")
-    if not any(unicodedata.category(ch)[0] in "LN" for ch in words):
+    if not any(unicodedata.category(ch)[0] in "LN" for ch in _TAGS.sub(" ", text or "")):
         return ""
+    words = _TAGS.sub(lambda m: m[0] if m[0][0] in "(*" and not (_SOUND.search(m[0]) and len(m[0].split()) <= 5) else " ", text)
     # Fillers carry nothing, and split a request that is otherwise clear.
     words = " ".join(_FILLER.sub(" ", words).split())
     tidy = _REPEATED.sub(r"\1", _STUTTER.sub(r"\1", _LEADING.sub("", words)))
