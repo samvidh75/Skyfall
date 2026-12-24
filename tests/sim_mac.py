@@ -325,15 +325,17 @@ class Simulation:
         self._dir.__exit__(None, None, None)
         await self._google.__aexit__(None, None, None)
 
-    def client(self, front=CHROME):
+    def client(self, front=CHROME, make=None):
+        """`make(ws)`: another kind of Mac, such as the practice computer."""
         sim = self
 
         class Client:
             async def __aenter__(self):
                 self.cm = ws_connection(sim.hub.websocket, sim.path)
                 ws = await self.cm.__aenter__()
-                mac = Mac(ws, sim.google, sim.heard)
-                mac.desktop = Desktop(front)
+                mac = make(ws) if make else Mac(ws, sim.google, sim.heard)
+                if not make:
+                    mac.desktop = Desktop(front)
                 self.reader = asyncio.create_task(mac.read())
                 await mac.send("session.create", mode="background", modes=["dry-run", "background", "drive"],
                                platform="macos", capabilities=list(mac.CAPABILITIES), **owner_fields())

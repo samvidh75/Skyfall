@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import inspect
 import json
 from contextlib import asynccontextmanager
 
@@ -48,6 +49,8 @@ class FakeGoogle:
             if self.late is not None:
                 await self.late()
             reply = self.look(text) if looking else self.plan(text, images)
+            if inspect.isawaitable(reply):  # somebody else is thinking
+                reply = await reply
             if isinstance(reply, tuple):
                 status, error = reply
                 data, kind = json.dumps({"error": error}).encode(), b"application/json"
