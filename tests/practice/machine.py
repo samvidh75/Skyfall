@@ -935,7 +935,7 @@ class Solver:
         if self.at >= len(t.atoms):
             return 'say "It is as you want it."\ndone "It was already so."' if t.kind == "already" else 'done "I did it."'
         a = t.atoms[self.at]
-        if (d.where or d.front) != a.app and not any(s.act[0] == "site" for s in a.steps):
+        if (d.where or d.front) != a.app and not any(s.act[0] == "site" and not (s.until and s.until(d)) for s in a.steps):
             return f'use window "{a.app}"' if a.app in d.running else f'open "{a.app}"'
         for i in range(len(a.steps) - 1, -1, -1):
             s = a.steps[i]
