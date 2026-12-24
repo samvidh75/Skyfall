@@ -1,5 +1,6 @@
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
+import asyncio
 import base64
 import math
 import re
@@ -26,6 +27,8 @@ from ..safety.gate import (
     DOCUMENT_APPS, MODIFIER_KEYS, TEXT_INPUT_ROLES, UNKNOWN_FOCUS, SafetyGate, Verdict, _unside, command_element, plain_line,
 )
 from ..tasks.routines import Recording
+from .. import claims
+from .tools import running_apps
 
 
 def target(cmd, frame):
@@ -529,9 +532,20 @@ def client_to_session(at, frame):
     return at + (frame.t - client_ts)
 
 
+# Tools whose result the app itself checked, and those that only read.
+PROVEN = {"tab", "app", "system", "video", "seek", "remind", "research", "watch", "self"}
+READS = {"search", "help", "mac", "history"}
+BROWSER_APPS = ("Google Chrome", "Safari", "Brave Browser", "Arc", "Microsoft Edge", "Firefox")
+SCHEME = re.compile(r"(?:https?|mailto):", re.I)
+
+
 class SessionBrain(Brain):
+    _knows = ""
+    tool_proof = tool_read = False
     recording: Recording | None = None
     _recoveries = 0
+    tools = None  # server/tools.py, for the one brain
+    unsure = False  # the words were picked up by an open microphone
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
 
     def __init__(self, *args, **kwargs):
@@ -549,7 +563,73 @@ class SessionBrain(Brain):
     def notes_app(self):
         """The target app when the session has one (input goes only there),
         else the app the client reports in front."""
-        return self.executor.s.target_app or self.frontmost_app()
+        return self.executor.s.target_app or (self.tools and self.tools.where) or self.frontmost_app()
+
+    async def _run_tool(self, cmd, timing):
+        """Run a tool. What it gives is the model's to read next turn; a tool
+        that failed stops the lines after it, which counted on it."""
+        timing.dispatched_t = self.clock.now()
+        self._turn_verbs.add("use")
+        if self.tools is None or self.cfg.guide or self.cfg.dry_run or self._stopping():
+            timing.extra["verdict"] = "deny"
+            self.feedback.append(f"{cmd.raw} did not run: tools cannot be used here.")
+            self._finish_timing(timing)
+            return
+        name = cmd.args["tool"]
+        result = await self.tools.run(name, cmd.args["text"])
+        timing.extra["verdict"] = "allow"
+        self.confirmed.append(f"{cmd.as_written} ({'ok' if result.ok else 'failed'})")
+        self.feedback.append(f"{cmd.as_written} -> {'' if result.ok else 'FAILED: '}{result.text}")
+        self._log("tool", name=name, ok=result.ok)
+        if trace := getattr(self, "visual_trace", None):
+            trace(f"Tool {name}: {'ok' if result.ok else 'failed'}")
+        self._finish_timing(timing)
+        if result.ok:
+            self._did.append(cmd.as_written)
+            self.tool_proof = self.tool_proof or name in PROVEN
+            self.tool_read = self.tool_read or name in READS
+        else:
+            self._done_summary = None
+            self._refused_turn = True
+            self.interrupt("command rejected")
+
+    async def _follow_open(self, cmd):
+        """See and work in what was just opened: it stays behind the user."""
+        name = cmd.args["text"].strip()
+        if name.lower().startswith("mailto:"):
+            return
+        if SCHEME.match(name):
+            running = await running_apps()
+            name = next((a for a in BROWSER_APPS if a in running), BROWSER_APPS[0])
+        for _ in range(12):
+            if self._stopping():
+                return
+            if (await self.tools.do_window(name)).ok:
+                self.feedback.append(f"You now see and work in {name}.")
+                return
+            await asyncio.sleep(0.4)
+
+    def _nothing_done(self):
+        # Every line is the model's own judgement of a request it understood;
+        # a tool that ran or an answer that was given is something done.
+        if self.tools is not None and (self.tool_proof or self.tool_read or self.said or self._not_mine()):
+            return False
+        return super()._nothing_done()
+
+    def _not_mine(self, summary=None):
+        """The open microphone heard words that were not for Bossmouse."""
+        return self.unsure and re.match(r"\W*not for me\b", summary or self._done_summary or "", re.I) is not None
+
+    def _honest(self, summary):
+        if self.tools is not None and not self._acted and (self.tool_proof or self._not_mine(summary)):
+            return summary  # the app itself said that it was done
+        return super()._honest(summary)
+
+    async def _verify_done(self, summary):
+        if self.tools is not None and not self._acted and (
+                self.tool_proof or self._not_mine(summary) or self.said and not claims.lasting(self.task)):
+            return 1.0  # the app confirmed it, or the answer itself was the result
+        return await super()._verify_done(summary)
 
     def clicks_keep_app(self):
         """Keys go to the target's process whatever a click hits: Background
@@ -631,6 +711,10 @@ class SessionBrain(Brain):
             if assessment:
                 assessment.cancel()
             return
+        if cmd.verb == "use":
+            if assessment:
+                assessment.cancel()
+            return await self._run_tool(cmd, timing)
         if self.withholds(cmd):
             if assessment:
                 assessment.cancel()
@@ -715,6 +799,8 @@ class SessionBrain(Brain):
             await s.publish_tasks()
         elif cmd.verb in MUTATING:
             self._recoveries = 0
+            if cmd.verb == "open" and self.tools is not None and s.mode == "background":
+                await self._follow_open(cmd)
             if self.recording is not None and timing.extra.get("verdict") in ("allow", "confirm"):
                 hit = None
                 if cmd.verb in COORD_VERBS:
@@ -785,11 +871,19 @@ class SessionBrain(Brain):
                 t.extra["reported"] = (t.app_response_t, t.feedback_t)
 
     async def _turn(self, turn):
+        if self.tools is not None:
+            self.hints = [h for h in self.hints if h is not self._knows]
+            self.private_hints = [h for h in self.private_hints if h is not self._knows]
+            if know := self.tools.knows(self.notes_app()):
+                self._knows = know
+                self.hints.append(know)
+                self.private_hints.append(know)
         result = await super()._turn(turn)
         await self.report_updates()
         return result
 
     async def run(self, task):
+        self.tool_proof = self.tool_read = False
         result = await super().run(task)
         await self.report_updates()
         return result

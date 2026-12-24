@@ -66,6 +66,8 @@ VERBS = {
     "open",
     "ink",
     "copy",
+    "use",
+    "ask",
 } | INK_VERBS
 VERB_ALIASES = {
     "doubleclick": "double",
@@ -114,6 +116,7 @@ MIN_COPY_PX = 8  # copy X Y W H: smaller than this is a slip, not a picture
 MAX_TYPE_CHARS = 2_000
 MAX_POINT_CHARS = 200
 MAX_OPEN_CHARS = 200
+MAX_USE_CHARS = 300
 MAX_LABEL_CHARS = 120
 MAX_ELEMENT_ID = 100_000
 _ELEMENT = re.compile(r"#(\d{1,6})\b(.*)$", re.S)
@@ -415,6 +418,24 @@ def parse_line(
 
     if verb in INK_VERBS:
         return draw.parse(verb, verb_word, rest, raw, index, in_bounds, (width, height), elements, Command)
+
+    if verb == "use":
+        # use NAME "value": a tool of the session (server/tools.py), never sent to the client.
+        um = re.match(r"([a-z]+)\b\s*([\"'].*)$", rest, re.S)
+        if um is None:
+            return None if verb_word[0].isupper() else bad('use needs a tool: use NAME "value"')
+        if _unterminated_quote(um[2]):
+            return bad("unterminated quoted string")
+        value = _unquote(um[2])
+        if len(value) > MAX_USE_CHARS or not value.isprintable():
+            return bad(f"a tool takes one line of at most {MAX_USE_CHARS} characters")
+        return Command("use", {"tool": um[1], "text": value}, raw, index)
+
+    if verb == "ask":
+        # A question ends the turn: the user answers with their next words.
+        if _unterminated_quote(rest) or not _unquote(rest).strip():
+            return None if verb_word[0].isupper() else bad('ask needs one quoted question')
+        return Command("say", {"text": _unquote(rest), "ask": True}, "say " + quote(_unquote(rest)), index)
 
     if verb in STRING_VERBS:
         quoted = len(rest) >= 2 and rest[0] in "\"'" and rest[-1] == rest[0]

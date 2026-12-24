@@ -480,6 +480,27 @@ class HandsFree:
         finally:
             utterance_timing.reset(token)
 
+    async def to_the_mind(self, raw, text, submitted):
+        """The words as they were heard. What they mean, whether they change
+        the running task and whether they were for Bossmouse at all is judged
+        by the one brain, not by their wording."""
+        s = self.s
+        addressed = bool(ADDRESSED.match(clean_transcript(raw)))
+        if len(text.split()) < 2 and not (addressed or s.awaits_reply() or s.instant_control(text)):
+            self.missed = (time.monotonic(), raw)
+            return
+        s.overheard = not (addressed or s.awaits_reply())
+        await s.emit("live.transcript", role="user", text=text[:2000], final=True)
+        text = re.sub(r"^(?:skyfall|boss ?mouse)[, ]+", "", text, flags=re.I)
+        if s.turn_busy() and getattr(s.planning, "tools", None) is None and not s.instant_control(text):
+            await self.after_this(text, submitted)
+            return
+        token = utterance_timing.set([submitted, time.monotonic(), False])
+        try:
+            await s.start(text, user=True)
+        finally:
+            utterance_timing.reset(token)
+
     async def drain(self):
         """Keep transcription free for corrections while the desktop is busy."""
         s = self.s
@@ -600,6 +621,7 @@ class HandsFree:
                         not self.early and not self.overlap and s.live is self and allowed(s)
                         and turn == self.turn
                         and not s.turn_busy()
+                        and not getattr(s, "one_mind", lambda _: False)(text)
                         and (
                             PLAY.match(text)
                             or re.fullmatch(r"open you\s*tube[,.]? (?:and then|and play|then play)", text, re.I)
@@ -623,6 +645,9 @@ class HandsFree:
                         await s.stop(notify=False)
                     self.pending.clear()
                 self.said = (text, ended)
+                if getattr(s, "one_mind", lambda _: False)(text) and not is_stop(text):
+                    await self.to_the_mind(raw, text, submitted)
+                    continue
                 # An everyday command in any wording is for Bossmouse.
                 wrong = getattr(s, "called_wrong", lambda _: False)(text)
                 everyday = None if manual.learn_request(text) or replacement(text) or _LATE.search(text) or PLAY.match(text) else spoken.understand(text, getattr(s, "wordings", None))

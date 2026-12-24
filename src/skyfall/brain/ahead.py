@@ -21,7 +21,7 @@ from ..commands import LineParser, element_names
 EXPECT = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)?`?expect\s+[\"“”']([^\"“”]{1,80}?)[\"“”']`?\s*$", re.I)
 _LOOSE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)?`?expect\b", re.I)
 _NAMED = re.compile(r"^(press|click|focus|type)\s+#\s*[\"“”]([^\"“”]{1,80})[\"“”](.*)$", re.I | re.S)
-_BLIND = re.compile(r"^(?:type|press|hold|release|open|wait|say|note|task|done)\b(?!\s*#)(?!\s+mouse\b)", re.I)
+_BLIND = re.compile(r"^(?:type|press|hold|release|open|wait|say|note|task|done|use|ask)\b(?!\s*#)(?!\s+mouse\b)", re.I)
 EXPECT_S = 6.0
 MAX_STAGES = 4
 

@@ -182,3 +182,19 @@ def _no_remembered_rate_limits():
     from skyfall.providers.limits import GEMINI
 
     GEMINI.clear()
+
+
+# Written for the chain of wording rules that stands in while no model can
+# answer (Config.one_brain off). Every other test runs with the one brain.
+STAND_IN_CHAIN = {
+    "test_exact_words", "test_scenarios", "test_spoken", "test_mind", "test_look_first", "test_first_mac_test", "test_talk",
+    "test_never_gives_up", "test_research", "test_manual", "test_while_working", "test_learns_on_gemini",
+}
+
+
+@pytest.fixture(autouse=True)
+def _stand_in_chain(request, monkeypatch):
+    if request.module.__name__.rpartition(".")[2] in STAND_IN_CHAIN:
+        from skyfall.server.session import Session
+
+        monkeypatch.setattr(Session, "one_mind", lambda self, text: False)

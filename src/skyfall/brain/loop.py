@@ -511,6 +511,9 @@ class Brain:
         # The route this run takes, for experience.py. None: not recorded.
         self.trail: Trail | None = None
         self.budget = RunBudget(self.cfg.max_turns, self.cfg.max_seconds)
+        self.system_extra = ""  # more of the system prompt (ONE_BRAIN and the session's tools)
+        self._heard = ""  # said by the user during this run, not yet taken in
+        self._question = False  # this turn asked the user something
         self.on_extend: Callable[[float], None] | None = None  # called with the seconds left after an extension
         self._extended = False  # said once that the run goes past max_turns
         self._turn_ran = False  # an action line of this turn ran without an error
@@ -659,6 +662,15 @@ class Brain:
             if text.strip() != self.task.strip():
                 self.feedback.append(f"The user finished speaking; full request: {text!r}")
                 self.task = text
+
+    def hear(self, text: str) -> None:
+        """The user spoke while this run works. The model reads the new words
+        with everything it knows of the run, and decides what they change."""
+        self.transcript.append(text)
+        self.task = f"{self.task}\nWhile you worked, the user then said: {text}"
+        self._heard = text
+        self.interrupted.set()
+        self._log("heard_during_run", chars=len(text))
 
     def _cursor_px(self, frame: Frame) -> tuple[int, int] | None:
         if not self.cursor or frame.display is None:
@@ -1501,6 +1513,7 @@ class Brain:
         elif cmd.verb == "say":
             self.print(f'say: "{cmd.args["text"]}"')
             self.said.append(cmd.args["text"])
+            self._question = self._question or bool(cmd.args.get("ask"))
         elif cmd.verb in ("answer", "el_answer"):
             self.print(f"answer: {len(cmd.args['text'])} chars")
             self.said.append(cmd.args["text"])
@@ -2076,6 +2089,7 @@ class Brain:
             draw=self.cfg.draw,
             draw_visible=self.cfg.draw_visible,
         )
+        prompt += self.system_extra
         if self.cfg.guide and getattr(self, "answer_only", False):
             prompt = (
                 'You are Bossmouse, answering a visual question. Output exactly one line: say "your answer". '
@@ -2322,15 +2336,30 @@ class Brain:
         # The dispatcher may have stopped after the provider's last chunk.
         return n_cmds, stopped or self.killswitch.stopped
 
+    def _take_in_words(self) -> None:
+        said, self._heard = self._heard, ""
+        self._done_summary = None
+        self._repeat_streak = self._refused_streak = 0
+        self._prev_actions = []
+        self.budget.renew(self.clock.now())
+        if self.on_extend is not None:
+            self.on_extend(self.budget.deadline - self.clock.now())
+        self.feedback.append(
+            f"The user just said: {said!r}. Their newest words win. If they change or correct the request, drop the old plan and do what "
+            "they mean now, and undo what was done wrong if that is simple. If they add something, do that too. If they were clearly not "
+            "talking to you, go on as before. Look at the screen first.")
+
     def _asked(self) -> bool:
         """This turn said something and did nothing else: no action, no wait,
         no pointing or inspecting, no done."""
+        if self._question:
+            return True
         return "say" in self._turn_verbs and self._turn_verbs <= {"say", "note", "task"}
 
     def withholds(self, cmd: Command) -> bool:
         """Words the user must not hear yet: that it is done, before anything
         showed it, or that it cannot be done, before other ways were tried."""
-        if cmd.verb != "say" or self.cfg.guide or self.cfg.dry_run:
+        if cmd.verb != "say" or cmd.args.get("ask") or self.cfg.guide or self.cfg.dry_run:
             return False
         text = cmd.args["text"]
         if self.cfg.routes and claims.gives_up(text):
@@ -3131,7 +3160,7 @@ class Brain:
         return wait is not None and self._limited <= len(WAITS_S) and await self._wait_limit(wait, turn)
 
     async def _run(self, task: str) -> RunResult:
-        self.task = task
+        self.task = f"{task}\nThe user then said: {self._heard}" if self._heard else task
         self._limited, self._limit_waited = 0, 0.0
         self._chosen, self._no_stand_in = None, set()
         self._acted = self._pressed = self._doubted = self.claimed = False
@@ -3183,10 +3212,13 @@ class Brain:
                 if released:
                     self.print(f"released held input: {' '.join(e.describe() for e in released)}")
                 self.print("interrupted: waiting for the user to be idle for 1.5 s")
-                while self.user_idle and self.user_idle() < 1.5 and not self.killswitch.stopped:
+                while not self._heard and self.user_idle and self.user_idle() < 1.5 and not self.killswitch.stopped:
                     await asyncio.sleep(0.1)
                 self.interrupted.clear()
-                self.feedback.append("The user interrupted; re-check the screen before acting.")
+                if self._heard:
+                    self._take_in_words()
+                else:
+                    self.feedback.append("The user interrupted; re-check the screen before acting.")
             if (why := await self._wait_frames()) is not None:
                 result.status, result.error = "error", f"the app stopped sending the screen: {why}"
                 self.print(f"stopped: {result.error}")
@@ -3213,6 +3245,7 @@ class Brain:
             self._turn_strokes = self._stroke_points = 0
             self._stroke_capped = False
             self._turn_verbs = set()
+            self._question = False
             self._withheld = None
             await self._route_hint()
             self._turn_actions, self._repeat_blocked = [], []
@@ -3329,6 +3362,10 @@ class Brain:
             if self.killswitch.stopped:  # also when a line stopped it after the stream ended
                 result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
                 break
+            if self._heard:  # what was finished is judged again with the new words
+                self.interrupted.clear()
+                self._take_in_words()
+                continue
             if self.cfg.guide and self._showed and (self._done_summary is not None or not self._inspected):
                 # Answered (or nothing more to look at): the user acts next.
                 # Nothing changed on screen, so there is nothing to verify.

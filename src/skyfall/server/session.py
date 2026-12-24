@@ -36,7 +36,7 @@ from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from .. import skills_local
 from ..brain import BrainConfig
 from ..brain.loop import REFUSED_STUCK, edits_picture
-from ..brain.prompt import BACKGROUND_HINT, FRONT_HINT
+from ..brain.prompt import BACKGROUND_HINT, FRONT_HINT, ONE_BRAIN
 from ..commands import element_name, element_role, PIXELS
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
@@ -60,6 +60,7 @@ from ..elements import FRONT_ELEMENTS, ElementStore
 from ..types import Frame
 from .dispatch import INPUT_NOT_ALLOWED, DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted, planner_feedback
 from . import routines
+from .tools import HELP, Tools, running_apps
 
 HEADER = struct.Struct(">BdI")
 OVERLAY_CHARS = 40  # the app's overlay label (CompanionNotice.limit)
@@ -69,6 +70,12 @@ GUIDE_HISTORY = 6  # earlier question/answer pairs a Guide follow-up sees
 # Planners with a local process to start before the first request (Codex's
 # app-server). HTTP providers already reuse one pooled connection.
 WARM_VENDORS = {"chatgpt", "codex"}
+# Done at once without a model, like stop.
+INSTANT_CONTROLS = {"volume_up", "volume_down", "volume_set", "mute", "unmute", "pause", "resume", "next_track", "previous_track",
+                    "brightness_up", "brightness_down", "screenshot", "lock_screen"}
+# The control itself is named: "bring that up" may mean anything.
+NAMES_CONTROL = re.compile(r"\b(?:volume|sound|awa+z|mute|unmute|loud|louder|quieter|softer|pause|resume|brightness|brighter|dimmer|screenshot|"
+                           r"(?:song|track)|lock (?:the |my )?(?:screen|mac|computer))\b", re.I)
 TASK_HISTORY = 20  # earlier requests and how they ended, for follow-ups ("that game", "under that")
 ROUTE_VERDICT_S = 5 * 60  # how long "that didn't work" is about the last task
 HISTORY_TTL_S = 30 * 60  # an earlier task is context for half an hour
@@ -469,6 +476,8 @@ class Session:
         self.platform = None
         self.app_notes = getattr(cfg, "app_notes", True)  # per-app notes in the prompt
         self.last_error = None
+        self.next_words = None  # a request waiting for something short to finish
+        self.asked_at = None  # when a task last ended with a question to the user
         self.native_lock = asyncio.Lock()
         self.native_pending = set()
         self.capabilities = set()
@@ -1006,7 +1015,8 @@ class Session:
             if not text:
                 await self.emit("error", code="audio", message="No speech heard")
                 return
-            if not is_stop(text):
+            one_mind = self.one_mind(text)  # reads the words as they were said
+            if not is_stop(text) and not one_mind:
                 if self.learning and self.recall_enabled and self.owner and self.mode=="background" and not self.target_app:
                     text = adaptive.rewrite(text, self.profile[1] | self.session_aliases)
                 text = handsfree.focus_math(text) or workflows.spoken_browser(text)
@@ -1024,7 +1034,7 @@ class Session:
                 await self.stop()
                 return
             if not self.guard_tripped():
-                correction = handsfree.replacement(text)
+                correction = None if one_mind else handsfree.replacement(text)
                 if correction and not self.stopping and (self.live is None or isinstance(self.live, handsfree.HandsFree)):
                     if self.owner:
                         await self.emit("speech.cancel")
@@ -1032,7 +1042,7 @@ class Session:
                         await self.stop(notify=False)
                     text = correction
                 if not self.guard_tripped():
-                    if (self.owner and self.mode == "background" and not self.target_app
+                    if (not one_mind and self.owner and self.mode == "background" and not self.target_app
                             and self.live is None and asyncio.current_task() is not self.spoken_runner
                             and (self.turn_busy() or self.spoken_queue)
                             and not workflows.tab_operation(text) and not workflows.foreground_close(text)
@@ -1779,14 +1789,30 @@ class Session:
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
-        if user and self.owner and self.mode == "background" and not self.target_app and not self.local:
+        if user and self.watch.lesson and self.watch.lesson.asked and watch.shown(text) and await self.lesson_or_history(text):
+            return  # the end of what the user was showing
+        # The words as they were given, by the user or on the owner's control
+        # socket: no step before this one has read or changed them.
+        own_words = (not (_routed or _named or _prepared or _look or _approach or _thought) and key is None and provider is None
+                     and decider is None)
+        one_mind = (own_words and (mode or self.mode) == self.mode and self.offer is None and self.one_mind(text)
+                    and not self.instant_control(text))
+        if user and self.owner and self.mode == "background" and not self.target_app and not self.local and not one_mind:
             from ..public_lookup import alphabet_share_symbol
             if symbol := alphabet_share_symbol(workflows.clean(text)):
                 text = "Stock price of " + symbol
-        fresh = (user and self.talks() and not (_routed or _named or _prepared or _look or _approach or _thought) and key is None
-                 and provider is None and decider is None)
+        fresh = user and self.talks() and own_words
         if fresh:
             self.talk.heard(self.clock.now(), self.talk_scope, text)
+        if one_mind:
+            unsure, self.overheard = self.overheard, False
+            if self.turn_busy():
+                if getattr(self.planning, "tools", None) is not None:
+                    self.planning.hear(text)
+                else:  # something short is finishing: these words come right after it
+                    self.next_words = asyncio.create_task(self.when_free(text, unsure, user))
+                return
+            return await self.run_request(text, unsure, user)
         if fresh and (mode or self.mode) == "background" and not self.target_app and await self.lesson_or_history(text):
             return
         if user and workflows.PRIVATE.search(text):
@@ -2596,6 +2622,9 @@ class Session:
                 front = front if isinstance(front, str) else ""
                 guessed = "" if where or mind.named_app(t.title) else mind.browser_work(t.title, front)
                 where = where or mind.named_app(t.title) or guessed or front
+                if tools := getattr(b, "tools", None):  # the model goes where it needs to
+                    where = front  # it stays in the window the user spoke about, whatever they do meanwhile
+                    guessed = ""
                 try:
                     if where:
                         since = self.clock.now()
@@ -2611,7 +2640,13 @@ class Session:
                             self.fresh_after = since
                             await self.fresh(allow_held=True)
                     if routine is None:
+                        if tools and where and placed:
+                            tools.where = where
                         result = await b.run(t.title)
+                        while tools and b._heard and not self.stopping and not self.guard_tripped():
+                            words, b._heard = b._heard, ""  # said as the run was ending
+                            b.said = []
+                            result = await b.run(words)
                     else:
                         result = await routines.replay(b, routine)
                         if result is None:
@@ -2627,9 +2662,12 @@ class Session:
                             result = await b.run(routine.request)
                 finally:
                     self.planning = None
-                    if where:
+                    if where or (tools and tools.where):
                         with suppress(Exception):
                             await self.emit("system.control", action="work_in", value="")
+            if tools and b.unsure and result.status == "done" and re.match(r"\W*not for me\b", result.summary or "", re.I):
+                log("Not for Bossmouse")
+                b.claimed, result.summary = False, ""
             if b.cfg.guide and self.mode == "guide":
                 shown = "; ".join(b.confirmed)
                 self.guide_history.append((t.title[:300], shown[:600] or "(nothing)"))
@@ -2682,6 +2720,7 @@ class Session:
                 self.tasks.note(result.summary or result.status, t.id)
                 if result.status == "asked":
                     self.asked.add(t.id)
+                    self.asked_at = self.clock.now()
                 elif ((not b.said or b.claimed) and result.summary and self.owner and self.mode == "background"
                       and not self.target_app and not self.guard_tripped() and not self.stopping):
                     await self.emit("say", text=planner_feedback(result.summary[:500]))
@@ -3318,6 +3357,86 @@ class Session:
         company and key, so nothing goes anywhere new."""
         other = mind.SISTERS.get(spec or self.cfg.provider)
         return get_provider(other, self.cfg) if other else None
+
+    def one_mind(self, text):
+        """Is `text` read by the one brain? Always, where it can see and act
+        and a model has requests left. Its wording never matters."""
+        if not (self.cfg.one_brain and self.owner and self.mode == "background" and not self.target_app and not self.local
+                and not self.stopping and not self.guard_tripped() and resolve_platform(self.platform) == "macos"
+                and {"native.result", "system.control"} <= set(self.capabilities) and workflows.text_capable(self.cfg.provider)
+                and 0 < len(text.strip()) <= 4000 and not workflows.PRIVATE.search(text) and not routines.match(self.routines, text)):
+            return False
+        try:
+            self.require_key(self.cfg.provider)
+            provider = get_provider(self.cfg.provider, self.cfg)
+        except Exception:
+            return False
+        if not getattr(provider, "supports_images", False):
+            return False
+        spent = getattr(provider, "used_up_today", None)
+        return not (spent and spent() and provider.stand_in() is None)
+
+    def awaits_reply(self):
+        """A question was just asked: even one word is an answer."""
+        return self.asked_at is not None and self.clock.now() - self.asked_at < 120
+
+    def instant_control(self, text):
+        """Sound, media keys, brightness and the like, said in a few words:
+        done at once, like stop. Everything else is understood by the model."""
+        said = understand(text, None) if len(text.split()) <= 5 and NAMES_CONTROL.search(text) else None
+        return said is not None and said.control in INSTANT_CONTROLS
+
+    async def when_free(self, text, unsure, user):
+        async with asyncio.timeout(60):
+            while self.turn_busy():
+                await asyncio.sleep(0.05)
+        if self.one_mind(text):
+            await self.run_request(text, unsure, user)
+
+    async def run_request(self, text, unsure=False, user=True):
+        """The user's own words, straight to the one brain. It gets the
+        conversation, the screen and what it can do, and works out the rest."""
+        self.idle()
+        b = self.brain(planning=True)
+        b.tools, b.unsure = Tools(self), unsure
+        b.system_extra = ONE_BRAIN + HELP
+        b.gate.planned_for = text
+        b.hints.append("Now: " + time.strftime("%A %d %B %Y, %H:%M") + ".")
+        if apps := await running_apps():
+            b.hints.append("Apps with windows now: " + ", ".join(apps) + ".")
+        if user and self.learns_routes():
+            b.trail, b.route_epoch = experience.Trail(), self.learning_epoch
+            store = experience.Experience(self.cfg.data_dir)
+            for known in (await asyncio.to_thread(store.habit_hint, self.state.get("frontmost_app")),
+                          await asyncio.to_thread(store.hint, text, self.route_scope())):
+                if known:
+                    b.hints.append(known)
+                    b.private_hints.append(known)
+        if user and self.may_learn_apps():
+            async def find_help(why):
+                app = manual.known_app(b.notes_app())
+                return await self.manual_hint(text, app) if app else ""
+
+            b.find_help = find_help
+        if unsure:
+            b.hints.append("An open microphone picked these words up. If they are clearly not for a computer (people talking to each other, a "
+                           'video, thinking aloud), write only done "not for me". If they can be a request or question for you, they are.')
+        if not self.confirmations:
+            b.hints.append(APPROVED)
+            b.approved_once = True
+        if self.turn_busy():  # another request came first while the apps were listed
+            raise ValueError("busy, stop the active task first")
+        t = self.tasks.add(text, activate=True)
+        if self.telemetry:
+            self.telemetry.event("task_start", task_id=t.id, mode=self.mode, one_brain=True)
+        if user:
+            self.user_tasks.add(t.id)
+        self.stopped.discard(t.id)
+        self.asked.discard(t.id)
+        self.current = t.id
+        self.planning = b  # words said from now on go to this run
+        self.job = asyncio.create_task(self.plan(b, t))
+        return self.describe(t)
 
     def thinks(self, text):
         """Is `text` for the understanding step (mind.py)? Not when a rule
@@ -4508,6 +4627,8 @@ class Session:
         self.stopping = True
         try:
             cancelled = list(self.read_jobs)
+            if self.next_words and not self.next_words.done():
+                cancelled.append(self.next_words)
             cancelled.extend(t for t in self.project_jobs if not t.done())
             if self.audit_job and not self.audit_job.done():
                 cancelled.append(self.audit_job)

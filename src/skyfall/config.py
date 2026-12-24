@@ -261,6 +261,11 @@ class Config:
     # ws:// to a host that is not this Mac is refused unless this is set.
     dexter_allow_cleartext: bool = False
 
+    # One model reads every request with the screen in view and works out the
+    # steps itself (server/session.py `run_request`). False: the older chain
+    # of wording rules, which also stands in while no model can answer.
+    one_brain: bool = True
+
     # voice
     stt: str = "openai:gpt-4o-mini-transcribe"  # "whisper-local" keeps the audio on this Mac
     # Spoken language as an ISO 639-1 code ("es", "fr", "pt-BR" -> "pt"); ""

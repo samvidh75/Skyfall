@@ -25,6 +25,7 @@ _KINDS = {
     "document": ("docx doc pages pdf txt md rtf", r"documents?|docs?|word files?|resumes?|cv|essays?|reports?|invoices?"),
     "file": ("", r"files?|exports?"),
 }
+KINDS = tuple(_KINDS)
 _KIND = "|".join(rx for _, rx in _KINDS.values())
 _MADE = r"(?:made|created|exported|rendered|recorded|edited|finished|saved|downloaded|took|taken|captured|shot|filmed|wrote|got|received|designed)"
 _ASK = re.compile(
