@@ -68,6 +68,9 @@ VERBS = {
     "copy",
     "use",
     "ask",
+    "goal",
+    "plan",
+    "proof",
 } | INK_VERBS
 VERB_ALIASES = {
     "doubleclick": "double",
@@ -430,6 +433,14 @@ def parse_line(
         if len(value) > MAX_USE_CHARS or not value.isprintable():
             return bad(f"a tool takes one line of at most {MAX_USE_CHARS} characters")
         return Command("use", {"tool": um[1], "text": value}, raw, index)
+
+    if verb in ("goal", "plan", "proof"):
+        # The brain's own board (brain/board.py): kept here, never sent to the client.
+        bm = re.match(r"(#?\d+)?\s*[:.]?\s*([\"'].*)$", rest, re.S)
+        if bm is None or _unterminated_quote(bm[2]):
+            return None if verb_word[0].isupper() else bad(f'{verb} needs quoted text: {verb} {"1 " if verb == "proof" else ""}"..."')
+        text = " ".join(_unquote(bm[2]).split())[:2000]
+        return Command("use", {"tool": verb, "text": f"{bm[1]}: {text}" if bm[1] else text}, raw, index)
 
     if verb == "ask":
         # A question ends the turn: the user answers with their next words.

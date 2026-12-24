@@ -17,6 +17,7 @@ from ..act.quartz import DryRunBackend
 from ..act.executor import Executor, ExecResult
 from ..brain.loop import STOPPED_BEFORE_SEND, Brain
 from ..clock import ActionTiming
+from ..brain.board import NAMES
 from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, describe_command, parse_line
 from ..elements import _clean_text
 from ..open_links import carries_data
@@ -578,6 +579,14 @@ class SessionBrain(Brain):
             self._finish_timing(timing)
             return
         name = cmd.args["tool"]
+        if name in NAMES:
+            timing.extra["verdict"] = "allow"
+            self._turn_verbs.discard("use")
+            self._turn_verbs.add("note")
+            if wrong := self.board.take(name, cmd.args["text"]):
+                self.feedback.append(f"{cmd.raw[:80]}: {wrong}.")
+            self._finish_timing(timing)
+            return
         result = await self.tools.run(name, cmd.args["text"])
         timing.extra["verdict"] = "allow"
         self.confirmed.append(f"{cmd.as_written} ({'ok' if result.ok else 'failed'})")

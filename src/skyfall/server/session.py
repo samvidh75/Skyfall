@@ -16,11 +16,13 @@ from contextlib import AsyncExitStack, contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import asdict, replace
 from io import BytesIO
+from urllib.parse import unquote_plus
 
 from PIL import Image
 
 from .. import draw, heard, instant, mac_facts, manual, mind, public_lookup, reason, recent_files, research, workflows, projects
 from ..spoken import core as spoken_core, correction as spoken_correction, lesson as spoken_lesson, moment as spoken_moment, nearly, understand, several as spoken_several
+from ..brain.board import Board
 from ..providers import limits
 from ..providers._http import preconnect
 from ..providers.base import ProviderError, blip_delay, next_step
@@ -277,6 +279,8 @@ def failure_message(result) -> str:
         text = "I tried, but I can’t see that it worked: " + reason.partition(": ")[2]
     else:
         text = "Task ended without verification" + (f": {reason}" if reason else "")
+    if report := " ".join(redact(getattr(result, "report", "") or "").split()):
+        return f"{text[:200].rstrip('.')}. {report}"[:500]
     return text[:300]
 
 
@@ -2761,6 +2765,9 @@ class Session:
                     candidate = b.recording.candidate(result.status)
             else:
                 message = failure_message(result)
+                if tools and self.limit_hit and t.id in self.user_tasks:
+                    message = "The AI limit is used up for now. I kept this task: say “carry on” later and I go on from here. " + (getattr(result, "report", "") or message)
+                    message = message[:500]
                 if result.status == "timeout" or timed_out(result.error or ""):
                     message = with_hint(message, slow_local_hint(self.cfg, self.platform))
                 self.tasks.note(failure_note(result, message), t.id)
@@ -3435,6 +3442,7 @@ class Session:
         b = self.brain(planning=True)
         b.tools, b.unsure = Tools(self), unsure
         b.system_extra = ONE_BRAIN + HELP
+        b.board = Board()
         b.gate.planned_for = text
         if self.unfinished and self.talks():
             did = "; ".join(self.got_done)

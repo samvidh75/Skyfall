@@ -110,6 +110,12 @@ async def one(task, think, timeout=60.0, watch=None) -> dict:
         gone = asyncio.create_task(missing.wait())
         run = asyncio.create_task(sim.say(mac, task.said[0], timeout=timeout))
         await asyncio.wait({gone, run}, return_when=asyncio.FIRST_COMPLETED)
+        if task.then and run.done() and not run.exception() and not spoken.is_set() and not (limited and d.faults.at < len(calls)):
+            # It was finished before the user changed their mind: they say so now.
+            talk.cancel()
+            start = len(mac.events)
+            run = asyncio.create_task(sim.say(mac, task.said[1], timeout=timeout))
+            await asyncio.wait({gone, run}, return_when=asyncio.FIRST_COMPLETED)
         if not run.done():
             left = "waiting"
         elif run.exception():

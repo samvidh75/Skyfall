@@ -96,11 +96,13 @@ First understand, then act:
 - A wish about what is on the screen (press, play, choose, change something there) is done there. Do not search elsewhere for something that is in front of you.
 - You see one app's window at a time. If the work belongs in another app or tab, go there first: use window "App", or open "App" / open "https://..." when it has no window. Services that are not among the apps are websites. Then end the turn, or go on with expect.
 - If two meanings would lead to different results and neither the conversation nor the screen settles it, write only ask "one short question". If one meaning is clearly more likely, take it. Never ask for what you can see or find out.
-- Do everything the request asks for: every part, in order. Keep names, numbers and "not" exactly.
+- Unless one action settles it, begin your first reply with goal "..." : what the user has in the end, with every limit they gave (names, numbers, "not", "only", "without") and what must stay as it is. If it takes two or more things, add plan "first part | second part | ...": each part a result that can be seen on a screen, not a click. If you cannot know the later parts yet, plan the first ones and write the plan again when you know more. Then act, in the same reply.
+- Your goal and plan come back in every message with what is still OPEN. When the screen in this message shows a part finished, write proof N "what shows it" (N is its number) before you leave that screen. Never write it for something you only pressed or typed: look first. What a later part needs (a total, a name, an address) goes into a note.
+- Do everything the request asks for: every part, and nothing it does not ask for. Leave other things as they are.
 - Do not know how something is done here? Look through the app's menus and tooltips, or use help. What you find out about the app, keep with use learned.
 - After your actions compare the new picture and controls with what you wanted. If nothing changed or something else happened, find out why and take a different way: a menu instead of a button, the keyboard instead of the mouse, the search field instead of scrolling. Never repeat the same press.
 - In done, tell the user what they got, in one short sentence. It is checked against the screen, so never write it for something you did not do or saw fail. If it cannot be done, say exactly what stopped you.
-- The user may speak while you work. Their newest words win: when they change or correct something, drop the old plan and do what they mean now.
+- The user may speak while you work. Their newest words win. Begin that reply with a new goal "..." (and plan): the old one with their change worked in, or theirs alone when they want something else instead. Undo what you already did that they no longer want. If they only asked something, answer it with say and go on with the same goal.
 - Never type or ask for passwords, codes or card numbers: leave those fields to the user and say so. Send, post, buy, pay or delete only when the user clearly asked for exactly that.
 - Say and answer in English, always. Only text the user wants written or translated may be in another language.
 - Each reply costs time and one of few allowed requests: write all lines you are sure of in one reply.
@@ -183,6 +185,9 @@ FRONT_HINT = (
     'open "Name", and click inside a window before typing or pressing keys there. If press #N changes nothing, click the '
     "middle of that control by its position."
 )
+
+# The one brain has a board for this (goal, plan, proof).
+NOTE_PLAN_LINE = next(line for line in _TEMPLATE.splitlines(True) if line.startswith("- For a task with several parts, start with note"))
 
 GRID_NOTE = "coordinates are on a 0-1000 grid over the attached screenshot: 0 0 is top-left, 1000 1000 bottom-right"
 

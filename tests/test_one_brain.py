@@ -99,7 +99,7 @@ def test_new_words_replace_the_running_plan():
                     await gate.wait()
 
             sim.google.late = late
-            sim.google.plan = lambda p, i: 'use tab "close: Inbox"\ndone "Closed Gmail."' if "then said" not in p else 'use tab "close: YouTube"\ndone "Closed YouTube."'
+            sim.google.plan = lambda p, i: 'use tab "close: Inbox"\ndone "Closed Gmail."' if "then said" not in p else 'goal "The YouTube tab is closed, the mail tab stays"\nuse tab "close: YouTube"\ndone "Closed YouTube."'
             async with sim.client(CHROME) as mac:
                 s = mac.session
                 await s.start("close the mail tab", user=True)
