@@ -40,3 +40,7 @@ The code's defaults are not changed. The repository never makes a model that fai
 | `gemini-3.5-flash-lite` | 1 | 0 of 11 |
 
 "Did not say so" was found by the words of the last message, so it is close, not exact. The same tasks were not run on the code from before the fix, so these numbers do not show how much the fix changed.
+
+## Step 6: 25 new requests in real apps
+
+Run on 24 December, old version (07247bb, the installed one) and new version (2982139), both answering with `gemini-3.5-flash-lite`. Apps closed and Bossmouse restarted before every run; who went first switched. Google's limit ran out on requests 24 and 25, so they count as not tested: 23 compared. The new version used about twice as many model requests (113 against 56) and took about 19 seconds a request against 8 (middle values). Grades: being marked.
