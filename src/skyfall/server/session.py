@@ -512,6 +512,7 @@ class Session:
         self.restored = False
         self.unfinished = None  # the last task that did not get done: "continue" after a restart
         self.got_done = []  # the actions that already ran for it
+        self.left_board = None  # what was understood, planned and proven for it
         self.limit_hit = False  # it stopped because no model could answer
         self._history = []  # (brain clock, mode, request, result, from_user)
         self.guide_history = []  # Guide mode: (question, what was said and shown), oldest first
@@ -2726,9 +2727,16 @@ class Session:
                         self.talk.open.done = result.status == "done"
                     self.keep_history()
                 if t.id in self.user_tasks:
+                    waited, ran = self.unfinished if self.limit_hit else None, self.got_done
                     self.unfinished = None if result.status in ("done", "asked") else (getattr(b, "task", "") if tools else "") or t.title
                     self.limit_hit = result.status == "error" and bool(getattr(result, "failed_model", ""))
                     self.got_done = list(getattr(b, "_did", []))[-12:] if self.unfinished else []
+                    board = getattr(b, "board", None) if tools and self.unfinished else None
+                    if board is not None and self.limit_hit and waited and waited != self.unfinished and not board.goal:
+                        # Cut short again before it said what it is about: the words before the first break still count.
+                        self.unfinished, self.got_done = f"{waited}\nThe user then said: {self.unfinished}", (ran + self.got_done)[-12:]
+                        board = board.before or board
+                    self.left_board = replace(board, before=None) if board is not None and (board.goal or board.parts) else None
                 if t.id in self.user_tasks and self.learns_routes() and result.status not in ("done", "asked", "error"):
                     # If the user now does it themselves, that is the lesson.
                     apps = {str(self.state.get("frontmost_app") or ""), manual.task_app(t.title) or ""}
@@ -2785,6 +2793,8 @@ class Session:
         except asyncio.CancelledError:
             if t.id in self.user_tasks:
                 self.unfinished = t.title
+                board = getattr(b, "board", None)
+                self.left_board = replace(board, before=None) if board is not None and (board.goal or board.parts) else None
                 if self.talk.open:
                     self.talk.open.done = False
                     self.keep_history()
@@ -3100,7 +3110,7 @@ class Session:
         self.last_reply = None
         self.visual_turn = None
         self.awaiting_movie = None
-        self.offer = self.last_work = self.shot_at = self.after_live = self.unfinished = self.last_site = self.behind = None
+        self.offer = self.last_work = self.shot_at = self.after_live = self.unfinished = self.left_board = self.last_site = self.behind = None
         self.reel.clear()
         self.sight.clear()
 
@@ -3444,12 +3454,13 @@ class Session:
         b = self.brain(planning=True)
         b.tools, b.unsure = Tools(self), unsure
         b.system_extra = ONE_BRAIN + HELP + (MENU_HELP if "app.menu" in self.capabilities else "")
-        b.board = Board()
+        b.board = Board(before=self.left_board or Board(), asked=self.unfinished) if self.unfinished and self.talks() else Board()
         b.gate.planned_for = text
         if self.unfinished and self.talks():
             did = "; ".join(self.got_done)
             b.hints.append(("You go on with this task after a break. " if resumed else
                             f"An earlier request was not finished: {self.unfinished[:1200]!r}. If the user now asks to go on with it, do what is left of it. ")
+                           + (self.left_board.lines() + "\nWrite its plan again word for word: what is proven stays proven. " if self.left_board else "")
                            + (f"Already ran for it: {did[:1500]}. " if did else "Nothing of it was done yet. ")
                            + "Look at the screen to see what is really done, and never repeat a send, purchase or deletion.")
         b.hints.append("Now: " + time.strftime("%A %d %B %Y, %H:%M") + ".")

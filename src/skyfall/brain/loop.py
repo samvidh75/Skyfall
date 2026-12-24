@@ -2976,6 +2976,8 @@ class Brain:
             images = []
             messages = [Message("system", LOOK_LIST), Message(
                 "user", f"Task: {self.task}\nClaimed result: {summary}{completion_checks(self.task)}\n{old}")]
+        if self.board is not None and (old := self.board.earlier()) and self.board.asked != self.task:
+            messages[1] = Message("user", messages[1].content + "\n" + CUT_SHORT + old)
         if self.board is not None and (self.board.goal or self.board.parts):
             messages[1] = Message("user", messages[1].content + "\nWhat was worked out for this task: " + self.board.lines() + "\n" + PROVEN_PARTS)
         elif _SEVERAL.search(self.task):
@@ -3272,7 +3274,7 @@ class Brain:
         self._landed, self._again, self._again_turns, self._run_began = {}, [], 0, time.monotonic()
         self._did, self._final, self._final_at = [], {}, {}
         if self.board is not None and not self._heard:
-            self.board = Board()
+            self.board = Board(before=self.board.before, asked=self.board.asked)
         self._asked_again: set[tuple] = set()
         self._ask_checked = self._parts_first = False
         self._sent_twice: set[tuple] = set()  # delivered a second time after the app missed it
@@ -3737,6 +3739,8 @@ BEFORE_AFTER = ("Two screenshots: the first is from before the task, the last is
                 "for. A highlight, a tooltip, a preview that plays under the pointer or a small change is not the result: a video that should "
                 "play must be open in its player. If both look the same, reply MISSING.")
 LOOK_WAIT_S = 20.0  # a result that needs proof waits this long for the model's limit
+CUT_SHORT = ("An earlier request was cut short. If the task asks to go on with it, every part of it must be finished too, with the changes the user "
+             "made since; a part that is not is MISSING. If the task is about something else, ignore it: ")
 PROVEN_PARTS = ("A part marked proven was seen on an earlier screen: accept it, unless this screen shows the opposite. Every OPEN part must show on this screen "
                 "or in what the controls say; if one cannot show here, reply UNSURE. If the goal misses something the task asks for, that is MISSING.")
 LOOK_AGAIN = (

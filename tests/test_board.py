@@ -54,3 +54,16 @@ def test_a_plan_copied_back_with_its_marks_keeps_its_proof():
     assert [p.text for p in b.parts] == ["total read", "total in the note"] and b.left() == ["2. total in the note"]
     b.take("plan", "total read | something new [proven: I say so]")  # a mark is no proof
     assert b.left() == ["2. something new"]
+
+
+def test_what_was_proven_before_a_break_stays_proven_and_the_request_is_kept():
+    old = Board()
+    old.take("goal", "Theo muted and the note written")
+    old.take("plan", "Theo muted | note written")
+    old.take("proof", "1 the bell is crossed out")
+    b = Board(before=old, asked="mute theo and write the note")
+    assert "mute theo and write the note" in b.earlier() and "crossed out" in b.earlier()
+    b.take("plan", "Theo muted | note written")
+    assert b.left() == ["2. note written"] and b.parts[0].proof == "before the break: the bell is crossed out"
+    b.take("plan", "something else")  # another request takes nothing over
+    assert b.left() == ["1. something else"] and Board().earlier() == ""

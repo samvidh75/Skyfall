@@ -29,6 +29,8 @@ class Board:
     stale: bool = False  # the user said something new and no goal was written since
     sent_back: int = 0  # "done" refused since the last progress
     log: list[tuple[str, str]] = field(default_factory=list)  # (layer, what), for the person who reads along
+    before: Board | None = None  # of an earlier request that was cut short; `asked` is that request
+    asked: str = ""
 
     def take(self, name: str, text: str) -> str:
         """Take one line of the model's in. What is wrong with it, or ""."""
@@ -39,7 +41,8 @@ class Board:
             self.goal, self.stale, self.sent_back = text[:600], False, 0
             self.log.append(("L3 understood", self.goal))
         elif name == "plan":
-            done = {_key(p.text): p.proof for p in self.parts}
+            done = {_key(p.text): f"before the break: {p.proof.removeprefix('before the break: ')}" for p in self.before.proven()} if self.before else {}
+            done |= {_key(p.text): p.proof for p in self.parts}
             new = [re.sub(r"^\s*(?:\d+[.):]\s*|[-•]\s*)", "", _MARK.sub("", p)).strip()[:MAX_TEXT] for p in text.split("|")]
             self.parts = [Part(p, done.get(_key(p), "")) for p in new if p][:MAX_PARTS]
             self.stale, self.sent_back = False, 0
@@ -82,6 +85,12 @@ class Board:
         if self.stale:
             out.append("This goal is from BEFORE the user's last words. Write a new goal line now, and a new plan if it has several parts.")
         return "\n".join(out)
+
+    def earlier(self) -> str:
+        """The request that was cut short, as far as it got, or ""."""
+        if self.before is None or not self.asked:
+            return ""
+        return f"{self.asked[:1200]!r}" + (f"\n{self.before.lines()}" if self.before.goal or self.before.parts else "")
 
     def report(self) -> str:
         """For the user when the task ends early: what is done and what not."""
