@@ -163,7 +163,8 @@ class OpenAITranscription:
 
 
 # Names a recognizer gets wrong because they sound like ordinary words. Sent
-# with the audio; never anything about the user or their screen.
+# with the audio, after the names now on the screen (server/session.py
+# `screen_names`): the user asked for those, as they are what people say.
 VOCABULARY = (
     "Bossmouse", "Canva", "Gamma", "Figma", "Photoshop", "Adobe", "Illustrator", "Lightroom", "Premiere Pro", "Claude", "Claude Code",
     "Anthropic", "ChatGPT", "OpenAI", "Codex", "Gemini", "Cursor", "GitHub", "GitLab", "Vercel", "Supabase", "Netlify", "Railway",
@@ -197,6 +198,7 @@ class GeminiTranscription:
         self._key = api_key
         self.base_url = base_url
         self.language = normalize_language(language)
+        self.names: list[str] = []  # on the screen now
         self.last_ms = 0.0
 
     @property
@@ -250,7 +252,7 @@ class GeminiTranscription:
         shorter" would change the words instead of reaching Bossmouse. Fillers
         are dropped here (utterance.clean_transcript). `store` off: Google
         otherwise keeps the recording for up to 55 days."""
-        config: dict = {"custom_vocabulary": list(VOCABULARY)}
+        config: dict = {"custom_vocabulary": list(dict.fromkeys([*self.names, *VOCABULARY]))}
         if code := regional(self.language):
             config["language_codes"] = [code]
         t0 = time.perf_counter()
@@ -266,6 +268,9 @@ class GeminiTranscription:
             timeout=httpx.Timeout(30.0),
         )
         self.last_ms = (time.perf_counter() - t0) * 1000
+        if resp.status_code == 400 and self.names:  # a name it does not take must not cost the request
+            self.names = []
+            return await self._speech_model(audio_b64)
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
         return " ".join(

@@ -23,10 +23,9 @@ Only the decision of when to start is new: the same STT object transcribes
 the same audio (minus trailing quiet), so the result goes through the same
 cleaning, stop-word and safety handling as any other transcript.
 
-`stt_early` in the config: "auto" (default) only for speech-to-text that
-stays on this computer (an on-device model or the loopback Whisper server),
-where a discarded early run costs nothing but CPU; "on" for any vendor (a
-cloud service may then be called twice for one request); "off" never.
+`stt_early` in the config: "auto" (default) for speech-to-text on this computer
+and Gemini, which is free per request; "on" for any vendor; "off" never. A cloud service is asked at most `max_runs` times early for one
+recording, since each of those is a request of its own.
 """
 
 from __future__ import annotations
@@ -36,6 +35,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from ..config import split_spec
 from .stt import STT, voice_stays_local
 from .utterance import SILENCE_DBFS
 from .refine import UnclearSpeech
@@ -56,12 +56,10 @@ def check_mode(value) -> str:
 def early_enabled(config) -> bool:
     """Whether `config` asks for early transcription with its speech-to-text."""
     mode = check_mode(getattr(config, "stt_early", "auto"))
-    if mode == "off":
-        return False
-    if mode == "on":
-        return True
+    if mode != "auto":
+        return mode == "on"
     try:
-        return voice_stays_local(config)
+        return split_spec(config.stt)[0] == "gemini" or voice_stays_local(config)
     except Exception:
         return False
 
@@ -86,6 +84,7 @@ class EarlyTranscriber:
     stt: STT
     rate: int
     pause_ms: int = 250
+    max_runs: int = 0  # early runs per recording; 0: no limit
     margin_db: float = 12.0  # above the noise floor counts as voice
     min_db: float = -45.0  # absolute floor for voice
     after_margin_db: float = 6.0  # quiet is at most this far above the floor ...
@@ -140,6 +139,7 @@ class EarlyTranscriber:
             self._heard
             and self._silent * 1000 >= self.pause_ms * self.rate
             and not self._valid
+            and not (self.max_runs and self.stats.started >= self.max_runs)
             and (self._task is None or self._task.done())
         ):
             self._start(audio() if callable(audio) else bytes(audio))

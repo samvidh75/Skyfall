@@ -906,11 +906,35 @@ class Session:
             try:
                 if not early_enabled(self.cfg):
                     return
-                self.early = EarlyTranscriber(make_stt(self.cfg.stt, self.cfg), 24000,
-                                              pause_ms=140 if is_local(self.cfg.stt) else 250)
+                near = is_local(self.cfg.stt)
+                self.early = EarlyTranscriber(self.speech_model(), 24000, pause_ms=140 if near else 250, max_runs=0 if near else 2)
             except Exception:
                 return  # a bad setting or STT: transcribe at release as before
         self.early.feed(payload, self.audio)
+
+    def speech_model(self):
+        model = make_stt(self.cfg.stt, self.cfg)
+        if hasattr(model, "names"):
+            model.names = self.screen_names()
+        return model
+
+    def screen_names(self, most=60):
+        """Names on the screen now, for the speech model: people say what they
+        see. Short labels that look like names; no addresses, numbers or
+        anything that looks private."""
+        if self.guard_tripped() or self.frames_held is not None or self.local:
+            return []
+        table = self.elements.latest
+        labels = [str(self.state.get("frontmost_app") or "")]
+        labels += [element_name(e) or "" for e in table.elements.values()] if table is not None else []
+        labels += [line[0] for line in self.sight.lines] if self.sight.fresh(self.clock.now()) else []
+        out = {}
+        for label in labels:
+            name = " ".join(str(label).split()).strip(" .,:;|-–—…")
+            if (2 < len(name) <= 40 and len(name.split()) <= 5 and name[0].isupper() and name.isprintable()
+                    and not re.search(r"[@/\\{}<>=]|\d{3}", name) and not workflows.PRIVATE.search(name) and not workflows.SENSITIVE.search(name)):
+                out.setdefault(name.casefold(), name)
+        return list(out.values())[:most]
 
     async def transcribe(self, pcm: bytes) -> str:
         """The configured speech-to-text. When it cannot transcribe (no key,
@@ -920,7 +944,7 @@ class Session:
         on-device speech. Nothing is sent anywhere on the fallback path."""
         began = time.monotonic()
         try:
-            text = await make_stt(self.cfg.stt, self.cfg).transcribe(pcm, 24000)
+            text = await self.speech_model().transcribe(pcm, 24000)
             log(f"Transcribed {len(pcm) / 48000:.1f} s of speech in {(time.monotonic() - began) * 1000:.0f} ms")
             return text
         except (AudioTooLong, UnclearSpeech):

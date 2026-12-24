@@ -203,3 +203,17 @@ def test_with_memory_off_it_still_understands_but_keeps_nothing():
 def test_it_goes_to_the_app_the_work_is_in():
     seen, out, mac = run(lambda n, p: 'use window "Notes"' if n == 1 else 'done "Notes is there."', "sort the thing I jotted down")
     assert [d.get("value") for _, k, d in mac.events if k == "system.control" and d.get("action") == "work_in"][:2] == [CHROME, "Notes"]
+
+
+def test_the_speech_model_gets_the_names_on_the_screen():
+    async def go():
+        async with Simulation() as sim:
+            sim.cfg.stt = "gemini:gemini-transcribe-1"
+            async with sim.client(CHROME) as mac:
+                s = mac.session
+                s.sight.lines = [("Zorvex Analytics", 0, 0, 9, 9), ("pat@example.com", 0, 0, 9, 9), ("Card 4111 1111", 0, 0, 9, 9),
+                                 ("My password is here", 0, 0, 9, 9), ("the quick brown fox jumps over", 0, 0, 9, 9)]
+                s.sight.at = s.clock.now()
+                return s.speech_model().names
+
+    assert asyncio.run(go()) == ["Google Chrome", "Zorvex Analytics"]

@@ -172,6 +172,7 @@ def test_no_event_loop_means_no_early_run():
     "stt,mode,expected",
     [
         ("openai:gpt-4o-mini-transcribe", "auto", False),
+        ("gemini:gemini-transcribe-1", "auto", True),
         ("whisper-local", "auto", True),
         ("whisper:small", "auto", True),
         ("openai:gpt-4o-mini-transcribe", "on", True),

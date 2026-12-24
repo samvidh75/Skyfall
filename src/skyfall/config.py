@@ -274,8 +274,8 @@ class Config:
     partial_every_s: float = 1.0
     # Start transcribing in the pause before push to talk is released (or the
     # VAD closes an utterance), so the transcript is ready sooner
-    # (audio/early.py). "auto": only when speech-to-text stays on this
-    # computer; "on": any vendor (a cloud service may be called twice); "off".
+    # (audio/early.py). "auto": on this computer and Gemini; "on": any
+    # vendor (called up to three times for one request); "off".
     stt_early: str = "auto"
 
     # live mode (README: Live mode)
