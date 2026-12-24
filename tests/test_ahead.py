@@ -5,6 +5,7 @@ stands in for the Mac, and a scripted planner for the model."""
 import asyncio
 import json
 import time
+import types
 
 import pytest
 from brain_host import as_brain_host
@@ -142,3 +143,14 @@ def test_only_an_expect_line_holds_lines_back():
     assert [c.verb for c in p.feed('click 1 1\ntype "expect rain"\nexpect "OK"\nclick 2 2\n')] == ["click", "type"]
     assert p.later == ['expect "OK"', "click 2 2"] and expected(p.later[0]) == "OK"
     assert expected("expect a page") is None
+
+
+def test_a_label_and_its_field_with_one_name():
+    from skyfall.brain.ahead import resolve
+
+    t = types.SimpleNamespace(elements={1: {"role": "statictext", "title": "Plan"}, 2: {"role": "textfield", "title": "Plan"}, 3: {"role": "button", "title": "Plan"}})
+    assert resolve(['type #"Plan" "Eco"'], t) == (['type #2 "Eco"'], "")
+    del t.elements[2]
+    assert resolve(['press #"Plan"'], t) == (["press #3"], "")
+    t.elements[4] = {"role": "button", "title": "Plan"}
+    assert resolve(['press #"Plan"'], t)[0] == []  # really two: the model looks

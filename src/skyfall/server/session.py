@@ -2767,7 +2767,8 @@ class Session:
             else:
                 message = failure_message(result)
                 if tools and self.limit_hit and t.id in self.user_tasks:
-                    message = "The AI limit is used up for now. I kept this task: say “carry on” later and I go on from here. " + (getattr(result, "report", "") or message)
+                    why = "The AI limit is used up for now." if getattr(result, "limited", False) else "The AI did not answer."
+                    message = why + " I kept this task: say “carry on” later and I go on from here. " + (getattr(result, "report", "") or message)
                     message = message[:500]
                 if result.status == "timeout" or timed_out(result.error or ""):
                     message = with_hint(message, slow_local_hint(self.cfg, self.platform))

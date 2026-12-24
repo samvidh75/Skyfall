@@ -370,6 +370,7 @@ class RunResult:
     # call itself failed (bad key, rate limit, network, a reply that could not
     # be read); "" for any other failure.
     failed_model: str = ""
+    limited: bool = False  # it was the model's limit that ended the run
     report: str = ""  # which parts are done and which are not, when it ended early
 
 
@@ -1929,6 +1930,9 @@ class Brain:
             else:
                 why = await self._await_control(name)
             if why is None and len(later) > 1:
+                ready, cannot = ahead.resolve(later[1:], self.elements.latest if self.elements is not None else None)
+                why = None if ready else cannot or "nothing was left to run"
+            if why is None and len(later) > 1:
                 start = len(self.confirmed)
                 self._script = later[1:]
                 self._log("ahead", turn=turn, lines=len(later) - 1)
@@ -2250,10 +2254,12 @@ class Brain:
                     self.print(f"reply incomplete: {guard.missing} chunk(s) arrived after a gap that never filled")
                     self._log("stream_gap", turn=turn, waiting=guard.missing)
                     self.feedback.append("Part of your reply was lost in transit; the lines after it did not run.")
+                elif not guard.text.strip() and script is not None:
+                    pass  # held lines that no longer fit the screen: the feedback says why, the next turn looks
                 elif not guard.text.strip() and not self._stopping():
                     # A stream of role or usage events can end normally. Sending
                     # the screen again with command feedback would waste a turn.
-                    raise ProviderError("the planner returned no text")
+                    raise ProviderError(NO_TEXT)
                 elif getattr(getattr(self.provider, "timing", None), "truncated", False) and parser.buffer.strip():
                     # The reply stopped at the token limit in the middle of a
                     # line: `click 640 300` cut to `click 640 3` is a valid
@@ -3401,6 +3407,8 @@ class Brain:
                     turn -= 1  # the same turn again
                     continue
                 wait = blip_delay(exc) if self._model_failed and limit is None else None
+                if wait is None and limit is None and self._model_failed and str(exc) == NO_TEXT:
+                    wait = 0.5
                 slow = getattr(exc, "status", None) == 504
                 if wait is not None and blips < 1 + slow and self._turn_commands == 0 and not self.killswitch.stopped:
                     # A model blip (busy, a 5xx, a timeout, a dropped stream)
@@ -3443,6 +3451,7 @@ class Brain:
                     )
                 if self._model_failed:
                     result.failed_model = str(getattr(self.provider, "name", "") or "the model")[:80]
+                    result.limited = rate_limited(exc) is not None
                 break
             reread = blip_retried = False
             blips = 0
@@ -3687,6 +3696,7 @@ PRESSED_BEFORE = ("That press was delivered in your last turn and the screen cha
 PRESSED_ONCE = ("That press was already delivered and nothing on the screen has changed since, so it was not sent a second time (it could "
                 "send, buy or pause twice). If the task needs nothing else, write done and say exactly what you pressed. Otherwise use a different control.")
 STILL_TURNS = 4
+NO_TEXT = "the planner returned no text"
 ASK_LATER = ("Not asked yet: {words!r}. You have not looked for the answer yourself. An app or site that is not open is opened by you (its own "
              "address, or a search in the browser), a name you do not know is searched for on the screen, in the app or in its other pages, "
              "and of two readings the likelier one is taken when it is easy to undo. Do that now. Only if nothing you can look at would settle "

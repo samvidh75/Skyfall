@@ -59,6 +59,21 @@ def named(table, name: str) -> list[int]:
     return [n for n in hits if table.elements[n].get("layer")] or hits
 
 
+_FIELDS = re.compile(r"text ?(?:field|area|box)|textfield|textarea|combo ?box|search ?field|edit|slider|incrementor", re.I)
+_LABELS = re.compile(r"static ?text|heading|group|image", re.I)
+
+
+def fitting(table, hits: list[int], verb: str) -> list[int]:
+    """Of several controls with one name (a label and its field), those the
+    action is for: one that takes text, or one that is not just a label."""
+    def role(n):
+        return str(table.elements[n].get("role") or "")
+    if len(hits) < 2:
+        return hits
+    best = [n for n in hits if _FIELDS.search(role(n))] if verb.lower() in ("type", "focus") else []
+    return best or [n for n in hits if not _LABELS.search(role(n))] or hits
+
+
 def resolve(lines: list[str], table) -> tuple[list[str], str]:
     """The lines that can run on this screen, with names turned into element
     numbers, and why the next one cannot ("" when all can). Lines after
@@ -68,7 +83,7 @@ def resolve(lines: list[str], table) -> tuple[list[str], str]:
         if _LOOSE.match(line):
             return out + lines[i:], ""
         if m := _NAMED.match(line):
-            hits = named(table, m[2]) if table is not None else []
+            hits = fitting(table, named(table, m[2]), m[1]) if table is not None else []
             if len(hits) != 1:
                 return out, f"{len(hits) or 'no'} controls are named {m[2]!r}"
             out.append(f"{m[1]} #{hits[0]}{m[3]}")

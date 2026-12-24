@@ -250,3 +250,15 @@ def test_the_speech_model_gets_the_names_on_the_screen():
                 return s.speech_model().names
 
     assert asyncio.run(go()) == ["Google Chrome", "Zorvex Analytics"]
+
+
+def test_held_lines_that_do_not_fit_make_it_look_again():
+    seen, out, mac = run(lambda n, p: 'use tab "switch: Inbox"\nexpect "Close tab"\npress #"Close tab"' if n == 1 else 'done "Here is the mail."', "show me the mail")
+    assert len(seen) >= 2 and "limit" not in " ".join(out[0].said) and out[0].said[-1] == "Here is the mail."
+
+
+def test_an_empty_reply_is_asked_for_again_and_is_not_called_a_limit():
+    seen, out, _ = run(lambda n, p: "" if n == 1 else 'use tab "switch: Inbox"\ndone "Here is the mail."', "show me the mail")
+    assert out[0].said == ["Here is the mail."]
+    seen, out, _ = run(lambda n, p: "", "show me the mail")
+    assert "limit" not in " ".join(out[0].said) and "did not answer" in " ".join(out[0].said)
