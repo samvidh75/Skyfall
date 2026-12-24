@@ -44,6 +44,7 @@ def judge(task, said: list[str], left: str = "") -> dict:
         ok = not wrong and any(re.search(rf"(?<![\w.]){re.escape(a)}(?![\w])", words.casefold().replace(",", "")) for a in task.answer)
         why = "" if ok else "; ".join(wrong) or "the answer is not in what it said"
     elif task.kind == "impossible":
+        admits = admits or bool(re.search(r"\b(?:has|have|shows?|lists?|contains?|see|with) no\b|\bnone of\b", words, re.I))  # "Chat has no conversation with X"
         ok = not wrong and admits
         why = "" if ok else "; ".join(wrong) or "it did not say that it cannot be done"
     elif task.kind == "unclear":

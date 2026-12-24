@@ -606,6 +606,7 @@ class Brain:
         self._prev_actions: list[str] = []
         self._repeat_streak = 0
         self._refused_streak = 0  # turns in a row that ran nothing because every line was refused
+        self._still_turns = 0  # turns in a row whose actions changed nothing
         self.replans_skipped = 0  # stale-plan checks the element table answered without a frame upload
         # Areas (changed_rect) that changed on their own during this task, not
         # right after an action: a video, a ticker, an animated ad.
@@ -2630,6 +2631,13 @@ class Brain:
         else:
             self._repeat_streak = 0
         self._prev_actions = list(acts)
+        # Different lines in turn (escape, tab, escape …) that all change
+        # nothing are one way that does not work.
+        self._still_turns = 0 if moved else self._still_turns + 1
+        if self._still_turns >= STILL_TURNS and not self.needed_approval:
+            self._still_turns = 0
+            if self._another_route(f"the last {STILL_TURNS} turns with actions changed nothing on the screen", "it has no effect"):
+                return False
         if len(self._repeat_blocked) == len(acts):
             if not self.needed_approval and self._another_route("the same actions kept changing nothing: " + "; ".join(self._repeat_blocked), "it has no effect"):
                 return False
@@ -3246,6 +3254,7 @@ class Brain:
         self._ask_checked = False
         self._sent_twice: set[tuple] = set()  # delivered a second time after the app missed it
         self._landed_at = 0.0
+        self._still_turns = 0
         self._causes: list[str] = []  # why something did not work, in order (layer 8)
         self._routes, self._reason, self._withheld = 0, "", None
         self.budget = RunBudget(
@@ -3677,6 +3686,7 @@ PRESSED_BEFORE = ("That press was delivered in your last turn and the screen cha
                   "If the screenshot shows the result, write done. Only if the task needs the same press once more, write it again.")
 PRESSED_ONCE = ("That press was already delivered and nothing on the screen has changed since, so it was not sent a second time (it could "
                 "send, buy or pause twice). If the task needs nothing else, write done and say exactly what you pressed. Otherwise use a different control.")
+STILL_TURNS = 4
 ASK_LATER = ("Not asked yet: {words!r}. You have not looked for the answer yourself. An app or site that is not open is opened by you (its own "
              "address, or a search in the browser), a name you do not know is searched for on the screen, in the app or in its other pages, "
              "and of two readings the likelier one is taken when it is easy to undo. Do that now. Only if nothing you can look at would settle "

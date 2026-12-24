@@ -52,6 +52,7 @@ public enum EventType {
     public static let desktopNavigate = "desktop.navigate"
     public static let appsClose = "apps.close"
     public static let systemControl = "system.control"
+    public static let appMenu = "app.menu"
     public static let liveState = "live.state"
     public static let liveTranscript = "live.transcript"
     public static let liveActivity = "live.activity"

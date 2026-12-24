@@ -160,6 +160,7 @@ def test_a_short_task_that_pressed_something_is_looked_at():
         b = loop(None, pressed)
         first, now = (types.SimpleNamespace(display=1, seq=i, jpeg=bytes([i])) for i in (1, 2))
         b.cfg = types.SimpleNamespace(dry_run=False, guide=False, verify_done=True, proof=True)
+        b.board = None
         b._looks, b._acted, b._doubted, b.task, b._first_frame = 0, True, False, "click on the video", first
         b.decider, b.provider = types.SimpleNamespace(name="local"), Provider()
         b.ring = types.SimpleNamespace(newest=lambda: now)

@@ -281,7 +281,7 @@ def test_a_step_that_needed_approval_is_not_tried_another_way(monkeypatch, tmp_p
     from skyfall.brain.loop import Brain
 
     brain = SimpleNamespace(_turn_actions=["press delete"], _prev_actions=["press delete"], _repeat_streak=1, _repeat_blocked=["press delete"],
-                            _refused_streak=0, needed_approval=True, _again=[], _again_turns=0, _turn_ran=True, ring=SimpleNamespace(changes=0), feedback=[],
+                            _refused_streak=0, _still_turns=0, needed_approval=True, _again=[], _again_turns=0, _turn_ran=True, ring=SimpleNamespace(changes=0), feedback=[],
                             _another_route=lambda why: pytest.fail("looked for a way around"))
     result = SimpleNamespace(status="", error="")
     assert Brain._after_repeat(brain, 0, result) and result.status == "stuck"

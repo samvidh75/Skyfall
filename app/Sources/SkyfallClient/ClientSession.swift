@@ -313,7 +313,7 @@ public final class ClientSession {
 
     /// What this client tells the brain it can do.
     var capabilities: [String] {
-        var c = Skyfall.capabilities + ["native.result", "visible.close", SystemControl.capability, UserActions.capability]
+        var c = Skyfall.capabilities + ["native.result", "visible.close", SystemControl.capability, UserActions.capability, MenuPath.capability]
         if config.listsFrontElements { c.append(FrontElements.capability) }
         if overlay != nil {
             c.append("draw")
@@ -1302,9 +1302,11 @@ public final class ClientSession {
 
     // MARK: - Incoming
 
-    public func nativeResult(_ id: String?, _ verified: Bool) {
+    public func nativeResult(_ id: String?, _ verified: Bool, text: String? = nil) {
         guard let id, id.hasPrefix("native_"), brainVerified, !stopped else { return }
-        send(EventType.nativeResult, ["id": JSONValue.string(id), "ok": .bool(verified)])
+        var result = ["id": JSONValue.string(id), "ok": .bool(verified)]
+        if let text { result["text"] = .string(String(text.prefix(4000))) }
+        send(EventType.nativeResult, result)
     }
 
     /// Without Automation, Chrome's tabs are read and pressed through
@@ -1402,6 +1404,20 @@ public final class ClientSession {
                 let outcome = await SystemControls.perform(control)
                 self.nativeResult(data["id"], outcome.done)
                 if !self.stopped, !outcome.say.isEmpty { self.say(outcome.say) }
+            }
+        case EventType.appMenu:
+            guard config.ownerToken != nil, brainVerified, config.mode == .background,
+                  config.targetApp == nil, !stopped, let data = try? env.payload([String:String].self) else { return }
+            let id = data["id"], name = data["app"] ?? ""
+            let app = name.isEmpty ? Apps.frontmost : Apps.find(name)
+            guard let path = MenuPath(data["path"] ?? ""), let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+                nativeResult(id, false, text: "no such app is running")
+                return
+            }
+            let pid = app.processIdentifier, press = data["press"] == "yes"
+            Task { [weak self] in
+                let result = await Task.detached { AppMenu.run(pid: pid, path: path, press: press) }.value
+                await MainActor.run { self?.nativeResult(id, result.ok, text: result.text) }
             }
         case EventType.desktopNavigate:
             guard config.ownerToken != nil, brainVerified, config.mode == .background,

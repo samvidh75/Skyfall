@@ -62,7 +62,7 @@ from ..elements import FRONT_ELEMENTS, ElementStore
 from ..types import Frame
 from .dispatch import INPUT_NOT_ALLOWED, DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted, planner_feedback
 from . import routines
-from .tools import HELP, Tools, running_apps
+from .tools import HELP, MENU_HELP, Tools, running_apps
 
 HEADER = struct.Struct(">BdI")
 OVERLAY_CHARS = 40  # the app's overlay label (CompanionNotice.limit)
@@ -1336,7 +1336,8 @@ class Session:
             case "native.result":
                 key = d.get("id")
                 if self.owner and isinstance(key, str) and key.startswith("native_") and isinstance(d.get("ok"), bool):
-                    self.resolve(key, d["ok"])
+                    words = d.get("text")
+                    self.resolve(key, (d["ok"], words[:4000]) if isinstance(words, str) else d["ok"])
             case "video.result":
                 if self.owner and isinstance(d.get("id"),str) and d["id"].startswith("vid_"):
                     self.resolve(d["id"], d.get("result"))
@@ -3441,7 +3442,7 @@ class Session:
         self.idle()
         b = self.brain(planning=True)
         b.tools, b.unsure = Tools(self), unsure
-        b.system_extra = ONE_BRAIN + HELP
+        b.system_extra = ONE_BRAIN + HELP + (MENU_HELP if "app.menu" in self.capabilities else "")
         b.board = Board()
         b.gate.planned_for = text
         if self.unfinished and self.talks():

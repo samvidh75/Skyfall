@@ -279,6 +279,8 @@ class Mac:
                 if d.get("id"):
                     await self.send("native.result", id=d["id"], ok=ok)
                 await self.report()
+            elif kind == "app.menu":
+                await self.handle_menu(d)
             if self.desktop.state() != before:
                 self.changed_at = time.monotonic()
 
