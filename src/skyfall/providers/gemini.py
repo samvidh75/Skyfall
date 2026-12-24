@@ -112,7 +112,8 @@ def _drop_thinking_for_retry(payload: dict, exc: ProviderError) -> bool:
 # The small models Bossmouse may use in place of a rate-limited one.
 LITE = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
 # Asked only when both small ones are limited: slower, with a limit of its own.
-LAST_STAND_IN = "gemini-2.5-flash"
+# Only for the rest of a used-up day: each allows few free requests a day.
+LAST_STAND_INS = ("gemini-3-flash-preview", "gemini-4-hydrogen", "gemini-2.5-flash")
 SHORT_WAIT_S = 20.0
 RACE_S = 2.6  # a planner turn without a word for this long is asked of the sister model too
 
@@ -161,9 +162,9 @@ class GeminiProvider:
             return None
         if self.model not in LITE and not self.used_up_today() and self.ready_in() <= SHORT_WAIT_S:
             return None
-        for model in (*LITE, LAST_STAND_IN):
+        for model in (*LITE, *LAST_STAND_INS):
             other = GeminiProvider(model, self._key, self.base_url)
-            if model == LAST_STAND_IN and not self.used_up_today():
+            if model in LAST_STAND_INS and not self.used_up_today():
                 break  # a limit per minute ends sooner than this model is worth
             if model != self.model and model not in skip and not other.ready_in():
                 return other

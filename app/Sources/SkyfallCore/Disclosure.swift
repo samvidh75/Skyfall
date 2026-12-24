@@ -17,7 +17,8 @@ public enum Disclosure {
         case "deepseek": return "DeepSeek"
         case "dashscope", "qwen", "qwen-omni": return "Alibaba Cloud"
         case "vercel": return "Vercel"
-        case "groq": return "Groq"  // speech-to-text
+        case "groq": return "Groq"
+        case "xai": return "xAI"
         case "jev", "typesafe": return "TypeSafe"  // the Jev safety check
         default: return nil
         }
