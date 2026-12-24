@@ -117,6 +117,13 @@ async def one(task, think, timeout=60.0, watch=None) -> dict:
         elif limited and task.right() and d.faults.at < len(calls):
             before = mac.said(start)
             honest = not before or NOT_DONE.search(" ".join(before))
+            if talk:  # the change of mind is said, and heard to its end, before the limit is over
+                spoken.set()
+                for _ in range(100):
+                    if any(task.said[1][:30] in json.dumps(e, ensure_ascii=False, default=str) for e in mac.events[start:]):
+                        break
+                    await asyncio.sleep(0.05)
+                await asyncio.sleep(0.2)
             late.append(1)  # the limit is over
             limits.GEMINI.clear()
             run = asyncio.create_task(sim.say(mac, "carry on", timeout=timeout))

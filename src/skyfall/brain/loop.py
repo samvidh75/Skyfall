@@ -1460,7 +1460,7 @@ class Brain:
             self._log("unasked_refused", line=cmd.raw)
             self._finish_timing(timing)
             return
-        if self._already_pressed(cmd):
+        if self._already_pressed(cmd) and not await self._was_missed(cmd):
             self._not_run(cmd)
             if assessment is not None:
                 assessment.cancel()
@@ -1470,7 +1470,7 @@ class Brain:
             timing.extra["repeat_skipped"] = True
             self._again.append("type [redacted]" if cmd.verb in ("type", "el_type") else cmd.as_written)
             self.confirmed.append(f"{cmd.as_written} (not repeated: it was delivered before)")
-            self.feedback.append(PRESSED_ONCE if self._unchanged_since(cmd) else PRESSED_BEFORE)
+            self.feedback.append(PRESSED_TWICE if self._press_key(cmd) in self._sent_twice else PRESSED_ONCE if self._unchanged_since(cmd) else PRESSED_BEFORE)
             self._log("press_not_repeated", line=cmd.raw)
             self._finish_timing(timing)
             return
@@ -1654,6 +1654,7 @@ class Brain:
             self._pressed = self._pressed or cmd.verb in PRESSES
             if (key := self._press_key(cmd)) is not None:
                 self._landed[key] = (self._turn_no, getattr(self.ring, "changes", 0) if changes0 is None else changes0)
+                self._landed_at = time.monotonic()
             name, inside = self._pressed_name(cmd)
             self._did.append(cmd.as_written + (f" = {quote(name)}" if name else "") + (f" in {quote(inside)}" if inside else ""))
             if cmd.verb in ("click", "double", "el_press") and _FINAL.match(name):
@@ -2474,7 +2475,12 @@ class Brain:
         el = command_element(cmd) or {}
         if (self._final.get(name.casefold(), self._turn_no) < self._turn_no and not el.get("layer")
                 and not (_COUNTED.search(self.task) or _SEVERAL_THINGS.search(self.task))):
-            return True
+            # "Confirm" can belong to another question by now: asked for once
+            # more on a changed screen it goes through. Sending never does.
+            again = ("final", name.casefold())
+            if _ONCE.match(name) or self._unchanged_since(cmd) or again not in self._asked_again:
+                self._asked_again.add(again)
+                return True
         changes = getattr(self.ring, "changes", None)
         for k, (turn, then) in self._landed.items():
             same = max(abs(k[1] - key[1]), abs(k[2] - key[2])) <= SAME_PLACE_PX if k[0] == key[0] == "at" else k == key
@@ -2489,6 +2495,27 @@ class Brain:
                 self._asked_again.add(k)
                 return True
         return False
+
+    async def _was_missed(self, cmd: Command) -> bool:
+        """The press was delivered, and the app never took it: nothing at all
+        changed, in the picture or in the controls, although it had time. It
+        is sent once more. Not for what cannot be taken back (send, buy,
+        delete, return): there the app may have taken it without showing it.
+        What closes or ticks shows whether it did."""
+        key = self._press_key(cmd)
+        if key is None or key[0] == "return" or key in self._sent_twice or not self._unchanged_since(cmd):
+            return False
+        name, _ = self._pressed_name(cmd)
+        if _ONCE.match(name) or re.match(r"(?:confirm|accept)\b", name, re.I) or (not name and key[0] == "at") or (self.table is None and self.elements is None):
+            return False
+        while (left := self._landed_at + MISSED_AFTER_S - time.monotonic()) > 0:
+            await asyncio.sleep(min(left, 0.1))
+            if not self._unchanged_since(cmd):
+                return False  # it was only slow
+        self._sent_twice.add(key)
+        self._causes.append("missed")
+        self._log("sent_again", line=cmd.raw)
+        return True
 
     async def _same_target(self, cmd: Command, frame: Frame) -> tuple[Command, Frame] | None:
         """The same click on the newest picture, when what it pointed at in
@@ -2518,8 +2545,13 @@ class Brain:
         return replace(moved, index=cmd.index, source=cmd.source), self.ring.newest() or newest
 
     def _unchanged_since(self, cmd: Command) -> bool:
-        key, changes = self._press_key(cmd), getattr(self.ring, "changes", None)
-        return not any(k[0] == key[0] and then != changes for k, (_, then) in self._landed.items()) if key else True
+        """Nothing on the screen changed since this very press was delivered."""
+        if (key := self._press_key(cmd)) is None:
+            return True
+        changes = getattr(self.ring, "changes", None)
+        same = [then for k, (_, then) in self._landed.items() if k == key or (
+            k[0] == key[0] == "at" and max(abs(k[1] - key[1]), abs(k[2] - key[2])) <= SAME_PLACE_PX)]
+        return all(then == changes for then in same)
 
     def _repeats(self, cmd: Command) -> bool:
         """Record an action line; True when it should not run: the last two
@@ -2537,6 +2569,9 @@ class Brain:
         progress, not stuck."""
         acts = self._turn_actions
         self._again_turns = self._again_turns + 1 if self._again and not self._turn_ran else 0
+        if self._again_turns >= 2 and not self.needed_approval and self._another_route("it was pressed and nothing changed: " + "; ".join(self._again)):
+            self._again_turns = 0
+            return False
         if self._again_turns >= 2:
             # It keeps asking for a press that was delivered and shows nothing.
             result.status = "unverified"
@@ -3167,6 +3202,9 @@ class Brain:
         self._landed, self._again, self._again_turns, self._run_began = {}, [], 0, time.monotonic()
         self._did, self._final = [], {}
         self._asked_again: set[tuple] = set()
+        self._sent_twice: set[tuple] = set()  # delivered a second time after the app missed it
+        self._landed_at = 0.0
+        self._causes: list[str] = []  # why something did not work, in order (layer 8)
         self._routes, self._reason, self._withheld = 0, "", None
         self.budget = RunBudget(
             self.cfg.max_turns,
@@ -3569,6 +3607,8 @@ _ONWARD = re.compile(r"(?:next|continue|skip|forward|ok|got it|load more|show mo
 # Pressed twice, these do it to the next thing as well.
 _FINAL = re.compile(r"(?:close|delete|remove|discard|trash|archive|send|submit|post|publish|share|pay|buy|order|checkout|check out|place order|transfer|book|"
                     r"confirm|accept|decline|sign out|log ?out|quit|leave|unsubscribe|follow|like|subscribe)\b", re.I)
+# Of these, the ones that reach other people, cost money or destroy.
+_ONCE = re.compile(r"(?:delete|discard|trash|send|submit|post|publish|share|pay|buy|order|checkout|check out|place order|transfer|book)\b", re.I)
 # Buttons whose effect stays, and the words with which a task asks for them.
 _UNASKED = tuple((re.compile(rf"(?:{button})\b", re.I), re.compile(rf"\b(?:{words})", re.I)) for button, words in (
     (r"delete|move to (?:trash|bin)|erase|empty (?:trash|bin)|discard", r"delet|remov|trash|bin\b|eras|clear|clean|empty|discard|get rid|throw|don.t save|without saving"),
@@ -3583,6 +3623,9 @@ PRESSED_BEFORE = ("That press was delivered in your last turn and the screen cha
                   "If the screenshot shows the result, write done. Only if the task needs the same press once more, write it again.")
 PRESSED_ONCE = ("That press was already delivered and nothing on the screen has changed since, so it was not sent a second time (it could "
                 "send, buy or pause twice). If the task needs nothing else, write done and say exactly what you pressed. Otherwise use a different control.")
+PRESSED_TWICE = ("That was delivered twice and nothing on the screen changed either time, so this way is closed for this task. Reach the same result in a "
+                 "different way: another control, a menu, the right mouse button, a keyboard shortcut, or the place in the picture.")
+MISSED_AFTER_S = 1.0  # an app that has not reacted by then did not take the press
 # After these only the screen can tell whether the task worked.
 BLANK_S = 2.0  # a page that opens behind the user may still be listed in this time
 PRESSES = frozenset(MUTATING - {"open", "scroll", "copy", "hold"})

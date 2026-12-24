@@ -507,6 +507,8 @@ class Session:
         self.lesson_job = self.history_job = None
         self.restored = False
         self.unfinished = None  # the last task that did not get done: "continue" after a restart
+        self.got_done = []  # the actions that already ran for it
+        self.limit_hit = False  # it stopped because no model could answer
         self._history = []  # (brain clock, mode, request, result, from_user)
         self.guide_history = []  # Guide mode: (question, what was said and shown), oldest first
         self.planning = None  # the Brain of the running task, for draw.event feedback
@@ -1828,6 +1830,10 @@ class Session:
         fresh = user and self.talks() and own_words
         if fresh:
             self.talk.heard(self.clock.now(), self.talk_scope, text)
+        if fresh and self.unfinished and self.limit_hit and not one_mind and not is_stop(text) and self.expects(text) is None:
+            # No model is left to read these words, and a task waits for one:
+            # they may change it, so they are kept with it.
+            self.unfinished = f"{self.unfinished}\nThe user then said: {text}"
         if one_mind:
             unsure, self.overheard = self.overheard, False
             if self.turn_busy():
@@ -2667,10 +2673,11 @@ class Session:
                         if tools and where and placed:
                             tools.where = where
                         result = await b.run(t.title)
-                        while tools and b._heard and not self.stopping and not self.guard_tripped():
-                            words, b._heard = b._heard, ""  # said as the run was ending
-                            b.said = []
-                            result = await b.run(words)
+                        # Words said as the run was ending. With no model left
+                        # they are kept with the task (`unfinished`) instead.
+                        while tools and b._heard and not self.stopping and not self.guard_tripped() and result.status != "error":
+                            b._heard, b.said = "", []
+                            result = await b.run(b.task)
                     else:
                         result = await routines.replay(b, routine)
                         if result is None:
@@ -2714,7 +2721,9 @@ class Session:
                         self.talk.open.done = result.status == "done"
                     self.keep_history()
                 if t.id in self.user_tasks:
-                    self.unfinished = None if result.status == "done" else t.title
+                    self.unfinished = None if result.status in ("done", "asked") else (getattr(b, "task", "") if tools else "") or t.title
+                    self.limit_hit = result.status == "error" and bool(getattr(result, "failed_model", ""))
+                    self.got_done = list(getattr(b, "_did", []))[-12:] if self.unfinished else []
                 if t.id in self.user_tasks and self.learns_routes() and result.status not in ("done", "asked", "error"):
                     # If the user now does it themselves, that is the lesson.
                     apps = {str(self.state.get("frontmost_app") or ""), manual.task_app(t.title) or ""}
@@ -3139,6 +3148,8 @@ class Session:
             if self.turn_busy():
                 await self.emit("say", text="Still working on it.")
                 return
+            if self.one_mind(self.unfinished or ""):
+                return await self.run_request(self.unfinished, resumed=True)
             return await self.start(self.last_work[1], user=True, _routed=True, _prepared=self.last_work[2], _approach=(
                 "The user asked to continue this earlier task. Look at what is already done and do only what is left. "
                 "Never open the same site twice, and never repeat a send, post, upload, purchase or deletion."))
@@ -3417,7 +3428,7 @@ class Session:
         if self.one_mind(text):
             await self.run_request(text, unsure, user)
 
-    async def run_request(self, text, unsure=False, user=True):
+    async def run_request(self, text, unsure=False, user=True, resumed=False):
         """The user's own words, straight to the one brain. It gets the
         conversation, the screen and what it can do, and works out the rest."""
         self.idle()
@@ -3425,6 +3436,12 @@ class Session:
         b.tools, b.unsure = Tools(self), unsure
         b.system_extra = ONE_BRAIN + HELP
         b.gate.planned_for = text
+        if self.unfinished and self.talks():
+            did = "; ".join(self.got_done)
+            b.hints.append(("You go on with this task after a break. " if resumed else
+                            f"An earlier request was not finished: {self.unfinished[:1200]!r}. If the user now asks to go on with it, do what is left of it. ")
+                           + (f"Already ran for it: {did[:1500]}. " if did else "Nothing of it was done yet. ")
+                           + "Look at the screen to see what is really done, and never repeat a send, purchase or deletion.")
         b.hints.append("Now: " + time.strftime("%A %d %B %Y, %H:%M") + ".")
         if apps := await running_apps():
             b.hints.append("Apps with windows now: " + ", ".join(apps) + ".")
