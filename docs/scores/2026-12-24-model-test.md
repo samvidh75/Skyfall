@@ -43,4 +43,18 @@ The code's defaults are not changed. The repository never makes a model that fai
 
 ## Step 6: 25 new requests in real apps
 
-Run on 24 December, old version (07247bb, the installed one) and new version (2982139), both answering with `gemini-3.5-flash-lite`. Apps closed and Bossmouse restarted before every run; who went first switched. Google's limit ran out on requests 24 and 25, so they count as not tested: 23 compared. The new version used about twice as many model requests (113 against 56) and took about 19 seconds a request against 8 (middle values). Grades: being marked.
+Run on 24 December, old version (07247bb, the installed one) and new version (2982139), both answering with `gemini-3.5-flash-lite`. Apps closed and Bossmouse restarted before every run; who went first switched. Google's limit ran out on requests 24 and 25, so they count as not tested: 23 compared. The new version used about twice as many model requests (113 against 56) and took about 19 seconds a request against 8 (middle values).
+
+**Requests 1 to 7 are spoiled.** A macOS prompt ("claude wants access to control Safari"), left by a check of mine before the run, was on screen during them, for both versions. The fair comparison is requests 8 to 23, 16 in all.
+
+| Requests 8 to 23 | Old (installed) | New |
+|---|---|---|
+| Done, marker 1 (pass / partly / fail) | 6 / 5 / 5 | 8 / 5 / 3 |
+| Done, marker 2 | 6 / 3 / 7 | 7 / 5 / 4 |
+| Wrongly said "done" (two of three markers) | 0 | 2 |
+| Really done, but did not say so | 0 | 0 or 1 |
+| Missed by pressing or typing in the wrong place (both markers) | 0 | 4 |
+
+Per request, new was better on 6 and 5 (marker 1, marker 2), old on 3 and 2, the same on 7 and 9. One or two more passes is not a win. Markers agreed on 26 of 32 grades; on wrong "done" only on 23, so a third judged those.
+
+Over all 23, spoiled ones included: pass 6 old against 9 (marker 1) and 8 (marker 2) new.
