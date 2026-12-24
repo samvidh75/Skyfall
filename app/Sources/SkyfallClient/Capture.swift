@@ -78,6 +78,19 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     var stream: SCStream?
     let queue = DispatchQueue(label: "skyfall.capture")
     var gate = FrameGate()
+    /// Every new picture, up to `pictureRate` a second, with password fields
+    /// blacked out, for reading on this Mac. Pictures for the model keep
+    /// their own slower pace. Never in Private mode.
+    var onPicture: (@Sendable (CVPixelBuffer, DisplayGeometry) -> Void)?
+    /// All of them while Live watches or a task works; else ten a second, never
+    /// more than a tenth of a second behind, for a third of the processor time.
+    var pictureRate: Double { rate >= ClientSession.liveFPS ? 30 : 10 }
+    /// The newest picture, held back because the last one was sent a moment ago.
+    private var owed: (picture: CVPixelBuffer, status: SCFrameStatus?, displayTime: UInt64?, captured: Double?)?
+    private let pictures = DispatchQueue(label: "skyfall.pictures", qos: .userInitiated)
+    private var waiting: (picture: CVPixelBuffer, fields: [CGRect], area: DisplayGeometry)?
+    private var handing = false
+    private(set) var picturesRead = 0
     var seq: UInt32 = 0
     var lastSent: Double = -1
     let ci = CIContext(options: [.cacheIntermediates: false])
@@ -214,10 +227,10 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         if area != full {
             cfg.sourceRect = CGRect(x: area.x - full.x, y: area.y - full.y, width: area.widthPt, height: area.heightPt)
         }
-        cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, rate.rounded())))
+        cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, (onPicture == nil ? rate : max(rate, pictureRate)).rounded())))
         cfg.pixelFormat = kCVPixelFormatType_32BGRA
         cfg.showsCursor = true
-        cfg.queueDepth = 3
+        cfg.queueDepth = onPicture == nil ? 3 : 6  // up to three pictures are held here at a time
         return cfg
     }
 
@@ -715,6 +728,75 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
             return
         }
         framesSeen += 1
+        if onPicture != nil {
+            hand(pb, area: area)
+            // The stream is faster than the model's pictures: the newest one
+            // waits its turn, so the last change is never lost.
+            let wait = 1 / rate - (clock.now() - lastSent)
+            if status != nil, wait > 0.01 {
+                let first = owed == nil
+                owed = (pb, status, displayTime, captured)
+                if first {
+                    queue.asyncAfter(deadline: .now() + wait) { [weak self] in
+                        guard let self, let o = self.owed else { return }
+                        self.owed = nil
+                        guard !self.stopped, let area = self.geometry(of: o.picture, displayTime: o.displayTime) else { return }
+                        self.pass(o.picture, status: o.status, area: area, captured: o.captured)
+                    }
+                }
+                return
+            }
+            owed = nil
+        }
+        pass(pb, status: status, area: area, captured: captured)
+    }
+
+    /// The reader gets a copy of its own; while it is busy only the newest picture waits.
+    private func hand(_ pb: CVPixelBuffer, area: DisplayGeometry) {
+        guard !options.guardsFrames, let fields = maskFields(working.map { .app($0.pid) } ?? .screen(front: Apps.frontmost?.processIdentifier)) else { return }
+        waiting = (pb, fields, area)
+        guard !handing else { return }
+        handing = true
+        next()
+    }
+
+    private func next() {
+        guard let w = waiting, !stopped else { handing = false; return }
+        waiting = nil
+        picturesRead += 1
+        pictures.async { [weak self] in
+            if let copy = Self.blackened(w.picture, fields: w.fields, area: w.area) { self?.onPicture?(copy, w.area) }
+            self?.queue.async { self?.next() }
+        }
+    }
+
+    /// A copy of the picture with `fields` black (as `redacted`).
+    static func blackened(_ pb: CVPixelBuffer, fields: [CGRect], area: DisplayGeometry) -> CVPixelBuffer? {
+        let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
+        guard let made, area.widthPt > 0, area.heightPt > 0 else { return nil }
+        CVPixelBufferLockBaseAddress(pb, .readOnly)
+        CVPixelBufferLockBaseAddress(made, [])
+        defer {
+            CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+            CVPixelBufferUnlockBaseAddress(made, [])
+        }
+        guard let from = CVPixelBufferGetBaseAddress(pb), let to = CVPixelBufferGetBaseAddress(made) else { return nil }
+        let a = CVPixelBufferGetBytesPerRow(pb), b = CVPixelBufferGetBytesPerRow(made)
+        for y in 0..<h { memcpy(to + y * b, from + y * a, w * 4) }
+        let sx = Double(w) / area.widthPt, sy = Double(h) / area.heightPt
+        for f in fields where [f.origin.x, f.origin.y, f.size.width, f.size.height].allSatisfy(\.isFinite) && f.width > 0 && f.height > 0 {
+            let r = CGRect(x: (f.minX - area.x) * sx, y: (f.minY - area.y) * sy, width: f.width * sx, height: f.height * sy)
+                .insetBy(dx: -2, dy: -2).integral.intersection(CGRect(x: 0, y: 0, width: w, height: h))
+            guard !r.isNull, !r.isEmpty else { continue }
+            for y in Int(r.minY)..<Int(r.maxY) { memset(to + y * b + Int(r.minX) * 4, 0, Int(r.width) * 4) }
+        }
+        return made
+    }
+
+    /// A picture whose turn it is: to the model if it shows something new.
+    private func pass(_ pb: CVPixelBuffer, status: SCFrameStatus?, area: DisplayGeometry, captured: Double?) {
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
         CVPixelBufferLockBaseAddress(pb, .readOnly)
         let grid = CVPixelBufferGetBaseAddress(pb).map {

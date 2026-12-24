@@ -495,7 +495,74 @@ public final class ClientSession {
         }
         c.seq = max(c.seq, lastFrameSeq)
         c.setRate(captureRate)
+        if config.targetApp == nil, !config.isPrivate, config.ownerToken != nil { readScreen(c) }
         return c
+    }
+
+    // MARK: what is on the screen (screen.map)
+
+    private let screenMap = ScreenMap()
+    /// The newest reading: lines with words, whether all were read, the size, and when its picture came.
+    private var screenRead: (text: [SeenText], whole: Bool, size: [Int], at: Date)?
+    private var screenSent: (text: [SeenText], at: Date)?
+    private var mapReads: [Double] = []
+    private var sendingMap = false
+
+    /// Every picture is read on this Mac, with or without Live or a task.
+    private func readScreen(_ c: ScreenCapturer) {
+        let map = screenMap, still = Stillness()
+        c.onPicture = { [weak self] picture, _ in
+            guard let r = map.read(picture) else { return }
+            let at = Date(), size = [CVPixelBufferGetWidth(picture), CVPixelBufferGetHeight(picture)]
+            let text = r.parts.compactMap { p in p.isBox ? nil : p.words.map { SeenText(s: String($0.prefix(200)), x: p.x, y: p.y, w: p.w, h: p.h) } }
+            let icons = r.parts.filter(\.isBox).count
+            DispatchQueue.main.async { self?.noteScreen(text, icons: icons, whole: r.unread == 0, size: size, at: at, ms: r.ms) }
+            // The screen came to rest: the words still missing, and lines the quick search overlooked.
+            still.settle(after: 0.25) {
+                map.lookAgain(picture)
+                guard let r = map.read(picture, complete: true) else { return }
+                let text = r.parts.compactMap { p in p.isBox ? nil : p.words.map { SeenText(s: String($0.prefix(200)), x: p.x, y: p.y, w: p.w, h: p.h) } }
+                DispatchQueue.main.async { self?.noteScreen(text, icons: icons, whole: true, size: size, at: at, ms: nil) }
+            }
+        }
+    }
+
+    /// Runs only the last of what it is given, once nothing newer came for a moment.
+    private final class Stillness: @unchecked Sendable {
+        private let queue = DispatchQueue(label: "skyfall.still", qos: .userInitiated)
+        private var work: DispatchWorkItem?
+        private let lock = NSLock()
+        func settle(after: Double, _ run: @escaping () -> Void) {
+            let w = DispatchWorkItem(block: run)
+            lock.withLock {
+                work?.cancel()
+                work = w
+            }
+            queue.asyncAfter(deadline: .now() + after, execute: w)
+        }
+    }
+
+    private func noteScreen(_ text: [SeenText], icons: Int, whole: Bool, size: [Int], at: Date, ms: Double?) {
+        if let ms { mapReads.append(ms) }
+        guard screenRead.map({ $0.at <= at }) ?? true, framesHeld == nil, !stopped else { return }
+        screenRead = (text, whole, size, at)
+        guard !sendingMap else { return }
+        // Ten lists a second are more than any answer needs.
+        let wait = max(0, 0.1 - Date().timeIntervalSince(screenSent?.at ?? .distantPast))
+        sendingMap = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self else { return }
+            self.sendingMap = false
+            self.sendScreen(icons: icons)
+        }
+    }
+
+    /// `again`: also when it did not change, so the brain knows it still holds.
+    private func sendScreen(icons: Int? = nil, again: Bool = false) {
+        guard let r = screenRead, connection.isOpen, mayTalk, brainVerified, framesHeld == nil, !stopped, config.targetApp == nil, !config.isPrivate,
+              again || r.text != screenSent?.text else { return }
+        screenSent = (r.text, Date())
+        send(EventType.screenMap, ScreenWords(frameSeq: lastFrameSeq, frame: r.size, text: r.text, icons: icons))
     }
 
     func startCapture() {
@@ -532,6 +599,7 @@ public final class ClientSession {
 
     private var lastStallRestart: Double?
     private var rateTimer: Timer?
+    private var mapTimer: Timer?
     private static let rateLog = Logger(subsystem: "ai.skyfall.desktop", category: "pictures")
 
     /// macOS stopped sending pictures although the screen changes. Without a
@@ -549,10 +617,22 @@ public final class ClientSession {
     /// every ten seconds. Numbers and fixed reasons only, never content.
     private func watchRate() {
         guard rateTimer == nil else { return }
+        mapTimer?.invalidate()
+        mapTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self, self.connection.isOpen else { timer.invalidate(); return }
+                if Date().timeIntervalSince(self.screenSent?.at ?? .distantPast) >= 1.9 { self.sendScreen(again: true) }
+            }
+        }
         rateTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self, self.connection.isOpen else { timer.invalidate(); self?.rateTimer = nil; return }
                 let watching = self.captureRate >= Self.liveFPS
+                if !self.mapReads.isEmpty {
+                    let s = self.mapReads.sorted()
+                    self.mapReads = []
+                    Self.rateLog.notice("10 s: read=\(s.count) pictures, median \(Int(s[s.count / 2])) ms, slowest \(Int(s.last ?? 0)) ms, lines=\(self.screenRead?.text.count ?? 0)")
+                }
                 self.capturer?.takeCounts { sent, callbacks, snapshots, held in
                     guard watching else { return }
                     Self.rateLog.notice("10 s: sent=\(sent) callbacks=\(callbacks) snapshots=\(snapshots) held=\(held ?? "no", privacy: .public)")
@@ -938,18 +1018,20 @@ public final class ClientSession {
                                                        front: Apps.frontmost?.processIdentifier,
                                                        own: ProcessInfo.processInfo.processIdentifier) : []
         let reads = config.targetApp == nil && !config.isPrivate
+        // The words were read already when the picture came.
+        let seen = screenRead.flatMap { r in r.whole && r.size == [mapping.shotW, mapping.shotH] ? Array(r.text.prefix(TextReader.limit)) : nil }
         axWork.async { [weak self] in
             let t0 = Date()
             // Behind another app Chrome stops drawing: its picture is old then.
             let frozen = work.map { ChromeDraw.frozen($0.pid) } ?? false
             // The words in the picture are read next to the controls.
-            let words = reads && !frozen ? jpeg.map { TextReader.shared.start($0) } : nil
+            let words = reads && !frozen && seen == nil ? jpeg.map { TextReader.shared.start($0) } : nil
             let (entries, truncated) = work != nil
                 ? ElementReader.table(of: work.flatMap { NSRunningApplication(processIdentifier: $0.pid) }, mapping: mapping)
                 : target == nil
                 ? ElementReader.front(pids, mapping: mapping)
                 : ElementReader.table(of: AXSearch.app(target: target, bound: bound), mapping: mapping)
-            let text = words?.wait(TextReader.patience)
+            let text = seen ?? words?.wait(TextReader.patience)
             let ms = Date().timeIntervalSince(t0) * 1000
             DispatchQueue.main.async {
                 guard let self else { return }

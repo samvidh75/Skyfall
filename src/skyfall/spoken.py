@@ -373,6 +373,58 @@ _SEEK = re.compile(rf"^(?:(?P<ahead>{_AHEAD})|(?P<back>{_BACK}))(?P<film>(?: (?:
 _BY = re.compile(rf"(?: (?:by|for))? {_AMOUNT}\b")
 
 
+_NUMBER = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+                                      "eighteen nineteen".split())} | {w: 10 * i for i, w in enumerate("twenty thirty forty fifty".split(), 2)} | {"a": 1, "an": 1}
+_CLOCK = r"(?:(?P<ch>\d{1,2}):)?(?P<cm>\d{1,3})[:.](?P<cs>[0-5]\d)"
+_SPAN = (r"(?:(?P<h>\d{1,2}) ?(?:hours?|hrs?)(?: and)? ?)?(?:(?P<m>\d{1,3}) ?(?:minutes?|mins?|m)(?: and)?(?: ?(?P<bare>\d{1,2})(?! ?\w))? ?)?"
+         r"(?:(?P<s>\d{1,4}) ?(?:seconds?|secs?|s))?")
+_MOMENT = re.compile(r"\b(?:from|at|to|till|until|minute)(?: the| about| around)? (?:" + _CLOCK + "|" + _SPAN + r")(?= |$)(?: mark| point)?(?: (?:of|in|on|into)(?= ))?")
+_FROM_START = re.compile(r"\b(?:from (?:the )?(?:very )?(?:beginning|start|top)|start (?:it |this |that )?over)\b")
+_MOVES = re.compile(r"\b(?:play|start|begin|resume|continue|restart|go|take|jump|skip|move|set|put|bring|seek|forward|rewind|fast|scrub|change|turn|open|watch|get)\b")
+# A length of time that is about something else than a video.
+_NOT_VIDEO = re.compile(r"\b(?:timer|alarm|remind\w*|meeting|event|call|appointment|stopwatch|countdown|schedule|calendar|clock|volume|brightness|zoom|"
+                        r"sleep|wake|every|am|pm|o ?clock|tomorrow|today|tonight|send|email|message|type|write)\b")
+_AROUND = frozenset("play playing start started starting begin resume continue restart go take jump skip move set put bring seek forward rewind fast scrub change turn "
+                    "open opened watch get it its this that the a an you i we me my to from at on in of and so just please can could would will want need like "
+                    "wanna gonna now then again back ahead over up down video videos trailer movie film clip song youtube player playback one which "
+                    "have has had been is was are for with directly straight right exactly only time timestamp position mark point see showing "
+                    "said told ok okay yeah hey no not".split())
+
+
+def _digits(s: str) -> str:
+    """"one minute twenty five" as "1 minute 25"."""
+    out: list[str] = []
+    for w in s.replace("-", " ").split():
+        n = _NUMBER.get(w) if w not in ("a", "an") else None
+        if n is None:
+            out.append(w)
+        elif out and n < 10 and w != "zero" and out[-1] in ("20", "30", "40", "50"):
+            out[-1] = str(int(out[-1]) + n)
+        else:
+            out.append(str(n))
+    return re.sub(r"\b(?:a|an) (?=minute|hour|second)", "1 ", re.sub(r"\b(\d+) and (?:a )?half minutes?", r"\1 minutes 30 seconds", " ".join(out)))
+
+
+def moment(text: str) -> tuple[int, str] | None:
+    """The point in a video the user wants to go to, in seconds, and the other
+    telling words, such as the video's name: "play the Dune trailer from 1:10"
+    is (70, "dune"). None: not such a request."""
+    s = _digits(re.sub(r"[^\w:. ]+", " ", core(text))).strip(" .")
+    s = " ".join(re.sub(r"\.(?!\d)", " ", s).split())
+    if not _MOVES.search(s) or _NOT_VIDEO.search(s):
+        return None
+    if m := _FROM_START.search(s):
+        at = 0
+    else:
+        m = next((m for m in _MOMENT.finditer(s) if m["cm"] or m["h"] or m["m"] or m["s"]), None)
+        if m is None:
+            return None
+        at = (int(m["ch"] or 0) * 3600 + int(m["cm"]) * 60 + int(m["cs"]) if m["cm"] else
+              int(m["h"] or 0) * 3600 + int(m["m"] or 0) * 60 + int(m["bare"] or m["s"] or 0))
+    rest = [w for w in (s[:m.start()] + " " + s[m.end():]).split() if w not in _AROUND]
+    return (at, " ".join(rest)) if at <= 86_400 else None
+
+
 def _seek(s: str) -> Said | None:
     """"Fast forward the trailer", "rewind 30 seconds"."""
     by = _BY.search(s)
@@ -457,6 +509,8 @@ def understand(text: str, wordings: dict[str, str] | None = None) -> Said | None
     if isinstance(text, str) and len(text) <= 220 and text.isprintable() and not re.search(r'["“”`]', text) and not NEGATIVE.search(text):
         if said := _seek(core(text)) or _look_for(text):
             return said
+        if (to := moment(text)) and not to[1]:
+            return Said(f"skip to {to[0]} seconds", "seek_to", str(to[0]))
     if said := _via_chrome(text, wordings):
         return said
     said = _understand(text, wordings)

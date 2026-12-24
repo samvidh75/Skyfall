@@ -20,7 +20,7 @@ from io import BytesIO
 from PIL import Image
 
 from .. import draw, heard, instant, mac_facts, manual, mind, public_lookup, reason, recent_files, research, workflows, projects
-from ..spoken import core as spoken_core, correction as spoken_correction, lesson as spoken_lesson, nearly, understand, several as spoken_several
+from ..spoken import core as spoken_core, correction as spoken_correction, lesson as spoken_lesson, moment as spoken_moment, nearly, understand, several as spoken_several
 from ..providers import limits
 from ..providers._http import preconnect
 from ..providers.base import ProviderError, blip_delay, next_step
@@ -37,7 +37,7 @@ from .. import skills_local
 from ..brain import BrainConfig
 from ..brain.loop import REFUSED_STUCK, edits_picture
 from ..brain.prompt import BACKGROUND_HINT, FRONT_HINT
-from ..commands import element_name, PIXELS
+from ..commands import element_name, element_role, PIXELS
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
 from ..capture.ring import FrameRing
@@ -50,7 +50,7 @@ from ..safety.acting import AgentActing, LockUnavailable
 from ..safety import egress
 from ..audio import handsfree
 from ..live.eyes import Eyes, Reel, why_off
-from .. import self_settings
+from .. import self_settings, sight
 from ..talk import Talk, refers
 from .. import site_audit, connection_check
 from ..safety.gate import TypedLine
@@ -384,6 +384,7 @@ class Session:
         self.offer = None  # (until, what "yes" does, what a file's name does): one open question
         self.after_live = None  # (until, request): goes on once Live can see
         self.reel = Reel()
+        self.sight = sight.Sight()  # what the Mac reads on the screen, all the time
         self.last_work = None  # (when, request): what "continue" goes on with
         self.words = self.spoken_words = ""
         self.last_site = None  # (when, name) of the site last opened: "Canva, not Gamma"
@@ -908,8 +909,11 @@ class Session:
         downloaded on this computer is tried next. If that fails too, the
         error tells the app (`speech_fallback`), which can use Apple's
         on-device speech. Nothing is sent anywhere on the fallback path."""
+        began = time.monotonic()
         try:
-            return await make_stt(self.cfg.stt, self.cfg).transcribe(pcm, 24000)
+            text = await make_stt(self.cfg.stt, self.cfg).transcribe(pcm, 24000)
+            log(f"Transcribed {len(pcm) / 48000:.1f} s of speech in {(time.monotonic() - began) * 1000:.0f} ms")
+            return text
         except (AudioTooLong, UnclearSpeech):
             raise
         except Exception as exc:
@@ -1311,6 +1315,12 @@ class Session:
                 # On the whole screen verify_player takes its own readings, and these would reset them.
                 if self.target_app and self.planning and self.elements.latest and not d.get("unchanged"):
                     self.playback.observe(self.elements.latest)
+            case "screen.map":
+                # The words on the whole screen, read on the Mac, for the owner's own app only.
+                if self.local or not self.owner or self.target_app or self.private_capture:
+                    raise ValueError("the screen's words need the whole-screen app")
+                self.sight.keep = sight.KEEP_S if self.live is not None else sight.KEEP_IDLE_S
+                self.sight.receive(d, self.clock.now())
             case "task.activate" | "task.dismiss" | "task.finish":
                 key = int(d["task_id"])
                 if not self.tasks.get(key):
@@ -1507,6 +1517,9 @@ class Session:
         elif planning and not self.local and self.mode == "background" and resolve_platform(self.platform) == "macos":
             b.opens_in_front = self.owner and not self.confirmations and self.consent
             b.hints.append(FRONT_HINT if b.opens_in_front else BACKGROUND_HINT)
+        if observe and (words := self.sight.report(self.clock.now())):
+            b.hints.append(words)
+            b.private_hints.append(words)  # in the prompt, never in the run log
         if planning and self.draw_notes:
             b.hints.extend(self.draw_notes)
             self.draw_notes = []
@@ -1802,6 +1815,8 @@ class Session:
                 and not routines.match(self.routines, text) and not (self.may_learn_apps() and manual.learn_request(text))
                 and (said := understand(text, self.wordings))):
             self.used_wording(text)
+            if said.control == "seek_to" and "system.control" in self.capabilities and not self.turn_busy():
+                return self.start_instant(text, instant.Intent("seek", at=int(said.value)), user=True)
             if said.control and "system.control" in self.capabilities:
                 if said.control == "force_quit":  # the app asks first
                     await self.native_action("apps.close", action="forceQuit", names=said.value)
@@ -1820,6 +1835,20 @@ class Session:
                 and (self.several_job is None or self.several_job.done())):
             self.several_job = asyncio.create_task(self.run_several(parts))
             return
+        # What the user names is on the screen: no search and no model is needed.
+        # A client on the owner's control socket may click already (`act`), so it may ask for this too.
+        if (self.owner and self.mode == "background" and (mode or "background") == "background" and resolve_platform(self.platform) == "macos"
+                and not (_routed or _named or _prepared or _look) and not self.target_app and not self.local
+                and not self.stopping and not self.guard_tripped() and key is None and provider is None and decider is None
+                and not self.turn_busy() and not routines.match(self.routines, text)):
+            if to := spoken_moment(text):
+                # "Play the Dune trailer from 1:10": the one that is open already, or that one first.
+                here = not to[1] or self.playing(to[1])
+                return self.start_instant(text, instant.Intent("seek" if here else "youtube", text=to[1], at=to[0]), user=user)
+            if (name := sight.video_request(text)) or (name := sight.play_request(text)) and self.on_show(name):
+                return self.start_instant(text, instant.Intent("youtube", text=name), user=user)
+            if (name := sight.press_request(text)) and self.on_show(name):
+                return self.start_instant(text, instant.Intent("seen", text=name), user=user)
         if (user and not (_routed or _named or _thought or _prepared or _look) and key is None and provider is None and decider is None
                 and (mode or self.mode) == self.mode and self.thinks(text)):
             unsure, self.overheard = self.overheard, False
@@ -2738,16 +2767,222 @@ class Session:
         self.asked.discard(t.id)
         self.current = t.id
         if intent.kind == "youtube":
-            self.job = asyncio.create_task(self.run_video(t, intent.text, skills_local.media_reference(text)))
+            self.job = asyncio.create_task(self.run_video(t, intent.text, skills_local.media_reference(text), intent.at))
+        elif intent.kind == "seek":
+            self.job = asyncio.create_task(self.run_seek(t, intent.at))
+        elif intent.kind == "seen":
+            self.job = asyncio.create_task(self.run_seen(t, intent.text))
         else:
             self.job = asyncio.create_task(self.run_instant(t, intent, decider))
         return self.describe(t)
 
-    async def run_video(self, t, title, another=False):
+    def on_show(self, name):
+        """Is something with this name on the screen now?"""
+        return self.sight.fresh(self.clock.now()) and bool(self.sight.find(name))
+
+    def playing(self, name):
+        """Is the video with this name the one that is open? Its title stands
+        next to a player's clock ("1:58 / 2:00") or a Pause button."""
+        if not self.sight.fresh(self.clock.now()) or not self.sight.find(name):
+            return self.last_video is not None and sight.likeness(name, self.last_video) > 0
+        return any(re.search(r"\d:\d\d ?/ ?\d+:\d\d", words) for words, *_ in self.sight.lines)
+
+    async def seen_controls(self, app):
+        """The controls on show in `app` ("" = the one in front), and the brain that may press them."""
+        since = self.clock.now()
+        await self.label("Thinking")  # the app lists a window's controls while something runs
+        if app and not await self.work_in(app):
+            return None, None
+        self.fresh_after = since
+        await self.fresh()
+        b = self.brain()
+        b.elements = self.elements
+        table = await self.listed()
+        # A browser asked for the first time takes about two seconds to describe its page.
+        end = time.monotonic() + 3
+        while app and time.monotonic() < end and not any(element_role(e) == "link" for e in (table.elements.values() if table else ())):
+            await asyncio.sleep(0.2)
+            table = await self.listed()
+        return b, table
+
+    async def listed(self):
+        f = self.ring.newest()
+        return f and await self.elements.wait_for(f.seq, f.width, f.height)
+
+    def seen_target(self, name, table, video):
+        """(label, line) that presses what the user named, or None. A control
+        first; words that belong to none are pressed where they are."""
+        if table is not None:
+            pressable = {"link", "button", "menuitem", "tab", "radiobutton", "checkbox", "popupbutton", "cell", "image", "group", "heading"}
+            things = [(element_name(e), e["x"] + e["w"] / 2, e["y"] + e["h"] / 2, n) for n, e in table.elements.items()
+                      if element_name(e) and element_role(e) in pressable and e.get("enabled") is not False
+                      and (not video or element_role(e) in ("link", "heading") and sight.is_title(name, element_name(e)))]
+            if fits := sight.choose(name, things, table.width, table.height):
+                fits.sort(key=lambda t: element_role(table.elements[t[3]]) != "link")
+                return fits[0][0], f"press #{fits[0][3]}"
+            if table.frozen:
+                return None  # its picture is old
+        f = self.ring.newest()
+        if f is None or not self.sight.fresh(self.clock.now()) or self.sight.size != (f.width, f.height):
+            return None
+        fits = [t for t in self.sight.find(name) if not video or sight.is_title(name, t[0])]
+        return (fits[0][0], f"click {round(fits[0][1])} {round(fits[0][2])}") if fits else None
+
+    async def play_seen(self, title, open_too=False):
+        """Open the video the user names from the page on show. None: it is
+        not there. Else (its title, whether the player is seen playing)."""
+        front = self.state.get("frontmost_app")
+        app = front if instant.is_browser(front) else "Google Chrome"
+        if resolve_platform(self.platform) != "macos" or not sight.content(title):
+            return None
+        try:
+            b, table = await self.seen_controls(app)
+            shown = list(table.elements.values()) if b and table else []
+            if open_too and any("seek slider" in element_name(e).lower() for e in shown):
+                # A moment in the video that is open already: nothing to press.
+                for e in shown:
+                    if element_role(e) == "radiobutton" and str(e.get("value")) == "1" and sight.likeness(title, element_name(e)) and "youtube" in " ".join(
+                            element_name(x) for x in shown).lower():
+                        return element_name(e)[:120], await self.press_play(b, table)
+            target = self.seen_target(title, table, True) if b else None
+            log(f"Looked at the page first: window={b is not None} controls={len(table.elements) if table else 0} "
+                f"frozen={bool(table and table.frozen)} fit={target is not None}")
+            if not target:
+                return None
+            name, line = target
+            done = await b.raw([line])
+            if not done or "(ok)" not in str(done[0]):
+                return None
+            end = time.monotonic() + 8
+            while time.monotonic() < end:
+                await asyncio.sleep(0.3)
+                now = await self.listed()
+                shown = list(now.elements.values()) if now else []
+                # The chosen tab carries the pressed title now, not the video that
+                # played before, and the player's button says Pause only while it plays.
+                if (any(element_role(e) == "radiobutton" and str(e.get("value")) == "1" and sight.same_title(element_name(e), name) for e in shown)
+                        and self.player_says(now, "pause")):
+                    return name[:120], True
+            return name[:120], False
+        finally:
+            with suppress(Exception):
+                await self.emit("system.control", action="work_in", value="")
+
+    async def from_moment(self, at):
+        """Take the video that plays there. How the sentence about it ends."""
+        if at is None:
+            return "."
+        job = await self.native_action("system.control", action="seek_to", value=str(at))
+        moment = f"{at // 60}:{at % 60:02}"
+        return f" from {moment}." if job is not None and await job else f", but it did not go to {moment}."
+
+    async def run_seek(self, t, at):
+        """Go to a moment of the video that is open. The app says what came of it."""
+        moment = f"{at // 60}:{at % 60:02}"
+        try:
+            await self.publish_tasks()
+            done = await self.native_action("system.control", action="seek_to", value=str(at))
+            done = done is not None and await done
+            if not done:
+                self.stopped.add(t.id)
+            message = f"The video is at about {moment}." if done else f"The video did not go to {moment}."
+            # "Play it from 1:10" about a paused video wants it to play.
+            if done and re.search(r"\b(?:play|start|resume|restart|continue|watch)\b", t.title, re.I):
+                front = self.state.get("frontmost_app")
+                try:
+                    b, table = await self.seen_controls(front if instant.is_browser(front) else "Google Chrome")
+                    playing = bool(b) and await self.press_play(b, table)
+                finally:
+                    with suppress(Exception):
+                        await self.emit("system.control", action="work_in", value="")
+                message = f"Playing from about {moment}." if playing else message + " I can’t see it playing."
+            self.tasks.note(message, t.id)
+        except asyncio.CancelledError:
+            await self._cancelled_job(t)
+            raise
+        except Exception as exc:
+            await self.task_crashed(t, exc)
+        self.tasks.done(t.id)
+        self.current = None
+        await self.publish_tasks()
+        await self.label("Listening")
+
+    @staticmethod
+    def player_says(table, word):
+        """The number of the player's own button, when it now says `word`: "Pause" only while it plays."""
+        return next((n for n, e in (table.elements.items() if table else ())
+                     if element_role(e) == "button" and re.match(word + r" ?(?:\(k\)|keyboard shortcut|$)", element_name(e), re.I)), None)
+
+    async def press_play(self, b, table):
+        """Make the open video play if it is paused. True once it is seen playing."""
+        for i in range(20):
+            if self.player_says(table, "pause"):
+                return True
+            # Once more after a while: its button changes its name (and the press is refused) as the pointer leaves it.
+            if i in (0, 7) and (n := self.player_says(table, "play")):
+                done = await b.raw([f"press #{n}"])
+                log("Pressed play: " + ("ok" if done and "(ok)" in str(done[0]) else re.sub(r"[^\w ()#:-]", "", str(done)[:90])))
+            await asyncio.sleep(0.2)
+            table = await self.listed()
+        return False
+
+    async def run_seen(self, t, name):
+        """Press what the user names and sees. The gate judges it as always."""
+        try:
+            await self.publish_tasks()
+            b, table = await self.seen_controls("")
+            target = self.seen_target(name, table, False) if b else None
+            if not target:
+                message = f"I can’t find “{name}” on the screen any more."
+            else:
+                label, line = target
+                before, changes = table and table.lines(states=True), self.ring.changes
+                done = await b.raw([line])
+                if not done or "(ok)" not in str(done[0]):
+                    message = f"I couldn’t press “{label[:80]}”."
+                else:
+                    message = f"I pressed “{label[:80]}”, but nothing on the screen changed."
+                    for _ in range(12):
+                        await asyncio.sleep(0.2)
+                        now = await self.listed()
+                        if (now and now.lines(states=True) != before) or self.ring.changes > changes + 1:
+                            message = f"Pressed “{label[:80]}”."
+                            break
+            if not message.startswith("Pressed"):
+                self.stopped.add(t.id)
+            self.tasks.note(message, t.id)
+            await self.emit("say", text=message)
+        except asyncio.CancelledError:
+            await self._cancelled_job(t)
+            raise
+        except Exception as exc:
+            await self.task_crashed(t, exc)
+        self.tasks.done(t.id)
+        self.current = None
+        await self.publish_tasks()
+        await self.label("Listening")
+
+    async def run_video(self, t, title, another=False, at=None):
         key="vid_"+uuid.uuid4().hex
         try:
             await self.publish_tasks()
             await self.label("Working")
+            if not another and (seen := await self.play_seen(title, open_too=at is not None)):
+                name, playing = seen
+                if playing:
+                    self.last_video = title if self.memory or isinstance(self.live, handsfree.HandsFree) else self.last_video
+                else:
+                    self.stopped.add(t.id)
+                name = re.sub(r" - YouTube\b.*$", "", name)
+                message = (f"Playing “{name}”" + await self.from_moment(at) if playing else f"I opened “{name}” from your screen, but I can’t see it playing yet.")
+                log("Video on screen " + ("playing" if playing else "unverified"))
+                self.tasks.note(message, t.id)
+                await self.emit("say", text=message)
+                self.tasks.done(t.id)
+                self.current = None
+                await self.publish_tasks()
+                await self.label("Listening")
+                return
             await self.emit("say",text="Finding "+title+" on YouTube…")
             result = await self.request(key, "video.request", 20, id=key, title=title, another="yes" if another else "no")
             log("Video result " + (result if result in ("playing", "search", "opened") else "unverified"))
@@ -2759,6 +2994,8 @@ class Session:
                 await self.emit("video.cancel",id=key)
             message = {"playing":f"Playing {title} on YouTube.", "search":"Opened YouTube results. No matching video was verified.",
                        "opened":"Opened the matching video in Chrome. Playback is unconfirmed."}.get(result,"Could not open that video. Check Chrome and your connection.")
+            if at is not None and result == "playing":
+                message = message.rstrip(".") + await self.from_moment(at)
             self.tasks.note(message,t.id)
             await self.emit("say",text=message)
         except asyncio.CancelledError:
@@ -2784,6 +3021,7 @@ class Session:
         self.awaiting_movie = None
         self.offer = self.last_work = self.shot_at = self.after_live = self.unfinished = self.last_site = self.behind = None
         self.reel.clear()
+        self.sight.clear()
 
     def wrong_site(self, text):
         """"Canva, not Gamma": open the right one and close the tab that was
@@ -3904,6 +4142,8 @@ class Session:
         eyes, owner, epoch, bundle = self.eyes, self.owner, self.memory_epoch, self.state.get("frontmost_bundle")
         prior = self.previous_reply() if before else None
         question = self.reason_facts() + " The user asks: " + json.dumps(text, ensure_ascii=False)
+        if words := self.sight.report(self.clock.now()):
+            question = words + "\n" + question
         if before:
             question += ". This follows their question " + json.dumps(before, ensure_ascii=False)
             if prior:
@@ -4104,6 +4344,7 @@ class Session:
         self.session_aliases.clear()
         self.last_focus = None
         self.reel.clear()
+        self.sight.clear()
         agent, self.live = self.live, None
         if agent is None:
             return

@@ -74,7 +74,7 @@
           "session.create", "input.text.append", "input.audio.end", "computer.command.results", "computer.input.nack",
           "task.activate", "task.dismiss", "task.finish", "confirm.reply", "client.state", "media.frame.meta",
           "native.result", "user.action", "live.enqueue", "live.reply", "conversation.memory", "video.result",
-          "live.start", "live.stop", "ax.result", "ax.elements", "memory.set", "answer.insert", "draw.event", "routines.set",
+          "live.start", "live.stop", "ax.result", "ax.elements", "screen.map", "memory.set", "answer.insert", "draw.event", "routines.set",
           "session.created", "computer.label.updated", "computer.commands", "computer.safety.started",
           "computer.safety.finished", "confirm.request", "ink.draw", "say", "task.updated", "clock.report", "error",
           "live.queue", "speech.interrupt", "speech.cancel", "answer.preview", "conversation.remember", "video.request", "video.cancel", "calculation.preview", "canvas.manage", "canvas.size", "schedule.preview", "settings.request", "tabs.manage", "writing.preview", "browser.inspect", "desktop.navigate", "apps.close", "system.control",
@@ -99,6 +99,7 @@
         {"if": {"properties": {"type": {"const": "live.stop"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/Empty"}}}},
         {"if": {"properties": {"type": {"const": "ax.result"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/AXResult"}}}},
         {"if": {"properties": {"type": {"const": "ax.elements"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/AXElements"}}}},
+        {"if": {"properties": {"type": {"const": "screen.map"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/ScreenMap"}}}},
         {"if": {"properties": {"type": {"const": "memory.set"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/MemorySet"}}}},
         {"if": {"properties": {"type": {"const": "routines.set"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/RoutinesSet"}}}},
         {"if": {"properties": {"type": {"const": "answer.insert"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/AnswerInsert"}}}},
@@ -407,6 +408,18 @@
         "frame": {"$ref": "#/$defs/Size"}
       },
       "examples": [{"query_id": "ax_1", "app": "FixtureApp", "elements": [{"role": "button", "title": "Search", "x": 700, "y": 130, "w": 68, "h": 28}], "frame": [1280, 800]}]
+    },
+    "ScreenMap": {
+      "x-events": ["screen.map"], "x-direction": "client-to-brain", "x-swift": "ScreenWords",
+      "description": "Every line of text on the whole screen, read on the Mac from the newest picture, password fields hidden. From the owner's whole-screen app only, never in Private mode, whether or not a task runs or Live is on: when it changes, and every two seconds while it does not. Kept in the brain's memory for a minute (ten during Live), never written down.",
+      "type": "object", "required": ["frame_seq", "frame", "text"], "additionalProperties": false,
+      "properties": {
+        "frame_seq": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+        "frame": {"$ref": "#/$defs/Size"},
+        "text": {"type": "array", "maxItems": 220, "items": {"type": "object", "required": ["s", "x", "y", "w", "h"], "properties": {"s": {"type": "string"}, "x": {"type": "integer"}, "y": {"type": "integer"}, "w": {"type": "integer"}, "h": {"type": "integer"}}}},
+        "icons": {"type": "integer", "minimum": 0, "description": "Drawn shapes without words."}
+      },
+      "examples": [{"frame_seq": 17, "frame": [1568, 1015], "text": [{"s": "Export PNG", "x": 300, "y": 90, "w": 80, "h": 18}], "icons": 12}]
     },
     "AXElements": {
       "x-events": ["ax.elements"], "x-direction": "client-to-brain", "x-swift": "AXElements",

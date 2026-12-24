@@ -187,6 +187,7 @@ class Intent:
     pages: float = 0.0  # scroll: signed pages (down > 0); plan() turns it into pixels of the frame
 
     apps: tuple[str, ...] = ()
+    at: int | None = None  # youtube: the second to go to once it plays
 
 
 _MAC_APPS = {name.casefold(): name for name in (

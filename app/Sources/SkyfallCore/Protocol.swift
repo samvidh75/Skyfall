@@ -25,6 +25,7 @@ public enum EventType {
     public static let liveStop = "live.stop"
     public static let axResult = "ax.result"
     public static let axElements = "ax.elements"
+    public static let screenMap = "screen.map"
     /// The user's local memory as short planner context ("" = none).
     public static let memorySet = "memory.set"
     public static let routinesSet = "routines.set"
@@ -368,6 +369,20 @@ public struct SeenText: Codable, Equatable, Sendable {
         self.y = y
         self.w = w
         self.h = h
+    }
+}
+
+/// Every line of text on the whole screen, read on this Mac.
+public struct ScreenWords: Codable, Equatable, Sendable {
+    public var frame_seq: UInt32
+    public var frame: [Int]
+    public var text: [SeenText]
+    public var icons: Int?
+    public init(frameSeq: UInt32, frame: [Int], text: [SeenText], icons: Int? = nil) {
+        frame_seq = frameSeq
+        self.frame = frame
+        self.text = text
+        self.icons = icons
     }
 }
 

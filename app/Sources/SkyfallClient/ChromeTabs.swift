@@ -295,6 +295,17 @@ struct ChromeTabs {
     enum SeekFrom { case now, start }
 
     @MainActor static func seek(_ amount: Int, from: SeekFrom = .now) async -> SystemControls.Outcome {
+        let first = await seekOnce(amount, from: from)
+        // A player that has just opened, or drew itself again, ignores the first try. To a
+        // fixed moment a second try cannot go too far.
+        guard !first.done, first.say == Self.notMoved, from == .start else { return first }
+        try? await Task.sleep(for: .milliseconds(600))
+        return await seekOnce(amount, from: from)
+    }
+
+    private static let notMoved = "The video didn’t move."
+
+    @MainActor private static func seekOnce(_ amount: Int, from: SeekFrom) async -> SystemControls.Outcome {
         guard let chrome = Self() else { return .init(done: false, say: "Play a video in Chrome first.") }
         // Chrome describes a page to other apps only once it is asked to.
         SecureFieldMask.enableManualAccessibility(pid: chrome.app.pid)
@@ -326,7 +337,7 @@ struct ChromeTabs {
                 return .init(done: true, say: (seconds > 0 ? "Skipped ahead " : "Went back ") + "\(moved) seconds.")
             }
         }
-        return .init(done: false, say: "The video didn’t move.")
+        return .init(done: false, say: notMoved)
     }
 
     @MainActor private static func position(_ bar: AXNode) -> Double? {
