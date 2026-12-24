@@ -44,3 +44,13 @@ def test_a_noted_fact_that_fails_is_trusted_less_then_forgotten(tmp_path):
     assert notes.for_app("Mail")[1][0].startswith("(was wrong once)")
     assert notes.doubt("Mail", "Archive is under More") == "forgotten"
     assert notes.for_app("Mail")[1] == ["Labels are on the left"]
+
+
+def test_a_plan_copied_back_with_its_marks_keeps_its_proof():
+    b = Board()
+    b.take("plan", "total read | total in the note")
+    b.take("proof", '1 "the sheet shows 3043"')
+    b.take("plan", "1. total read [proven: the sheet shows 3043] | 2. total in the note [OPEN]")
+    assert [p.text for p in b.parts] == ["total read", "total in the note"] and b.left() == ["2. total in the note"]
+    b.take("plan", "total read | something new [proven: I say so]")  # a mark is no proof
+    assert b.left() == ["2. something new"]

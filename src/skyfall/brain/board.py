@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 NAMES = ("goal", "plan", "proof")
 MAX_PARTS, MAX_TEXT = 30, 240
+_MARK = re.compile(r"\s*\[(?:proven\b.*|open)\]\s*$", re.I | re.S)  # the board's own marks, copied back with the plan
 
 
 @dataclass
@@ -39,7 +40,7 @@ class Board:
             self.log.append(("L3 understood", self.goal))
         elif name == "plan":
             done = {_key(p.text): p.proof for p in self.parts}
-            new = [re.sub(r"^\s*(?:\d+[.):]\s*|[-•]\s*)", "", p).strip()[:MAX_TEXT] for p in text.split("|")]
+            new = [re.sub(r"^\s*(?:\d+[.):]\s*|[-•]\s*)", "", _MARK.sub("", p)).strip()[:MAX_TEXT] for p in text.split("|")]
             self.parts = [Part(p, done.get(_key(p), "")) for p in new if p][:MAX_PARTS]
             self.stale, self.sent_back = False, 0
             self.log.append(("L4 plan", " | ".join(p.text for p in self.parts)))
