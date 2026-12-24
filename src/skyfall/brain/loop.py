@@ -2403,7 +2403,8 @@ class Brain:
             return False
         if self.cfg.routes and claims.gives_up(text):
             self._withheld = ("blocked", text)
-        elif self.cfg.proof and (claims.lasting(self.task) or self._pressed or self._turn_verbs & PRESSES) and claims.claims(text):
+        elif self.cfg.proof and (self._acted or self._pressed or self._turn_verbs & PRESSES or (claims.lasting(self.task) and claims.claims(text))):
+            # Once something was done, what is said about it waits for the look at the screen, however it is worded.
             self._withheld, self.claimed = ("claim", text), True
         else:
             return False
@@ -3084,9 +3085,11 @@ class Brain:
         if not getattr(self, "_acted", True) and not (self.cfg.dry_run or self.cfg.guide) and re.match(r"(?:i(?:['’]ve| have)? )?closed\b", summary, re.I):
             self.claimed = True
             return "I didn’t close anything: I didn’t find it open."
-        if self._pressed and self._look == "unsure" and not (self.cfg.dry_run or self.cfg.guide):
+        if (self._pressed or getattr(self, "_acted", False)) and self._look == "unsure" and not (self.cfg.dry_run or self.cfg.guide):
             self.claimed = True
-            return "I did the steps, but I couldn’t see whether it worked."
+            if self._pressed or summary == "done":
+                return "I did the steps, but I couldn’t see whether it worked."
+            return f"I couldn’t check this on the screen: {summary}"
         return summary
 
     def _needs_proof(self) -> bool:
@@ -3515,6 +3518,8 @@ class Brain:
                 else:
                     result.status, result.summary = "blocked", words
                     break
+            if self._done_summary == "done" and self._withheld and self._withheld[0] == "claim":
+                self._done_summary = self._withheld[1]  # a bare done: the words held back are the report
             if self._done_summary is None and self._asked():
                 # The model needs the user (the prompt says: use say). Another
                 # turn would only ask again on the same screen; the user

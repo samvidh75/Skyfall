@@ -143,7 +143,7 @@ def test_unseen_results_are_not_called_done():
 
 
 def test_a_short_task_that_pressed_something_is_looked_at():
-    from skyfall.brain.loop import PRESSES, Brain
+    from skyfall.brain.loop import PRESSES
     from skyfall.types import Frame  # noqa: F401  the pictures come from the ring
 
     assert {"click", "press", "type", "el_press"} <= PRESSES and "scroll" not in PRESSES
@@ -196,3 +196,23 @@ def test_a_slow_or_failing_model_gets_help(monkeypatch, slow, broken, asked):
     monkeypatch.setattr(workflows, "text_stream", stream)
     plan = asyncio.run(asyncio.wait_for(mind.decide("first", "hi", backup="second"), 2))
     assert plan[0].value == ("first" if asked == 1 else "second") and len(calls) == asked
+
+
+def test_after_scrolling_or_opening_an_unchecked_report_says_so():
+    b = loop("unsure", pressed=False)
+    b._acted = True
+    assert b._honest("The page is open.") == "I couldn’t check this on the screen: The page is open." and b.claimed
+
+
+def test_words_about_work_done_wait_for_the_look_however_they_are_put():
+    from skyfall.commands import parse_line
+
+    b = loop(None, pressed=False)
+    b.cfg = types.SimpleNamespace(dry_run=False, guide=False, proof=True, routes=True)
+    b.board, b.task, b._turn_verbs, b._log, b.print = None, "show me the page", set(), lambda *a, **k: None, lambda *a: None
+    b._acted = False
+    say = parse_line('say "All good, the page is up."')
+    assert not b.withholds(say)  # nothing was done yet: it is a plain remark
+    b._acted = True
+    assert b.withholds(say) and b.claimed
+    assert not b.withholds(parse_line('ask "Which page?"'))
