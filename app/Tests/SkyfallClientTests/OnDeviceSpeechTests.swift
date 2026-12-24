@@ -67,9 +67,10 @@ final class FakeRecognizer: OnDeviceRecognizer {
         #expect(AppleOnDeviceSpeech.buffer(Data()) == nil)
     }
 
-    @Test func theLocaleIsTheVoiceLanguageElseTheMacs() {
+    @Test func theLocaleIsEnglishWhateverTheMacUses() {
         #expect(SpeechFallback.locale(voiceLanguage: "fr").identifier == "fr")
-        #expect(SpeechFallback.locale(voiceLanguage: "") == Locale.current)
+        #expect(SpeechFallback.locale(voiceLanguage: "en").identifier.hasPrefix("en"))
+        #expect(SpeechFallback.locale(voiceLanguage: "").identifier.hasPrefix("en"))  // English only
     }
 
     // MARK: - Through the session

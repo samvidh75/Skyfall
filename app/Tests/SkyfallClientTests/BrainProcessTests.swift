@@ -323,17 +323,17 @@ import Testing
             }
             return lock.withLock { out } ?? .failed("timeout")
         }
-        #expect(go(BrainLaunch.Voice(local: true, language: "es")) == .started, "log: \(b.logTail())")
+        #expect(go(BrainLaunch.Voice(local: true, language: "en")) == .started, "log: \(b.logTail())")
         let first = try #require(b.process?.processIdentifier)
         let argv = arguments(of: first)
-        #expect(Array(argv.suffix(4)) == ["--stt", "whisper-local", "--stt-language", "es"], "argv: \(argv)")
+        #expect(Array(argv.suffix(4)) == ["--stt", "whisper-local", "--stt-language", "en"], "argv: \(argv)")
         let log = b.logTail()
         #expect(log.contains("audio stays on this Mac") && log.contains("Spanish"), "log: \(log)")
-        #expect(go(BrainLaunch.Voice(local: true, language: "es")) == .started)
+        #expect(go(BrainLaunch.Voice(local: true, language: "en")) == .started)
         #expect(b.process?.processIdentifier == first, "same settings, same brain")
-        #expect(go(BrainLaunch.Voice(local: false, language: "es")) == .started)
+        #expect(go(BrainLaunch.Voice(local: false, language: "en")) == .started)
         #expect(b.process?.processIdentifier != first, "a voice change restarts the brain")
-        #expect(b.args == ["--stt-language", "es"])
+        #expect(b.args == ["--stt-language", "en"])
         b.stop()
     }
 

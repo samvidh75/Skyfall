@@ -22,7 +22,7 @@ Tell Bossmouse what you need. Follow the little gold mouse as it works on your s
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-Bossmouse is a voice and screen agent that lives in your Mac’s menu bar. Speak or type in English or Hinglish to switch Chrome tabs, open apps, or ask about the window in front of you. Choose OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter or a local model through Ollama. Screen questions need a vision-capable model.
+Bossmouse is a voice and screen agent that lives in your Mac’s menu bar. Speak or type in English to switch Chrome tabs, open apps, or ask about the window in front of you. Choose OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter or a local model through Ollama. Screen questions need a vision-capable model.
 
 ## Install
 

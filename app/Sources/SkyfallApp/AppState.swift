@@ -259,8 +259,8 @@ final class AppState: ObservableObject {
     var openUpdate: () -> Void = {}
     /// "Voice stays on this Mac": speech-to-text on a local Whisper server (README: Voice that stays on your Mac).
     @Published var voiceLocal: Bool { didSet { defaults.set(voiceLocal, forKey: "voiceLocal") } }
-    /// Spoken language, ISO 639-1 ("" = detect).
-    @Published var voiceLanguage: String { didSet { defaults.set(voiceLanguage, forKey: "voiceLanguage") } }
+    /// Bossmouse is English only; a language picked in an older version is ignored.
+    let voiceLanguage = "en"
     /// How much pointer motion counts as "you took control" in Drive and Dry-run.
     @Published var pointerTolerance: PointerTolerance {
         didSet {
@@ -556,7 +556,6 @@ final class AppState: ObservableObject {
         autoStartBrain = d.object(forKey: "autoStartBrain") as? Bool ?? true
         updateDaily = d.bool(forKey: "updateDailyCheck")  // off unless turned on
         voiceLocal = d.bool(forKey: "voiceLocal")
-        voiceLanguage = d.string(forKey: "voiceLanguage") ?? ""
         // Answers are written on screen; speaking them is opt-in (off until turned on).
         voiceOn = d.object(forKey: "voiceOn") as? Bool ?? true
         voiceEngine = SpeechSettings.Engine(rawValue: d.string(forKey: "voiceEngine") ?? "") ?? .gemini

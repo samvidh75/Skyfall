@@ -293,7 +293,6 @@ def test_a_step_that_needed_approval_is_not_tried_another_way(monkeypatch, tmp_p
     ("use the Chrome and open Netflix", "open netflix in chrome"),
     ("go to chrome and open youtube", "open youtube in chrome"),
     ("open youtube using chrome", "open youtube in chrome"),
-    ("chrome mein youtube kholo", "open youtube in chrome"),
     ("use chrome to close this tab", "close this chrome tab"),
     ("use chrome to close the quarterly plan tab", "close the quarterly plan tab"),
     ("use chrome to search for cheap flights", "search google for cheap flights"),

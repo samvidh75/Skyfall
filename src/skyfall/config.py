@@ -272,9 +272,9 @@ class Config:
 
     # voice
     stt: str = "openai:gpt-4o-mini-transcribe"  # "whisper-local" keeps the audio on this Mac
-    # Spoken language as an ISO 639-1 code ("es", "fr", "pt-BR" -> "pt"); ""
-    # = detect. Sent to the transcription call and named in the planner prompt.
-    stt_language: str = ""
+    # Spoken language: English. The transcription call is told so and never
+    # guesses another one, and the planner prompt names it.
+    stt_language: str = "en"
     partial_every_s: float = 1.0
     # Start transcribing in the pause before push to talk is released (or the
     # VAD closes an utterance), so the transcript is ready sooner

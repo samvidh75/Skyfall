@@ -11,7 +11,7 @@ from skyfall.spoken import understand
 
 @pytest.mark.parametrize("text", [
     "open the screenshot", "Open the screenshot that you took", "show me the last screenshot", "can you open the screenshot you just took",
-    "where is the screenshot", "screenshot dikhao",
+    "where is the screenshot",
 ])
 def test_open_the_screenshot_opens_it(text):
     said = understand(text)
@@ -63,7 +63,7 @@ def test_picture_edits_need_to_be_seen():
 
 
 def test_short_replies():
-    for t in ("yes", "yes please", "use it", "go ahead", "haan"):
+    for t in ("yes", "yes please", "use it", "go ahead"):
         assert YES.fullmatch(t), t
     for t in ("yesterday was fun", "yes but the other video"):
         assert not YES.fullmatch(t), t

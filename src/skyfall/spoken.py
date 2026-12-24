@@ -2,11 +2,11 @@
 
     understand("ye tab band karo")          -> Said("close this tab")
     understand("could you kill spotify")    -> Said("quit spotify")
-    understand("awaaz badhao")              -> Said("volume up", control="volume_up")
+    understand("make it louder")            -> Said("volume up", control="volume_up")
 
 The rest of Bossmouse knows one plain wording for each command ("close this tab",
 "open netflix", "next tab"). This module maps the many ways to say it, in
-English, Hinglish and as recognizers mishear it, to that wording. It runs
+English and as recognizers mishear it, to that wording. It runs
 before any model call and never guesses: the *whole* request has to match, a
 loose verb ("start", "kill", "get me") counts only with an app or website
 Bossmouse knows, and "don't", quoted text and anything longer return None and go
@@ -37,18 +37,10 @@ class Said:
 # ---------------------------------------------------------------- the words
 _LEAD = re.compile(
     r"^(?:(?:(?:hey|hi|ok|okay) (?:sky ?fall|boss ?mouse)|sky ?fall|boss ?mouse|hey|ok|okay|alright|so|um+|uh+|erm+|hmm+|now|just|please|kindly|quickly|"
-    r"(?:can|could|would|will) you|i(?:['’]d| would) like (?:you )?to|i (?:want|need) (?:you )?to|go ahead and|if you can|if possible|let['’]?s|let us|"
-    r"zara|jara|bhai|yaar|arre|are bhai|abhi|jaldi|jaldi se)[, .!]+)+", re.I)
+    r"(?:can|could|would|will) you|i(?:['’]d| would) like (?:you )?to|i (?:want|need) (?:you )?to|go ahead and|if you can|if possible|let['’]?s|let us)[, .!]+)+", re.I)
 _TRAIL = re.compile(
     r"(?:[, ]+(?:please|now|right now|right away|immediately|for me|thanks|thank you|thank you very much|ok|okay|quickly|real quick|"
-    r"if you can|will you|would you|buddy|yaar|bhai|na|jaldi|jaldi se|abhi|sky ?fall))+$", re.I)
-
-# "karo", "kar do", "kar dijiye": do it. Never "kar diya" or "karta" (telling).
-_DO = r"(?:karo|kro|kar ?do|krdo|kar ?de|kar ?dena|kar ?dijiye|kar ?dijie|kijiye|karna|kar)"
-_ON = r"(?:pe|par|per|mein|me|pr)"
-_THIS = r"(?:ye|yeh|is|iss|isko|ise|current)"
-_THAT = r"(?:wo|woh|vo|us|usko)"
-_SOUND = r"(?:awaa?z|aawaa?z|avaa?z|sound|volume|audio)"
+    r"if you can|will you|would you|buddy|sky ?fall))+$", re.I)
 
 # App and website names as people and recognizers write them.
 _HEARD = {
@@ -82,59 +74,6 @@ def name(raw: str, *, loose: bool = False) -> str | None:
     if s in _APPS:
         return None if loose and s in _WORDS and not app else s
     return s if 3 <= len(s) <= 30 and named_site(s) else None
-
-
-# ----------------------------------------------------- Hinglish, verb last
-def _object(s: str) -> str:
-    """"is tab ko" -> "this tab", "youtube wala tab" -> "youtube tab"."""
-    s = re.sub(rf"^{_THIS}\b", "this", s.strip())
-    s = re.sub(rf"^{_THAT}\b", "that", s)
-    s = re.sub(r"\b(?:ko|ka|ki|ke|wala|wale|wali)\b", " ", s)
-    s = re.sub(r"^(?:ek )?(?:naya|nayi|naye|aur ek|aur)\b|^ek (?:new|aur)\b", "new", s)
-    s = re.sub(r"^(?:agla|agle|agli)\b", "next", s)
-    s = re.sub(r"^(?:pichla|pichle|pichli)\b", "previous", s)
-    s = re.sub(r"^(?:last |abhi )?band (?:kiya|ki|kiye)(?: hua| hui| hue)?\b", "closed", s)
-    return " ".join(s.split())
-
-
-_HINGLISH = [(re.compile("^(?:" + rx + ")$"), out) for rx, out in (
-    (rf"(?:thod[ai] )?{_SOUND} (?:ko )?(?:thod[ai] )?(?:badha ?o|badha ?do|badhaiye|tez {_DO}|jyada {_DO}|zyada {_DO}|up {_DO}|increase {_DO})", "volume up"),
-    (rf"(?:thod[ai] )?{_SOUND} (?:ko )?(?:thod[ai] )?(?:kam|dheer[ei]|dheema|down|decrease|low) {_DO}", "volume down"),
-    (rf"{_SOUND} (?:ko )?(?:band|bandh|mute|off) {_DO}|mute {_DO}|chup {_DO}", "mute"),
-    (rf"(?:music|gaan[ae]|gan[ae]|song|video) (?:ko )?(?:band|bandh|stop) {_DO}", "pause"),
-    (rf"{_SOUND} (?:ko )?(?:chalu|wapas|on|unmute) {_DO}|unmute {_DO}", "unmute"),
-    (r"(?:sabse|bilkul|ekdam) (?:upar|uper) (?:jao|chalo|karo|le chalo)|page (?:ke|k) (?:top|upar|shuru) (?:pe|par|mein|me) (?:jao|chalo)", "scroll to the top"),
-    (r"(?:sabse|bilkul|ekdam) (?:neeche|niche) (?:jao|chalo|karo|le chalo)|page (?:ke|k) (?:end|bottom|neeche|aakhir) (?:pe|par|mein|me) (?:jao|chalo)", "scroll to the bottom"),
-    (rf"(?:page (?:ko )?)?(?:thoda |aur |thoda aur )?(?:neeche|niche)(?: (?:scroll )?{_DO}| jao| chalo)?|scroll (?:down |neeche |niche )?{_DO}", "scroll down"),
-    (rf"(?:page (?:ko )?)?(?:thoda |aur |thoda aur )?(?:upar|uper)(?: (?:scroll )?{_DO}| jao| chalo)?|scroll (?:up|upar) {_DO}", "scroll up"),
-    (rf"(?:peeche|piche|pichhe|wapas|back) (?:jao|chalo|{_DO})|(?:pichla|pichle) page(?: {_ON} (?:jao|chalo)| dikhao| kholo)?", "go back"),
-    (rf"(?:aage|forward) (?:jao|chalo|{_DO})", "go forward"),
-    (rf"(?:(?:page|{_THIS}|{_THIS} page|{_THIS} tab)(?: ko)? )?(?:refresh|reload) {_DO}", "reload"),
-    (r"(?:ek )?(?:(?:screen|page) (?:ka|ki) )?screen ?shot (?:lo|le lo|lena|le|lijiye|le lijiye|nikalo|khicho|kheecho)", "take a screenshot"),
-    (rf"(?:(?:ye |is )?(?:video|gaana|gana|song|music|movie) (?:ko )?)?(?:pause {_DO}|roko|rok do)", "pause"),
-    (rf"(?:(?:ye |is )?(?:video|gaana|gana|song|music|movie) (?:ko )?)?(?:(?:resume|play|chalu|start) {_DO}|(?:phir|fir) se chalao|wapas chalao)", "resume"),
-    (rf"(?:agla|agle|next) (?:gaana|gana|song|video) (?:chalao|lagao|bajao|{_DO}|play {_DO})", "next song"),
-    (rf"(?P<o>.+?) (?:ko )?minimi[sz]e {_DO}", "minimize {o}"),
-    (rf"minimi[sz]e {_DO}", "minimize this"),
-    (rf"(?P<o>.+?) (?:ko )?(?:hide {_DO}|chhupao|chupao|chhupa do|chupa do)", "hide {o}"),
-    (rf"(?:(?:{_THIS}|window|app)(?: ko)? )?full ?screen (?:{_DO}|mein {_DO})", "full screen"),
-    (rf"(?P<o>.+?) (?:ko )?(?:phir|fir|dobara|wapas|vapas) (?:se )?(?:kholo|khol do|lao|le aao|open {_DO})", "reopen {o}"),
-    (rf"(?P<o>.+?) (?:ko )?(?:force quit|zabardasti band) {_DO}", "force quit {o}"),
-    (rf"(?P<o>.+?) (?:ko )?(?:(?:band|bandh|close|shut|kill|exit) {_DO}|hata ?o|hata do|nikalo)", "close {o}"),
-    (rf"(?P<o>.+?) (?:ko )?quit {_DO}", "quit {o}"),
-    (rf"(?P<o>.+?) (?:kholo|khol do|khol de|kholna|kholiye|khol dijiye|(?:open|chalu|start|launch|on) {_DO}|chalao|chala do|lagao|laga do)", "open {o}"),
-    (r"(?:mujhe|mujhko|hame|humein) (?P<o>.+?) (?:dekhna|dekhni|kholna|chalana|use karna|chahiye)(?: hai)?", "watch {o}"),
-    (rf"(?P<o>.+?) {_ON} (?:jao|chalo|le chalo|switch {_DO})", "go to {o}"),
-    (r"(?P<o>.+?) (?:dikhao|dikha do|dikhaiye)", "show {o}"),
-    (r"(?P<o>(?:agla|agle|agli|pichla|pichle|pichli) (?:tab|tap))", "{o}"),
-)]
-
-
-def _from_hinglish(s: str) -> str:
-    for rx, out in _HINGLISH:
-        if m := rx.match(s):
-            return out.format(o=_object(m["o"])) if "{o}" in out else out
-    return s
 
 
 # ---------------------------------------------------------------- English
@@ -206,7 +145,7 @@ _CONTROLS = [(re.compile("^(?:" + rx + ")$"), out, action) for rx, out, action i
     (r"(?:exit|leave|get out of|close|turn off|end) (?:the )?full ?-?screen(?: mode)?", "exit full screen", "exit_full_screen"),
     (r"(?:(?:take|grab|snap|get|capture|save|make) (?:me )?(?:a |the |another )?)?screen ?-?shot(?: (?:this|it|the screen|my screen|of (?:this|the screen|my screen)))?|(?:capture|snap) (?:the |my |this )?screen|screen capture|take a (?:picture|photo|pic) of (?:the|my|this) screen", "take a screenshot", "screenshot"),
     (r"(?:open|show|display|view|see|pull up|bring up|let me see|let['’]?s see|where(?: is|['’]?s))(?: me)? (?:the |my |that |this )?(?:last |latest |new |newest |recent )?screen ?-?shot"
-     r"(?: (?:(?:that |which )?(?:you|i)(?: have|['’]?ve)? (?:just )?(?:took|taken|captured|saved|made)|you just took|from (?:the |my )?desktop|again))?|screen ?shot (?:kholo|dikhao|khol do|dikha do)",
+     r"(?: (?:(?:that |which )?(?:you|i)(?: have|['’]?ve)? (?:just )?(?:took|taken|captured|saved|made)|you just took|from (?:the |my )?desktop|again))?",
      "open the screenshot", "show_screenshot"),
     (r"(?:increase|raise|turn up) (?:the )?(?:screen )?brightness|(?:screen )?brightness up|turn (?:the )?brightness up|(?:make (?:the screen|it) )?brighter", "brightness up", "brightness_up"),
     (r"(?:decrease|lower|reduce|turn down|dim) (?:the )?(?:screen )?brightness|(?:screen )?brightness down|turn (?:the )?brightness down|(?:make (?:the screen|it) )?dimmer|dim (?:the|my) screen", "brightness down", "brightness_down"),
@@ -225,32 +164,20 @@ _QUERY = r"(?P<q>[^\s].{0,140}?)"
 _GOOGLE = [re.compile("^(?:" + rx + ")$") for rx in (
     rf"(?:hit|ask|check) (?:up )?google (?:for|about) {_QUERY}",
     rf"(?:throw|put|type|punch|run) {_QUERY} (?:into|in|through) google",
-    rf"{_QUERY} ke liye google {_DO}",
-    rf"google {_ON} (?:dhundo|dhoondo|khojo|dekho|search {_DO}) {_QUERY.replace('?P<q>', '?P<r2>')}|google {_ON} {_QUERY} (?:dekho|dikhao|dhoondho)|{_QUERY.replace('?P<q>', '?P<r>')} google {_ON} (?:dekho|dikhao)",
-    rf"google (?:search )?(?:up |it )?(?:for )?(?!{_ON} |karo |{_DO} |chrome$|drive$|docs$|sheets$|maps$|calendar$|mail$|photos$|meet$|slides$|search$){_QUERY}",
+    rf"google (?:search )?(?:up |it )?(?:for )?(?!chrome$|drive$|docs$|sheets$|maps$|calendar$|mail$|photos$|meet$|slides$|search$){_QUERY}",
     rf"(?:do|run|make) a (?:google|web|chrome) search (?:for|on) {_QUERY}",
     rf"(?:search|look|find|check)(?: up| me)?(?: for)? {_QUERY} (?:on|in|using|with|from) (?:google|chrome|google chrome)",
     rf"(?:search|look up|check)(?: on| in)? (?:google|chrome) for {_QUERY}",
     rf"open (?:google|chrome) and (?:search|look)(?: for| up)? {_QUERY}",
     rf"(?:web|google|chrome) search (?:for )?{_QUERY}",
-    rf"google {_ON} {_QUERY} (?:search {_DO}|dhund[oh]o?|dhoond[oh]o?|khojo|dekho)",
-    rf"{_QUERY} (?:google {_ON} )?(?:search {_DO}|dhundo|dhoondo|khojo) google {_ON}",
-    rf"{_QUERY} google {_ON} (?:search {_DO}|dhundo|dhoondo|khojo)",
-    rf"google {_DO} {_QUERY}",
-    rf"{_QUERY} google {_DO}",
 )]
 _YT = r"(?:you ?tube|yt)"
-_PUT = r"(?:chalao|chala do|lagao|laga do|bajao|baja do|play " + _DO + r"|chalu " + _DO + r"|sunao)"
 _YOUTUBE = [re.compile("^(?:" + rx + ")$") for rx in (
     rf"(?:play|start playing|start|stream|open|put on|throw on|watch|hear|listen to|put|get)(?: me)?(?: (?:the|that|this) (?:song|video))? {_QUERY}(?: playing)? (?:on|in|from|using|via) {_YT}",
-    rf"{_YT} (?:kholo|khol do|open karo) (?:aur|and) {_QUERY} {_PUT}",
     rf"(?:open|go to|launch) {_YT} and (?:then )?(?:play|start|put on|watch)(?: the (?:song|video))? {_QUERY}",
     rf"(?:search|look up)(?: on)? {_YT} for {_QUERY} and (?:then )?play (?:it|that)",
     rf"(?:find|search|search for|look up) {_QUERY} on {_YT} and (?:then )?play (?:it|that)",
     rf"{_YT} (?:and )?play {_QUERY}",
-    rf"{_YT} {_ON} {_QUERY} {_PUT}",
-    rf"{_QUERY} {_PUT} {_YT} {_ON}",
-    rf"{_QUERY} {_YT} {_ON} {_PUT}",
 )]
 _VAGUE = re.compile(r"^(?:it|this|that|them|something|anything|a video|a song|music|the same|the above|that one|this one)$")
 
@@ -259,7 +186,7 @@ _ORDINAL = re.compile(r"\b(?:next|previous|last|first|second|third|fourth|fifth|
 
 
 # Without a verb, "quarterly plan tab" is a request; "how do I close a tab" is not.
-_TALK = re.compile(r"\b(?:how|what|why|when|where|who|which|is|are|was|were|do|does|did|i|he|she|we|they|you|it|to|a|an|told|close[sd]?|of|kya|jab|tab)\b|(?:\w+ ){4}")
+_TALK = re.compile(r"\b(?:how|what|why|when|where|who|which|is|are|was|were|do|does|did|i|he|she|we|they|you|it|to|a|an|told|close[sd]?|of|tab)\b|(?:\w+ ){4}")
 
 
 def _tab_name(s: str) -> str | None:
@@ -327,7 +254,7 @@ def nearly(text: str) -> bool:
 
 # Deleting is not closing: a file, a picture or a mail goes to the planner,
 # which asks first. Only "delete this tab" is about a tab.
-_DELETES = re.compile(r"\b(?:delete|erase|remove|trash|discard|scrap|throw(?: away| out)?|get rid of|clear|bin|hata ?do|hatao|mita ?do|mitao|uninstall)\b")
+_DELETES = re.compile(r"\b(?:delete|erase|remove|trash|discard|scrap|throw(?: away| out)?|get rid of|clear|bin|uninstall)\b")
 _THINGS = re.compile(r"\b(?:files?|documents?|docs?|photos?|pictures?|images?|folders?|emails?|mails?|messages?|chats?|notes?|text|items?|"
                      r"selection|selected|history|account|project|layers?|lines?|rows?|slides?|songs?|playlists?|videos?|pages?)\b")
 
@@ -337,7 +264,6 @@ _VIA_CHROME = [re.compile("^(?:" + rx + ")$") for rx in (
     rf"(?:use|open|launch|go to|switch to) {_CHROME}(?: and(?: then)?| to|,(?: and)?) (?P<do>.+)",
     rf"(?:in|on|from|using|with) {_CHROME},? (?P<do>.+)",
     rf"(?P<do>(?:open|go to|launch|visit|show me) .+) (?:in|on|using|with|via|through|from) {_CHROME}",
-    r"chrome (?:mein|me|pe|par|se|use karo aur|use karke|khol ?kar|kholo aur) (?P<do>.+)",
 )]
 
 
@@ -449,7 +375,7 @@ _IMAGES = [re.compile("^(?:" + rx + ")$") for rx in (
     r"(?:search |open )?google images (?:for |of )?(?P<q>[\w][\w '&.-]{1,80})",
 )]
 _OPEN_CHROME = re.compile(rf"^(?:please )?(?:open|use|go to|switch to|launch)(?: up)? {_CHROME}(?: tab| window| browser)?(?:[.,;]| and| then)+ *", re.I)
-_IN_CHROME = re.compile(rf"^(?:and |then )*(?:(?:in|on) (?:the |a |that )?(?:new )?(?:google )?chrome(?: browser)?(?: tab| window)?[, ]+)?(?:i (?:want|need) (?:you )?to |can you |could you |please )?"
+_IN_CHROME = re.compile(r"^(?:and |then )*(?:(?:in|on) (?:the |a |that )?(?:new )?(?:google )?chrome(?: browser)?(?: tab| window)?[, ]+)?(?:i (?:want|need) (?:you )?to |can you |could you |please )?"
                         r"(?:search|look|google)(?: up)?(?: for)? (?P<q>[\w][\w '&.,+#-]{1,120})$", re.I)
 # Without "on YouTube": only what is always a video.
 _CLIP = re.compile(r"^(?:play|watch|start|put on|show me|stream) (?:me )?(?:the |a |an )?(?P<q>[\w][\w '&.:-]{1,90} (?:trailer|teaser|music video|official video|podcast|episode|highlights|gameplay|lofi|remix))$")
@@ -584,8 +510,7 @@ def _understand(text: str, wordings: dict[str, str] | None = None) -> Said | Non
                 return _query(m, text, make)
     if NEGATIVE.search(s) and not _NEGATED_OK.match(s):
         return None
-    s = _from_hinglish(s)
-    if m := re.match(rf"^(?:set |turn |put |make )?{_SND}(?: ko)?(?: up| down)?(?: to| at| on)? (\d{{1,3}})(?: ?%| percent)?(?: (?:{_DO}|pe {_DO}|par {_DO}))?$", s):
+    if m := re.match(rf"^(?:set |turn |put |make )?{_SND}(?: up| down)?(?: to| at| on)? (\d{{1,3}})(?: ?%| percent)?$", s):
         level = min(100, int(m[1]))
         return Said(f"volume {level}", "volume_set", str(level))
     for rx, out, action in _CONTROLS:
@@ -655,7 +580,7 @@ def _by_ideas(s: str) -> Said | None:
 
 def _query(m, text, make) -> Said | None:
     q = (m["q"] or m.groupdict().get("r") or m.groupdict().get("r2") or "").strip(" .,!?")
-    q = re.sub(r"^(?:the )?song | (?:song|gaana|gana)$", "", q) if "youtube" in make else q
+    q = re.sub(r"^(?:the )?song | song$", "", q) if "youtube" in make else q
     if _VAGUE.match(q) or re.search(r"\b(?:password|passcode|api key|clipboard|and then|then)\b", q):
         return None
     at = text.casefold().find(q)  # as it was written: names keep their capitals

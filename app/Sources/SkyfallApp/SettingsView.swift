@@ -427,14 +427,6 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Picker("Language", selection: Binding(get: { state.voiceLanguage }, set: { code in
-                    state.voiceLanguage = code
-                    state.brainSettingsChanged()
-                })) {
-                    ForEach(BrainLaunch.Voice.languages, id: \.code) { Text($0.name).tag($0.code) }
-                }
-                Text("The language you speak. It goes to speech to text and tells the model how to read your request. Applies to the brain Bossmouse starts.")
-                    .font(T.callout).foregroundStyle(P.ink2)
             }
             SpeechRecognitionSection(state: state)
             Section(header: FormHeader("Spoken replies")) {

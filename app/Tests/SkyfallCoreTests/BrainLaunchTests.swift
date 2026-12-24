@@ -163,29 +163,29 @@ import Testing
         let bundled = BrainLaunch.bundledPython(bundlePath: app)
         let cmd = try BrainLaunch.command(
             install: nil, bundlePath: app, uvCandidates: [], host: "127.0.0.1", port: 18765, providerSpec: "fake:demo",
-            extraArguments: BrainLaunch.Voice(local: true, language: "es").serveArguments, exists: { $0 == bundled })
+            extraArguments: BrainLaunch.Voice(local: true, language: "en").serveArguments, exists: { $0 == bundled })
         #expect(cmd.bundled && Array(cmd.arguments.prefix(3)) == ["-I", "-B", "-u"])
-        #expect(Array(cmd.arguments.suffix(4)) == ["--stt", "whisper-local", "--stt-language", "es"])
+        #expect(Array(cmd.arguments.suffix(4)) == ["--stt", "whisper-local", "--stt-language", "en"])
     }
 
     @Test func voiceSettingsBecomeServeArguments() throws {
         #expect(BrainLaunch.Voice().serveArguments == [])
         #expect(BrainLaunch.Voice(local: true).serveArguments == ["--stt", "whisper-local"])
-        #expect(BrainLaunch.Voice(local: true, language: "es").serveArguments
-            == ["--stt", "whisper-local", "--stt-language", "es"])
-        #expect(BrainLaunch.Voice(language: "ja").serveArguments == ["--stt-language", "ja"])
+        #expect(BrainLaunch.Voice(local: true, language: "en").serveArguments
+            == ["--stt", "whisper-local", "--stt-language", "en"])
+        #expect(BrainLaunch.Voice(language: "en").serveArguments == ["--stt-language", "en"])
         // A stored value that is not a known code never reaches the command line.
         #expect(BrainLaunch.Voice(language: "--provider").serveArguments == [])
         #expect(BrainLaunch.Voice(language: "xx").serveArguments == [])
         #expect(BrainLaunch.Voice.localURL.hasPrefix("http://127.0.0.1:"))
-        let codes = BrainLaunch.Voice.languages.map(\.code)
-        for c in ["es", "fr", "de", "pt", "ar", "hi", "zh", "ja", "ko", "ru"] { #expect(codes.contains(c)) }
+        #expect(BrainLaunch.Voice.languages.map(\.code) == ["en"])  // English only
+        #expect(BrainLaunch.Voice(language: "hi").serveArguments == [])
         let cmd = try BrainLaunch.command(
             install: .init(python: "/x/.venv/bin/python", root: "/x"), bundlePath: app, uvCandidates: [],
             host: "127.0.0.1", port: 18765, providerSpec: "fake:demo",
-            extraArguments: BrainLaunch.Voice(local: true, language: "fr").serveArguments,
+            extraArguments: BrainLaunch.Voice(local: true, language: "en").serveArguments,
             exists: { ["/x/.venv/bin/python", "/x/pyproject.toml"].contains($0) })
-        #expect(Array(cmd.arguments.suffix(4)) == ["--stt", "whisper-local", "--stt-language", "fr"])
+        #expect(Array(cmd.arguments.suffix(4)) == ["--stt", "whisper-local", "--stt-language", "en"])
     }
 
     @Test func disclosureSaysVoiceStaysLocalOnlyWhenTheBrainReportsIt() throws {

@@ -376,12 +376,8 @@ public enum BrainLaunch {
         public static let localSTT = "whisper-local"
         public static let localURL = "http://127.0.0.1:8178/v1"
 
-        /// Shown in Settings > Voice; English names, codes as Whisper takes them.
-        public static let languages: [(code: String, name: String)] = [
-            ("", "Detect automatically"), ("en", "English"), ("es", "Spanish"), ("fr", "French"),
-            ("de", "German"), ("pt", "Portuguese (Brazil)"), ("ar", "Arabic"), ("hi", "Hindi"),
-            ("zh", "Chinese"), ("ja", "Japanese"), ("ko", "Korean"), ("ru", "Russian"),
-        ]
+        /// Bossmouse is English only.
+        public static let languages: [(code: String, name: String)] = [("en", "English")]
 
         /// Extra `serve` arguments. Only known codes pass, so a stored value
         /// can never inject another flag.

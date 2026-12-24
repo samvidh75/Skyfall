@@ -230,7 +230,7 @@ def test_voice_source_failure_is_reported_not_hung(monkeypatch):
 @pytest.mark.parametrize(
     ("setting", "expected"),
     [
-        ("", None),
+        ("", "en"),
         ('stt_language = ""', None),
         ('stt_language = "fr"', "fr"),
         ('stt-language = "zh"', "zh"),

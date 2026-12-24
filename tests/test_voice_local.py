@@ -238,7 +238,7 @@ def test_cleartext_override_never_lets_local_stt_leave_the_mac(monkeypatch):
     with pytest.raises(LocalURLError, match="must listen on 127.0.0.1"):
         make_stt(cfg.stt, cfg)
     line, fix = voice_check(cfg)
-    assert line.endswith("language auto") and "REFUSED" in line and "not on this Mac" in fix
+    assert line.endswith("language English") and "REFUSED" in line and "not on this Mac" in fix
 
 
 def test_run_with_a_remote_local_stt_url_exits_with_a_plain_message(tmp_path, monkeypatch):
@@ -413,7 +413,7 @@ def test_gemini_transcription_names_the_language_in_its_prompt():
 
     es = make_stt("gemini:gemini-3.5-flash-lite", Config(stt_language="es"))
     assert isinstance(es, GeminiTranscription) and es.prompt.startswith("The speaker uses Spanish.")
-    assert make_stt("gemini:x", Config()).prompt == GeminiTranscription._PROMPT
+    assert make_stt("gemini:x", Config()).prompt == "The speaker uses English. " + GeminiTranscription._PROMPT
 
 
 # ------------------------------------------------------------------ doctor

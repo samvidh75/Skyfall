@@ -29,7 +29,7 @@ During Live, a request can start with ordinary words such as “I need…” or 
 
 ## Everyday commands in your own words
 
-Closing and switching tabs, opening and quitting apps, scrolling, sound, windows and screenshots work without a model call, however you word them. English, Hinglish and common mishearings are understood.
+Closing and switching tabs, opening and quitting apps, scrolling, sound, windows and screenshots work without a model call, however you word them. English and common mishearings are understood.
 
 | You can say | What happens |
 | --- | --- |

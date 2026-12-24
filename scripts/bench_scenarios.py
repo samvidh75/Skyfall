@@ -32,7 +32,7 @@ from skyfall.providers.limits import GEMINI  # noqa: E402
 QUESTIONS = ["explain why the sky is blue", "explain how tides work", "explain why leaves turn red", "explain how magnets work",
              "explain why ice floats", "explain how rainbows form", "explain why we yawn", "explain how bees make honey",
              "explain why cats purr", "explain how glass is made"]
-COMMANDS = ["new tab", "turn the volume up", "close this tab", "open calculator", "go back in chrome", "mute", "ek naya tab kholo",
+COMMANDS = ["new tab", "turn the volume up", "close this tab", "open calculator", "go back in chrome", "mute", "open another tab",
             "scroll down", "take a screenshot", "next tab"]
 
 

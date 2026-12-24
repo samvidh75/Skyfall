@@ -1444,7 +1444,7 @@ def cmd_models(args) -> int:
 # ------------------------------------------------------------------------ main
 STT_LANGUAGE_HELP = (
     "spoken language as an ISO 639-1 code (es, fr, de, pt-BR, ar, hi, zh, ja, ko, ru ...) "
-    "or auto (default): sent to speech-to-text and named in the planner prompt"
+    "or auto; default English: sent to speech-to-text and named in the planner prompt"
 )
 
 
@@ -1809,7 +1809,7 @@ def serve_notes(cfg: Config) -> list[str]:
             )
         except LocalURLError as exc:
             notes.append(f"speech-to-text {cfg.stt} is refused: {exc}")
-    if cfg.stt_language:
+    if cfg.stt_language not in ("", "en"):
         notes.append(f"spoken language: {language_name(cfg.stt_language)} ({cfg.stt_language})")
     return notes
 

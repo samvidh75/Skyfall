@@ -322,9 +322,9 @@ EDIT_HINT = (
     "If nothing changed, try another control. Say it is done only when the picture shows it; otherwise say what stopped you."
 )
 # Short replies, read only while they answer something (Session.expects).
-YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|haan|ha|han|ji|theek hai)(?:[, ]+(?:please|do it|that one|that's the one|use (?:it|that)|go ahead|sure|kar do))?|"
+YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok|okay|correct|right)(?:[, ]+(?:please|do it|that one|that's the one|use (?:it|that)|go ahead|sure))?|"
                  r"(?:yes[, ]+)?(?:use (?:it|that|that one|this one)|that one|that's (?:it|the one|right)|go ahead|do it|continue|proceed)")
-NO = re.compile(r"no|nope|nah|no thanks|not that(?: one)?|don't|do not|nahi|cancel|leave it|never ?mind")
+NO = re.compile(r"no|nope|nah|no thanks|not that(?: one)?|don't|do not|cancel|leave it|never ?mind")
 CALLED = re.compile(r"(?:no[, ]+)?(?:use |it's |it is )?(?:the )?(?:\w+ )?(?:called|named) (?P<name>[\w][\w .&'()-]{0,60})", re.I)
 CONTINUE = re.compile(r"(?:please )?(?:continue|carry on|keep going|go on|go ahead|resume|proceed|finish it|complete it|do it|try again|try it again|do it again)"
                       r"(?: (?:it|that|this|with (?:it|that|this|the task)|the task|now|please))*|you (?:did not|didn't) (?:do|finish|play|open|close|click) (?:it|that|this)|(?:nothing happened|it did(?:n't| not) work)|"
@@ -334,7 +334,7 @@ LIVE_ON = re.compile(r"(?:yes[, ]+)?(?:please )?(?:turn|switch) (?:it|live|the l
 SEEN_ONLY = re.compile(r"(?:please )?(?:close|shut|dismiss) (?:the |that |this |my )(?P<what>[\w][\w ]{0,40}) (?:one|thing)", re.I)
 TAKE_ME = re.compile(r"(?:please )?(?:take me (?:there|to it)|go (?:there|to it)|switch to it|bring it (?:up|to the front|forward))(?: please)?")
 SHOW_IT = re.compile(r"(?:can you |please )?(?:open|show|see|view|display)(?: me)? (?:it|that|this)(?: (?:to me|please|now))*|where is it|show me")
-WRONG_WORDING = {"no", "no no", "wrong", "not that", "no not that", "that's wrong", "that’s wrong", "that is wrong", "galat", "nahi"}
+WRONG_WORDING = {"no", "no no", "wrong", "not that", "no not that", "that's wrong", "that’s wrong", "that is wrong"}
 
 
 class Session:

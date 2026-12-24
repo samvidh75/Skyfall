@@ -48,10 +48,11 @@ public enum SpeechFallback {
         return await r.authorize() ? .appleOnDevice : .setUp
     }
 
-    /// The language to recognize: the one set in Settings > Voice, else the
-    /// Mac's own.
+    /// The language to recognize. English follows the Mac's own region (an
+    /// Indian or British accent), else US English.
     public static func locale(voiceLanguage: String) -> Locale {
-        voiceLanguage.isEmpty ? Locale.current : Locale(identifier: voiceLanguage)
+        guard voiceLanguage.isEmpty || voiceLanguage == "en" else { return Locale(identifier: voiceLanguage) }
+        return Locale.current.language.languageCode?.identifier == "en" ? Locale.current : Locale(identifier: "en-US")
     }
 }
 
