@@ -4,6 +4,7 @@
     ./practice --seed 12 --front Mail            another computer, another app in front
     ./practice --then "no, the other one" "..."  say something while it works
     ./practice --task 7 4                        a made-up task of level 7 with its own check
+    ./practice --score                           the score table: 30 hidden tasks with the real Gemini (--each N for more)
 
 Nothing here can reach a real app: the brain is connected to a made-up desk.
 The model is the real Gemini. Its key comes from GEMINI_API_KEY, or is asked
@@ -155,12 +156,20 @@ def main():
     ap.add_argument("--task", nargs=2, type=int, metavar=("LEVEL", "SEED"), help="a made-up task with its own check")
     ap.add_argument("--solver", action="store_true", help="with --task: no AI, the built-in solver answers")
     ap.add_argument("--model", default=MODEL)
+    ap.add_argument("--score", action="store_true", help="give the real Gemini the hidden tasks and print the score table")
+    ap.add_argument("--each", type=int, default=3, help="with --score: tasks for each level")
     ap.add_argument("--apps", action="store_true", help="list the apps of this practice computer")
     a = ap.parse_args()
 
     import brain_host  # noqa: F401 - keeps the brain's files in a folder of its own
     from practice import machine
 
+    if a.score:
+        from practice import real
+
+        key = os.environ.get("GEMINI_API_KEY") or getpass.getpass("Gemini API key (not shown, not kept): ")
+        real.main(lambda prompt, images: gemini(key, a.model, prompt, images), a.model, a.each)
+        return
     level, seed = a.task or (8, a.seed)
     task = machine.make(seed, level, trouble=bool(a.task))
     desk = task.desk

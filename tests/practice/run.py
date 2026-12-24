@@ -231,11 +231,14 @@ def table(results) -> str:
     return "\n".join(rows)
 
 
-def score(results, title, note="") -> str:
+STAND_IN = "**Stand-in score, not Bossmouse's own.** Another model answered in place of Gemini, on made-up apps."
+
+
+def score(results, title, note="", who=STAND_IN) -> str:
     """The table for people. Contents of hidden tasks never appear in it."""
     n, ok, false = len(results), sum(r["ok"] for r in results), sum(r["false_done"] for r in results)
     long = sum(r["why"] == "too many turns" for r in results)
-    out = [f"# {title}", "", "**Stand-in score, not Bossmouse's own.** Another model answered in place of Gemini, on made-up apps.",
+    out = [f"# {title}", "", who,
            note, "", "| Level | Tasks | Passed | Failed | False “done” | Average steps | AI calls | Seconds without the AI |", "|---|---|---|---|---|---|---|---|"]
     groups = collections.defaultdict(list)
     for r in results:

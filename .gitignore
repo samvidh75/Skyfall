@@ -27,3 +27,4 @@ secrets.json
 .swiftpm/
 
 .venv/
+.practice/
