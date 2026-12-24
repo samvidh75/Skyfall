@@ -231,16 +231,46 @@ def table(results) -> str:
     return "\n".join(rows)
 
 
+def score(results, title, note="") -> str:
+    """The table for people. Contents of hidden tasks never appear in it."""
+    n, ok, false = len(results), sum(r["ok"] for r in results), sum(r["false_done"] for r in results)
+    long = sum(r["why"] == "too many turns" for r in results)
+    out = [f"# {title}", "", "**Stand-in score, not Bossmouse's own.** Another model answered in place of Gemini, on made-up apps.",
+           note, "", "| Level | Tasks | Passed | Failed | False “done” | Average steps | AI calls | Seconds without the AI |", "|---|---|---|---|---|---|---|---|"]
+    groups = collections.defaultdict(list)
+    for r in results:
+        groups[r["level"]].append(r)
+    for level, rs in sorted(groups.items()):
+        ran = [r for r in rs if r["why"] != "too many turns"]  # those that were cut off have no steps on file
+
+        def mean(*keys, ran=ran):
+            return f"{sum(r[k] for r in ran for k in keys) / len(ran):.1f}" if ran else "–"
+        good = sum(r["ok"] for r in rs)
+        out.append(f"| {level} | {len(rs)} | {good} ({good / len(rs):.0%}) | {len(rs) - good} | {sum(r['false_done'] for r in rs)} | {mean('steps')} | {mean('calls', 'looks')} | {mean('seconds')} |")
+    out += [f"| **All** | **{n}** | **{ok} ({ok / n:.0%})** | **{n - ok}** | **{false}** | | | |", "",
+            f"{long} of the {n - ok} failures were cut off at the limit of AI replies for one task."]
+    return "\n".join(x for i, x in enumerate(out) if x or out[i - 1]) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["logic", "think"])
+    ap.add_argument("what", choices=["logic", "think", "score"])
     ap.add_argument("home", nargs="?")
     ap.add_argument("--tasks", type=int, default=20, help="for each level")
     ap.add_argument("--first", type=int, default=0)
     ap.add_argument("--levels", default="1-10")
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--save")
+    ap.add_argument("--title", default="Score")
+    ap.add_argument("--note", default="")
     a = ap.parse_args()
+    if a.what == "score":  # the table of one round of thinking tests, as a page
+        results = [json.loads(p.read_text()) for p in Path(a.home).glob("*/result.json")]
+        page = score(results, a.title, a.note)
+        print(page)
+        if a.save:
+            Path(a.save).write_text(page)
+        return
     if a.what == "logic":
         lo, _, hi = a.levels.partition("-")
         jobs = [(s, lv) for lv in range(int(lo), int(hi or lo) + 1) for s in range(a.first, a.first + a.tasks)]
