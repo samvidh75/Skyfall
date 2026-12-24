@@ -34,3 +34,20 @@ def test_a_refused_task_is_not_tested_and_is_done_later(tmp_path, monkeypatch, c
     n = len(asked)
     real.main(nothing_done, "m", 1, 0, tmp_path)
     assert len(asked) == n  # kept, not asked again
+
+
+def test_the_earlier_conversation_reaches_the_model():
+    import asyncio
+
+    from practice.run import one
+
+    task = machine.make(9112, 5)
+    assert task.talk
+    seen = []
+
+    def think(prompt, images):
+        seen.append(prompt)
+        return 'done "Nothing."'
+
+    asyncio.run(one(task, think, 20))
+    assert task.talk[0][0][:30] in seen[0]

@@ -96,7 +96,8 @@ async def one(task, think, timeout=60.0, watch=None) -> dict:
             watch(sim, mac)
         s = mac.session
         for you, it in task.talk:
-            s.add_turn(you, it) if hasattr(s, "add_turn") else s.history.append((you, it))
+            s.talk.heard(s.clock.now(), s.talk_scope, you)
+            s.talk.replied(s.clock.now(), it, final=True)
         sim.google.plan = model
         start = len(mac.events)
 
