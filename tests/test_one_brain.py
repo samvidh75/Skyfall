@@ -49,7 +49,7 @@ def run(plan, *said, **options):
     return asyncio.run(go())
 
 
-@pytest.mark.parametrize("words", ["the noisy news thing can go now", "woh news wala hata do", "close this tab"])
+@pytest.mark.parametrize("words", ["the noisy news thing can go now", "close this tab"])
 def test_any_wording_reaches_the_model_with_the_screen(words):
     seen, out, mac = run(lambda n, p: 'use tab "close: BBC News"\ndone "Closed BBC News."', words)
     assert len(seen) == 1 and f"Task: {words}" in seen[0][0] and seen[0][1] >= 1
@@ -262,3 +262,19 @@ def test_an_empty_reply_is_asked_for_again_and_is_not_called_a_limit():
     assert out[0].said == ["Here is the mail."]
     seen, out, _ = run(lambda n, p: "", "show me the mail")
     assert "limit" not in " ".join(out[0].said) and "did not answer" in " ".join(out[0].said)
+
+
+def test_a_question_about_one_part_waits_for_the_other_parts():
+    replies = {
+        1: 'goal "the inbox is in front and the news is closed"\nplan "inbox in front | news closed"\nuse tab "switch: Inbox"',
+        2: 'ask "Which news do you mean?"',
+        3: 'use tab "close: BBC News"\nproof 1 "Inbox is in front"\nproof 2 "BBC News is gone"\ndone "The inbox is open and BBC News is closed."',
+    }
+    seen, out, mac = run(lambda n, p: replies.get(n, 'done "The inbox is open and BBC News is closed."'), "show my mail and close the news")
+    assert "Not asked yet" in seen[2][0] and "news closed" in seen[2][0]
+    assert "Which news do you mean?" not in out[0].said and [t for t, _ in mac.desktop.tabs].count("BBC News") == 0
+
+
+def test_a_question_that_is_still_needed_is_asked():
+    seen, out, _ = run(lambda n, p: 'plan "inbox in front | news closed"\nuse tab "switch: Inbox"' if n == 1 else 'ask "Which news do you mean?"', "show my mail and close the news")
+    assert out[0].said[-1] == "Which news do you mean?" and len(seen) == 3

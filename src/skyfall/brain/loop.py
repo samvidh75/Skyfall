@@ -2387,6 +2387,13 @@ class Brain:
             self._log("held_back", kind="ask")
             return True
         if cmd.args.get("ask"):
+            if self.board is not None and not self._parts_first and len(self.board.left()) > 1:
+                # A question ends the run. One part that is in doubt must not
+                # leave the others undone, so they come first.
+                self._parts_first, self._withheld = True, ("parts", text)
+                self._turn_verbs.add("say")
+                self._log("held_back", kind="parts")
+                return True
             return False
         if self.cfg.routes and claims.gives_up(text):
             self._withheld = ("blocked", text)
@@ -3257,7 +3264,7 @@ class Brain:
         if self.board is not None and not self._heard:
             self.board = Board()
         self._asked_again: set[tuple] = set()
-        self._ask_checked = False
+        self._ask_checked = self._parts_first = False
         self._sent_twice: set[tuple] = set()  # delivered a second time after the app missed it
         self._landed_at = 0.0
         self._still_turns = 0
@@ -3482,6 +3489,12 @@ class Brain:
                 kind, words = self._withheld
                 if kind == "ask":
                     self.feedback.append(ASK_LATER.format(words=words[:200]))
+                    if not self._parts_first and len(self.board.left()) > 1:
+                        self._parts_first = True  # both reasons at once: one more turn, not two
+                        self.feedback.append(PARTS_FIRST.format(words=words[:200], left="; ".join(self.board.left())[:600]))
+                    continue
+                if kind == "parts":
+                    self.feedback.append(PARTS_FIRST.format(words=words[:200], left="; ".join(self.board.left())[:600]))
                     continue
                 if kind == "claim":
                     self._done_summary = words  # said instead of done: judged like done
@@ -3701,6 +3714,9 @@ ASK_LATER = ("Not asked yet: {words!r}. You have not looked for the answer yours
              "address, or a search in the browser), a name you do not know is searched for on the screen, in the app or in its other pages, "
              "and of two readings the likelier one is taken when it is easy to undo. Do that now. Only if nothing you can look at would settle "
              "it, because the request itself leaves out what only the user knows, write the same ask again.")
+PARTS_FIRST = ("Not asked yet: {words!r}. A question ends your turn at the computer, and these parts are still open: {left}. Look further for what "
+               "you miss first: an app shows only some of its settings at once, the rest is behind its other buttons, tabs, menus or its help. "
+               "Then do every part that does not depend on the answer. If you still need the user after that, write the ask again.")
 PRESSED_TWICE = ("That was delivered twice and nothing on the screen changed either time, so this way is closed for this task. Reach the same result in a "
                  "different way: another control, a menu, the right mouse button, a keyboard shortcut, or the place in the picture.")
 MISSED_AFTER_S = 1.0  # an app that has not reacted by then did not take the press
