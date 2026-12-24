@@ -38,6 +38,7 @@ use watch "export a PNG"     the user wants to show you how they do something: y
 use history "yesterday"      what the user asked you before today's conversation: today, yesterday, this week, last week or any
 use self "voice off"         also "voice on" (your spoken replies), "settings" (shows your model, voice and settings: never guess those)
 use learned "App: how it works"   keep one short fact about how an app or site works, after it worked. Never what the user asked, names or private content
+use doubt "App: the noted fact"   a fact you noted about an app turned out wrong here. It is trusted less, and forgotten the second time
 """
 
 _SYSTEM = {
@@ -281,3 +282,13 @@ class Tools:
         with suppress(AppNotesError):  # known already, or the store is full
             await asyncio.to_thread(self.knowledge().add, app.strip(), fact)
         return Result(True, "kept")
+
+    async def do_doubt(self, value):
+        app, colon, fact = value.partition(":")
+        if not (colon and app.strip() and fact.strip()):
+            return bad('write "App: the noted fact"')
+        try:
+            now = await asyncio.to_thread(self.knowledge().doubt, app.strip(), fact)
+        except AppNotesError:
+            now = None
+        return Result(True, now) if now else bad("no noted fact reads like that")

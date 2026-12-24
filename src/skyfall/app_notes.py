@@ -68,6 +68,9 @@ def _while_shared(op):
     return op()
 
 
+DOUBT = "(was wrong once) "  # before a note that failed; the next failure removes it
+
+
 class AppNotesError(ValueError):
     """A note or app name the store refuses, or a file it will not overwrite."""
 
@@ -243,6 +246,29 @@ class AppNotes:
             notes[stored].append(line)
             self._write(notes)
         return stored, notes[stored]
+
+    def doubt(self, app: str, line: str) -> str | None:
+        """A note turned out wrong: marked the first time, forgotten the
+        second. Says which, or None when there is no such note."""
+        def plain(s):
+            return " ".join(s.removeprefix(DOUBT).casefold().split()).rstrip(".")
+
+        with self._locked():
+            notes = self._read()
+            stored = next((a for a in notes if app_key(a) == app_key(app)), None)
+            at = next((i for i, n in enumerate(notes.get(stored, [])) if plain(n) == plain(line)), None)
+            if at is None:
+                return None
+            old = notes[stored][at]
+            marked = (DOUBT + old)[:MAX_CHARS]
+            if old.startswith(DOUBT):
+                del notes[stored][at]
+                if not notes[stored]:
+                    del notes[stored]
+            else:
+                notes[stored][at] = marked
+            self._write(notes)
+        return "forgotten" if old.startswith(DOUBT) else "trusted less now"
 
     def remove(self, app: str) -> str | None:
         """Forget every note for `app`; returns its stored name, or None when

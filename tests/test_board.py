@@ -31,3 +31,16 @@ def test_proof_needs_a_part_and_words():
     b = board('plan "one | two"')
     assert b.take("proof", "3: seen") and b.take("proof", "1:") and b.take("proof", "seen")
     assert not b.take("proof", "2: the list shows it") and b.left() == ["1. one"]
+
+
+def test_a_noted_fact_that_fails_is_trusted_less_then_forgotten(tmp_path):
+    from skyfall.app_notes import AppNotes
+
+    notes = AppNotes(tmp_path / "k.json")
+    notes.add("Mail", "Archive is under More")
+    notes.add("Mail", "Labels are on the left")
+    assert notes.doubt("mail", "something else") is None
+    assert notes.doubt("mail", "archive is under more.") == "trusted less now"
+    assert notes.for_app("Mail")[1][0].startswith("(was wrong once)")
+    assert notes.doubt("Mail", "Archive is under More") == "forgotten"
+    assert notes.for_app("Mail")[1] == ["Labels are on the left"]

@@ -2396,8 +2396,15 @@ class Brain:
         """Something was tried or looked up in this run."""
         return self._acted or bool(getattr(self, "tool_read", False))
 
-    def _another_route(self, why: str) -> bool:
+    def _cause(self, name: str, why: str = "") -> None:
+        """Name why something did not work (layer 8), for the log and the report."""
+        self._causes.append(name)
+        if self.board is not None:
+            self.board.log.append(("L8 recover", f"cause: {name}" + (f" ({why[:200]})" if why else "")))
+
+    def _another_route(self, why: str, cause: str = "the app or the way cannot do it") -> bool:
         """The run is blocked. True when it gets another way to try."""
+        self._cause(cause, why)
         if self._routes >= self.cfg.routes or self.killswitch.stopped or self.cfg.guide:
             return False
         self._routes += 1
@@ -2535,7 +2542,7 @@ class Brain:
             if not self._unchanged_since(cmd):
                 return False  # it was only slow
         self._sent_twice.add(key)
-        self._causes.append("missed")
+        self._cause("the app missed the press")
         self._log("sent_again", line=cmd.raw)
         return True
 
@@ -2591,7 +2598,7 @@ class Brain:
         progress, not stuck."""
         acts = self._turn_actions
         self._again_turns = self._again_turns + 1 if self._again and not self._turn_ran else 0
-        if self._again_turns >= 2 and not self.needed_approval and self._another_route("it was pressed and nothing changed: " + "; ".join(self._again)):
+        if self._again_turns >= 2 and not self.needed_approval and self._another_route("it was pressed and nothing changed: " + "; ".join(self._again), "it has no effect"):
             self._again_turns = 0
             return False
         if self._again_turns >= 2:
@@ -2608,7 +2615,7 @@ class Brain:
             if self._refused_turn and not self.cfg.guide:
                 self._refused_streak += 1
                 if self._refused_streak >= REFUSED_TURNS_LIMIT:
-                    if self._another_route("every line was refused, so nothing ran"):
+                    if self._another_route("every line was refused, so nothing ran", "blocked"):
                         return False
                     result.status = "stuck"
                     result.error = f"{REFUSED_STUCK} in {self._refused_streak} turns in a row, so nothing ran"
@@ -2624,7 +2631,7 @@ class Brain:
             self._repeat_streak = 0
         self._prev_actions = list(acts)
         if len(self._repeat_blocked) == len(acts):
-            if not self.needed_approval and self._another_route("the same actions kept changing nothing: " + "; ".join(self._repeat_blocked)):
+            if not self.needed_approval and self._another_route("the same actions kept changing nothing: " + "; ".join(self._repeat_blocked), "it has no effect"):
                 return False
             result.status = "stuck"
             result.error = ("skipped a third attempt at the same actions: " + "; ".join(self._repeat_blocked))[:300]
@@ -3146,7 +3153,7 @@ class Brain:
         if self.budget.deadline > before and self.on_extend is not None:
             self.on_extend(self.budget.deadline - now)
         left = self.budget.turns_left(turn) or (
-            self.cfg.max_turns <= turn < self.budget.turn_limit and self._another_route("several turns went by without progress"))
+            self.cfg.max_turns <= turn < self.budget.turn_limit and self._another_route("several turns went by without progress", "no progress"))
         if left and turn == self.cfg.max_turns and not self._extended:
             self._extended = True
             self.print(f"still making progress after {turn} turns: going on, up to {self.budget.turn_limit}")
