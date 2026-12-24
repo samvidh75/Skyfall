@@ -51,3 +51,13 @@ def test_the_earlier_conversation_reaches_the_model():
 
     asyncio.run(one(task, think, 20))
     assert task.talk[0][0][:30] in seen[0]
+
+
+def test_a_second_confirm_for_another_change_goes_through():
+    import asyncio
+
+    from practice.run import one
+
+    task = machine.make(8805, 8)  # two items of one app, each change with its own Confirm
+    out = asyncio.run(one(task, machine.Solver(task), 40))
+    assert out["ok"] and sum(x.startswith("press") for x in out["trail"]) >= 7

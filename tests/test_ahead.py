@@ -104,7 +104,7 @@ def test_a_control_that_never_comes_drops_the_plan(monkeypatch):
     plan = 'open "Notes"\nexpect "Compose"\npress #"Compose"\ntype "secret plan"\n'
     ran, prompts, _, _, _ = run(monkeypatch, [plan, 'done "stopped there"\n'])
     assert not any("press" in x or "type" in x for x in ran)
-    assert "no control named 'Compose' appeared" in prompts[1]
+    assert "no control named 'Compose' is on the new screen" in prompts[1]
 
 
 def test_send_still_asks_after_expect(monkeypatch):
@@ -154,3 +154,9 @@ def test_a_label_and_its_field_with_one_name():
     assert resolve(['press #"Plan"'], t) == (["press #3"], "")
     t.elements[4] = {"role": "button", "title": "Plan"}
     assert resolve(['press #"Plan"'], t)[0] == []  # really two: the model looks
+
+
+def test_a_name_with_a_count_behind_it_is_found_and_a_longer_name_is_not():
+    t = parse_table(table("Mr Novak (2 new)", "Inbox, 3 unread", "Delete All"))
+    assert named(t, "Mr Novak") == [1] and named(t, "inbox") == [2]
+    assert named(t, "Delete") == [] and named(t, "In") == []

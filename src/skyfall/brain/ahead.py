@@ -23,6 +23,7 @@ _LOOSE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)?`?expect\b", re.I)
 _NAMED = re.compile(r"^(press|click|focus|type)\s+#\s*[\"“”]([^\"“”]{1,80})[\"“”](.*)$", re.I | re.S)
 _BLIND = re.compile(r"^(?:type|press|hold|release|open|wait|say|note|task|done|use|ask)\b(?!\s*#)(?!\s+mouse\b)", re.I)
 EXPECT_S = 6.0
+EXPECT_STILL_S = 2.0  # the new screen has not changed for this long: the control is not coming
 MAX_STAGES = 4
 
 
@@ -55,7 +56,10 @@ def named(table, name: str) -> list[int]:
     """Numbers of the enabled controls with exactly this name. Those in an
     open menu or dialog hide the ones behind them."""
     want = _key(name)
-    hits = [n for n, el in table.elements.items() if el.get("enabled") is not False and want in map(_key, element_names(el))]
+    live = {n: list(map(_key, element_names(el))) for n, el in table.elements.items() if el.get("enabled") is not False}
+    hits = [n for n, names in live.items() if want in names]
+    if not hits:  # the name with a count or a state behind it: "Mr Novak (2 new)", "Inbox, 3 unread"
+        hits = [n for n, names in live.items() if any(re.match(r"\s?[(,:–—]", x[len(want):]) for x in names if x.startswith(want))]
     return [n for n in hits if table.elements[n].get("layer")] or hits
 
 

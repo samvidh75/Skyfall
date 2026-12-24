@@ -533,6 +533,7 @@ class Brain:
         self._landed: dict[tuple, tuple[int, int]] = {}  # presses that were delivered: (turn, screen changes by then)
         self._asked_again = set()  # presses that worked and were held back once
         self._did: list[str] = []  # what ran, with the names of the controls
+        self._final_at: dict[str, tuple[int, int | None]] = {}  # the last of each: (turn, changes of the screen by then)
         self._final: dict[str, int] = {}  # close, delete, send … that ran: name -> turn
         self.board: Board | None = None  # goal, parts and proof (the one brain has one)
         self._again: list[str] = []  # presses not repeated this turn (_already_pressed)
@@ -1664,6 +1665,7 @@ class Brain:
             self._did.append(cmd.as_written + (f" = {quote(name)}" if name else "") + (f" in {quote(inside)}" if inside else ""))
             if cmd.verb in ("click", "double", "el_press") and _FINAL.match(name):
                 self._final.setdefault(name.casefold(), self._turn_no)
+                self._final_at[name.casefold()] = (self._turn_no, getattr(self.ring, "changes", None))
             if self.trail is not None:
                 at = cmd.args if cmd.verb in ("click", "double") and "x" in cmd.args else None
                 self.trail.add(cmd, self._hit(at["x"], at["y"]) if at else None)
@@ -1972,6 +1974,7 @@ class Brain:
         if await self._settle():
             return "the last action changed nothing on screen"
         end = self.clock.now() + ahead.EXPECT_S
+        shown, still = None, 0.0
         while not self._stopping():
             frame, table = self.ring.newest(), self.elements.latest
             if (
@@ -1983,8 +1986,11 @@ class Brain:
                 and ahead.named(table, name)
             ):
                 return None
-            if self.clock.now() >= end:
-                return f"no control named {name!r} appeared in {ahead.EXPECT_S:.0f} s"
+            if frame is not None and frame.seq != shown:
+                shown, still = frame.seq, self.clock.now()
+            if self.clock.now() >= end or (table is not None and (seq is None or table.frame_seq > seq) and not self._frames_held_now()
+                                           and self.clock.now() - still >= ahead.EXPECT_STILL_S):
+                return f"no control named {name!r} is on the new screen"
             await asyncio.sleep(0.02)
         return "stopped"
 
@@ -2516,15 +2522,19 @@ class Brain:
         # In a dialog it is the confirmation of the first.
         name, _ = self._pressed_name(cmd)
         el = command_element(cmd) or {}
-        if (self._final.get(name.casefold(), self._turn_no) < self._turn_no and not el.get("layer")
+        changes = getattr(self.ring, "changes", None)
+        last, then = getattr(self, "_final_at", {}).get(name.casefold(), (0, None))
+        still = then == changes
+        # "Confirm" after something else was changed confirms that, not the first.
+        other = not still and re.match(r"(?:confirm|accept)\b", name, re.I) and any(turn > last for turn, _ in self._landed.values())
+        if (not other and self._final.get(name.casefold(), self._turn_no) < self._turn_no and not el.get("layer")
                 and not (_COUNTED.search(self.task) or _SEVERAL_THINGS.search(self.task))):
             # "Confirm" can belong to another question by now: asked for once
             # more on a changed screen it goes through. Sending never does.
             again = ("final", name.casefold())
-            if _ONCE.match(name) or self._unchanged_since(cmd) or again not in self._asked_again:
+            if _ONCE.match(name) or still or again not in self._asked_again:
                 self._asked_again.add(again)
                 return True
-        changes = getattr(self.ring, "changes", None)
         for k, (turn, then) in self._landed.items():
             same = max(abs(k[1] - key[1]), abs(k[2] - key[2])) <= SAME_PLACE_PX if k[0] == key[0] == "at" else k == key
             if not same or turn >= self._turn_no:
@@ -3260,7 +3270,7 @@ class Brain:
         self._chosen, self._no_stand_in = None, set()
         self._acted = self._pressed = self._doubted = self.claimed = False
         self._landed, self._again, self._again_turns, self._run_began = {}, [], 0, time.monotonic()
-        self._did, self._final = [], {}
+        self._did, self._final, self._final_at = [], {}, {}
         if self.board is not None and not self._heard:
             self.board = Board()
         self._asked_again: set[tuple] = set()
