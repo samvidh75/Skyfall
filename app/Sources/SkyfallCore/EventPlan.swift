@@ -127,7 +127,20 @@ public enum EventPlanner {
             var evs: [OSEvent] = []
             var chunk = ""
             var units = 0
+            // A table: a tab moves to the next cell and a new line to the next
+            // row only as real keys. As characters they land inside the cell.
+            let table = text.contains("\t")
             for ch in text {
+                if table, ch == "\t" || ch == "\n" {
+                    if !chunk.isEmpty { evs.append(OSEvent(.unicode, flags: f, text: chunk)) }
+                    chunk = ""
+                    units = 0
+                    let key = ch == "\t" ? "tab" : "return"
+                    evs.append(OSEvent(.keyDown, key: key, flags: f))
+                    evs.append(OSEvent(.keyUp, key: key, flags: f))
+                    evs.append(OSEvent(.sleep, ms: 20))
+                    continue
+                }
                 let u = ch.utf16.count
                 if units + u > typeChunk {
                     evs.append(OSEvent(.unicode, flags: f, text: chunk))

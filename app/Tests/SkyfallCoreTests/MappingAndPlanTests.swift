@@ -93,6 +93,16 @@ import Testing
         #expect(e.map { $0.text?.utf16.count ?? 0 } == [20, 2])
     }
 
+    @Test func aTableIsTypedWithRealTabAndReturnKeys() throws {
+        var held = HeldState()
+        func shape(_ text: String) throws -> [String] {
+            try EventPlanner.plan(.type(text: text), mapping: nil, held: &held)
+                .filter { $0.kind == .unicode || $0.kind == .keyDown }.map { $0.key ?? $0.text ?? "" }
+        }
+        #expect(try shape("Name\tPrice\nDesk\t40\n") == ["Name", "tab", "Price", "return", "Desk", "tab", "40", "return"])
+        #expect(try shape("two\nlines") == ["two\nlines"])  // no table: as before
+    }
+
     @Test func scrollDirection() throws {
         var held = HeldState()
         let m = Mapping(shotW: 100, shotH: 100, display: DisplayGeometry(id: 1, x: 0, y: 0, widthPt: 100, heightPt: 100, scale: 1))

@@ -3414,7 +3414,7 @@ class Brain:
                     turn -= 1  # the same turn again
                     continue
                 wait = blip_delay(exc) if self._model_failed and limit is None else None
-                if wait is None and limit is None and self._model_failed and str(exc) == NO_TEXT:
+                if wait is None and limit is None and self.board is not None and self._model_failed and str(exc) == NO_TEXT:
                     wait = 0.5
                 slow = getattr(exc, "status", None) == 504
                 if wait is not None and blips < 1 + slow and self._turn_commands == 0 and not self.killswitch.stopped:

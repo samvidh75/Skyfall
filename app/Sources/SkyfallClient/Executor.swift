@@ -751,7 +751,8 @@ public final class Executor {
         guard !text.isEmpty else { return nil }
         // A search or address field has one line: set as text, the line break
         // at the end is dropped and nothing is submitted. Real keys press Return.
-        if text.hasSuffix("\n"), ["AXTextField", "AXComboBox", "AXSearchField"].contains(field.summary()["role"] ?? "") { return nil }
+        // The same for a tab, which goes on to the next cell or field.
+        if text.hasSuffix("\n") || text.contains("\t"), ["AXTextField", "AXComboBox", "AXSearchField"].contains(field.summary()["role"] ?? "") { return nil }
         let before = field.isSecure ? "" : (field.readValue() ?? "")
         let t = clock.now()
         // A dimension is one scalar. Chromium can append to the old value
