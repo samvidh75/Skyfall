@@ -1,0 +1,8 @@
+#!/bin/bash
+# Type a request and see every layer work on a made-up computer: ./practice "make it darker"
+cd "$(dirname "$0")" || exit 1
+for py in .venv/bin/python "$PRACTICE_PYTHON" python3.13 python3; do
+  command -v "$py" >/dev/null 2>&1 && "$py" -c 'import httpx, PIL, websockets' 2>/dev/null && PYTHONPATH=src:tests exec "$py" -m practice.show "$@"
+done
+echo "Python with this project's packages was not found. Run: python3.13 -m venv .venv && .venv/bin/pip install -e ." >&2
+exit 1
