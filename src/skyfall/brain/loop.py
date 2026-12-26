@@ -3014,8 +3014,9 @@ class Brain:
         return " ".join(m[2].split())[:200] or "the result is not on the screen"
 
     def _most_looks(self) -> int:
-        """How often "done" may be checked: again after each part that was proven since."""
-        return 2 + (min(4, len(self.board.proven())) if self.board is not None else 0)
+        """How often "done" may be checked: once more when a part was proven
+        since. Each further round costs two requests and mostly repeats steps."""
+        return 2 + (min(1, len(self.board.proven())) if self.board is not None else 0)
 
     async def _reads_back(self) -> bool:
         """The whole task was one setting, and the control itself now says it:
@@ -3755,7 +3756,10 @@ LOOK_AGAIN = (
     "or dialog that still waits for an answer the task gives is MISSING. Reply with one line:\n"
     "DONE if the screenshot shows the result.\n"
     "MISSING: <what is missing, in at most 15 words> if it clearly shows that a requested part is not finished or went wrong.\n"
-    "UNSURE if the result would not be visible here, for example because another app or page is in front. When in doubt, UNSURE."
+    "UNSURE if the result would not be visible here, for example because another app or page is in front. When in doubt, UNSURE.\n"
+    "Judge what the user wanted, not what was done on the way: a question is DONE only if the claimed result answers it, and having "
+    "searched or opened something is no answer. Every number, name and comparison in the claimed result must be on the screen: "
+    "a comparison with one side not shown is MISSING."
 )
 
 
